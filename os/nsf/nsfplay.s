@@ -132,9 +132,11 @@ n_vhi:  adc     #0
         jmp     n_otra
 n_esp:  jsr     n_leer                  ; el mando, aquí y no en el vblank (`vivo` usa n_bot): con la doble lectura y la
         sta     n_bot                   ; DMA del DMC, `vivo` no cabía en el vblank y escribía en la PPU dibujando
+        lda     n_pausa                 ; en pausa no hay PLAY detrás: el vblank en curso también vale (con el hit
+        bne     @pau                    ; del sprite 0 ya leído al salir de @s1, `vivo` no volvía a correr nunca:
         bit     PPUSTATUS               ; ¿PLAY acabó ya dentro del vblank? no se sabe cuánto queda: este fotograma
         bmi     n_mando                 ; sin pantalla (el reloj no se atrasa: n_cuadros lleva la cuenta)
-        lda     n_vivo
+@pau:   lda     n_vivo
         beq     n_mando
         jsr     n_suma                  ; ¿la ventana de PLAY sigue con su banco? (antes del vblank: no le quita tiempo)
         cmp     n_firma
@@ -142,7 +144,11 @@ n_esp:  jsr     n_leer                  ; el mando, aquí y no en el vblank (`vi
 @vb:    bit     PPUSTATUS               ; el vblank de este fotograma (si ya pasó, sin pantalla esta vez)
         bmi     @vv
         bvs     @vb
-        bvc     n_mando
+        lda     n_pausa                 ; en pausa, sin el «ya pasó, sin pantalla esta vez»: no hay música a la que
+        beq     n_mando                 ; no retrasar; el botón de pausa y el «PAUSA» del reloj viven de esto
+@vbp:   bit     PPUSTATUS
+        bmi     @vv
+        bpl     @vbp
 @vv:    lda     #127                    ; el reproductor en la ventana de PLAY: `vivo` (reloj, mando, pantalla)
 n_v1:   sta     BANCOS
 n_vpic: jsr     $0000
