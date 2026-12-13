@@ -144,7 +144,7 @@ for x, ic in ((7, 'izq'), (14, 'play'), (21, 'der')):
             if m: fila_b.append(cod[('G', m)])
             else: fila_b.append(cod[('G', f'{ic}{(y - 1) * 2 + (k - 1)}')])
         TB(20 + y, x, fila_b)
-T(24, 8, ('b', 'L')); T(24, 15, ('b', 'A')); T(24, 22, ('b', 'R'))
+T(24, 8, ('b', 'L')); T(24, 15, ('b', 'B')); T(24, 22, ('b', 'R'))   # L = ◀, B = ▶/❚❚ (la pausa), R = ▶
 # ayuda (filas 25-27, columnas 2-29)
 def ayuda(trozos):
     b = cod_texto(trozos)
