@@ -95,6 +95,7 @@ info_pag:   .res 1              ; dónde estaba el cursor la última vez (fila 2
 info_fila:  .res 1
 info_cnt:   .res 1              ; fotogramas que faltan para leer la información (0 = ya está o no toca)
 info_borrar: .res 1             ; 1 = vaciar la fila 26 (el cursor se ha movido)
+info_ocul:  .res 1              ; fotogramas que faltan para borrar la información ya mostrada (0 = nada que borrar)
 rep_dir:    .res 1              ; dirección mantenida y fotogramas que lleva (repetición)
 rep_cnt:    .res 1
 pad_ant:    .res 1              ; la lectura anterior del mando, sin filtrar (NMI)
@@ -1624,18 +1625,28 @@ info_tick:
         beq     @cuenta
         lda     #0
         sta     info_borrar
+        sta     info_ocul
         ldx     #FILA_INFO
         jsr     fila_dst
         jsr     fila_blanca
         jmp     subir_info
 @cuenta:
-        lda     info_cnt
+        lda     info_ocul               ; la información lleva 3 s (180 fotogramas) a la vista: se borra
+        beq     @cnt2
+        dec     info_ocul
+        bne     @fin
+        ldx     #FILA_INFO
+        jsr     fila_dst
+        jsr     fila_blanca
+        jmp     subir_info
+@cnt2:  lda     info_cnt
         beq     @fin
         dec     info_cnt
         bne     @fin
         jmp     mostrar_info
 @mov:   lda     #0
         sta     esc_act                 ; (y el nombre deja de desplazarse)
+        sta     info_ocul
         jsr     quitar_ayuda            ; el error (y su ayuda) se van al mover el cursor
         lda     pagina
         sta     info_pag
@@ -1662,7 +1673,9 @@ mostrar_info:
         lda     filas_dir,x
         bne     @nada                   ; carpeta: nada más
         jsr     info_de_ent
-@nada:  jmp     subir_info
+@nada:  lda     #180
+        sta     info_ocul
+        jmp     subir_info
 
 ; Escribe en (dst), desde la columna 0, la información del archivo de la entrada dir_ent (la fila ya en blanco).
 info_de_ent:
