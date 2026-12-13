@@ -285,6 +285,13 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
         endcase
     end
     wire r_act = romsel_n && cpu_rw && cpu_a[14:2] == 13'h1600;                      // $5800-$5803
+    // $5FF6-$5FFF (lectura): el valor de los bancos de 4 KiB. Lo usa el reproductor tras el INIT de
+    // cada pista: los NSF del FDS cambian sus bancos en él (Kid Icarus, con su tabla de pares en $E070)
+    // y el reproductor antes restauraba en la pantalla en vivo el banco de la cabecera: el EQ quedaba
+    // muerto (cambiaba la firma) y PLAY acababa en otra banca y colgaba. Antes estos adresos leían la
+    // PRG-RAM (basura): nadie los leía.
+    wire r_bk  = romsel_n && cpu_rw && (cpu_a[14:3] == 12'hBFF || cpu_a[14:1] == 14'h2FFB);
+    wire [7:0] d_bk  = (cpu_a[14:3] == 12'hBFF) ? bk[cpu_a[2:0]] : bk67[cpu_a[0]];
     wire [7:0] d_act = (cpu_a[1:0] == 2'd0) ? act0 : (cpu_a[1:0] == 2'd1) ? {7'd0, e_mmc5 && m5pcm} :
                        (cpu_a[1:0] == 2'd2) ? act_n163 : {2'd0, act_fm};
 
@@ -316,6 +323,7 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
     // ---------------------------------------------------------------- lecturas
     wire        r_mul  = e_mmc5 && romsel_n && cpu_rw && (cpu_a == 15'h5205 || cpu_a == 15'h5206);
     wire [15:0] prod   = mul_a * mul_b;
-    assign cpu_dout = r_niv ? {6'd0, d_niv} : r_act ? d_act : r_mul ? (cpu_a[0] ? prod[7:0] : prod[15:8]) : doe_n163 ? do_n163 : do_mmc5;
-    assign cpu_doe  = (r_niv || r_act) ? 8'hFF : r_mul ? 8'hFF : doe_n163 ? 8'hFF : (e_mmc5 ? doe_mmc5 : 8'h00);
+    assign cpu_dout = r_bk  ? d_bk :
+                      r_niv ? {6'd0, d_niv} : r_act ? d_act : r_mul ? (cpu_a[0] ? prod[7:0] : prod[15:8]) : doe_n163 ? do_n163 : do_mmc5;
+    assign cpu_doe  = (r_bk || r_niv || r_act) ? 8'hFF : r_mul ? 8'hFF : doe_n163 ? 8'hFF : (e_mmc5 ? doe_mmc5 : 8'h00);
 endmodule
