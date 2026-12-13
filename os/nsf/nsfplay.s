@@ -81,7 +81,14 @@ q:      .res 2                  ; barras: la segunda letra y cuántos canales qu
 ; ---------------------------------------------------------------------------------------- núcleo en la RAM
 .segment "NUCLEO"
 nucleo:
-n_ir:   ldx     #9                      ; los bancos del NSF ($5FF6/$5FF7: los de $6000/$7000 del FDS; sin él,
+n_ir:   ldx     #0                      ; ¿el RBF deja leer los bancos ($5FF6-$5FFF: los 107/108/109 nuevos)? Se escribe un valor
+        lda     #$A5                    ; en un registro y se lee; un RBF viejo da el bus abierto ($5F). Sin lectura, la firma
+        sta     BANCOS+1                ; de después de INIT sirve como antes (sin pantalla en vivo si INIT cambió los bancos)
+        cmp     BANCOS+1
+        bne     :+
+        inx
+:       stx     n_rb
+        ldx     #9                      ; los bancos del NSF ($5FF6/$5FF7: los de $6000/$7000 del FDS; sin él,
 @b:     lda     n_bancos,x              ; nadie los mira)
         sta     BANCOS-2,x
         dex
@@ -90,13 +97,11 @@ n_ir:   ldx     #9                      ; los bancos del NSF ($5FF6/$5FF7: los d
         sta     n_firma
         lda     n_pista
         ldx     #0                      ; NTSC
+        ldy     #0                      ; Y a 0: algunos drivers (The Jungle Book) lo usan como índice en INIT
 n_init: jsr     $0000                   ; INIT (dirección puesta por el reproductor)
-        jsr     n_suma                  ; ¿INIT cambió la ventana de PLAY? entonces, sin pantalla en vivo
-        cmp     n_firma
-        beq     n_bucle
-        lda     #0
-        sta     n_vivo
-n_bucle:
+        jsr     n_arrgl                 ; los NSF del FDS cambian sus bancos en INIT: firma nueva de la
+n_bucle:                                ; ventana de PLAY y banco real, para que `vivo` la restaure bien
+
 @s0:    bit     PPUSTATUS               ; fin del fotograma anterior: el sprite 0 se borra en la línea previa
         bvs     @s0
 @s1:    bit     PPUSTATUS               ; este fotograma: el sprite 0 (o el vblank, si la consola no lo da)
@@ -186,6 +191,23 @@ n_sl:   adc     $0000,y
         dey
         bpl     n_sl
         rts
+; Ajuste tras INIT (llamado con el PLAY todavía en su ventana): la firma nueva de la
+; ventana (los NSF del FDS cambian sus bancos en INIT) y el banco real de esa ventana
+; ($5FF6-$5FFF, que el 109.RBF deja leer), para que `vivo` la restaure bien.
+n_arrgl:
+        lda     n_rb
+        beq     n_viejo
+        jsr     n_suma
+        sta     n_firma
+n_vld:  lda     $5FFD
+        sta     n_vbank
+        rts
+n_viejo: jsr     n_suma                  ; RBF sin lectura de bancos: como antes
+        cmp     n_firma
+        beq     n_vr
+        lda     #0
+        sta     n_vivo
+n_vr:    rts
 .segment "NUCLEOV"                      ; las variables del núcleo (en la RAM, sin copia en la ROM; se ponen a 0)
 n_bancos: .res 10                       ; $5FF6-$5FFF
 n_pista:  .res 1
@@ -203,6 +225,7 @@ n_m:      .res 1
 n_vez:    .res 1                        ; `vivo` en 4 fotogramas (n_vez & 3): 0 reloj, botón y avance (y prepara las barras); 1-3 una fila de barras
 n_vivo:   .res 1
 n_vbank:  .res 1
+n_rb:     .res 1                        ; 1 = el RBF deja leer $5FF6-$5FFF (lo pone n_ir en cada pista)
 n_firma:  .res 1
 n_lim:    .res 1                        ; avance automático en minutos (0 = no)
 n_t1:     .res 1                        ; de `vivo`
@@ -520,11 +543,15 @@ reset:  sei
 @v2:    bit     PPUSTATUS
         bpl     @v2
         ldx     #0                      ; el núcleo a la RAM
-@c:     lda     __NUCLEO_LOAD__,x
+@c:     lda     __NUCLEO_LOAD__,x       ; (el núcleo pasa de 256 bytes: dos vueltas; la segunda, hasta el final)
         sta     __NUCLEO_RUN__,x
         inx
-        cpx     #<__NUCLEO_SIZE__
         bne     @c
+@c2:    lda     __NUCLEO_LOAD__+$100,x
+        sta     __NUCLEO_RUN__+$100,x
+        inx
+        cpx     #<__NUCLEO_SIZE__
+        bne     @c2
         lda     #0                      ; y sus variables a 0
         tax
 @z:     sta     __NUCLEOV_RUN__,x
@@ -738,6 +765,7 @@ empezar:
         ora     #$F0                    ; $5FF6-$5FFF
         sta     n_v1+1
         sta     n_v2+1
+        sta     n_vld+1                 ; y la lectura del banco real tras INIT (109.RBF: $5FF6-$5FFF lee)
         tax
         lda     n_bancos-$F6,x
         sta     n_vbank
