@@ -348,15 +348,15 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         sta     PPUADDR
         lda     n_pausa
         beq     @hora
-        lda     #'P'
+        lda     #PAUSA_1                ; la palabra del reloj en pausa («PAUSE»/«PAUSA», según el idioma del
+        sta     PPUDATA                 ; banco): inmediatos de pantalla.inc (no una tabla de la RODATA: en el
+        lda     #PAUSA_2                ; vblank la ventana $F000 ya no es el banco del reproductor)
         sta     PPUDATA
-        lda     #'A'
+        lda     #PAUSA_3
         sta     PPUDATA
-        lda     #'U'
+        lda     #PAUSA_4
         sta     PPUDATA
-        lda     #'S'
-        sta     PPUDATA
-        lda     #'A'
+        lda     #PAUSA_5
         sta     PPUDATA
         bne     @icono
 @hora:  lda     n_m

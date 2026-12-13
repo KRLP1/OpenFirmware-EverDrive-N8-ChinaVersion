@@ -24,12 +24,17 @@ IDIOMA = sys.argv[2] if len(sys.argv) > 2 else 'es'       # en, es o pt: un banc
 # (3 casillas como mucho). Las mayúsculas van sin tilde (el espacio de tiles de más es justo).
 TXT = {
     'en': dict(titulo='TITLE:', autor='AUTHOR:', derechos='COPYRIGHT:', pista='TRACK', auto='Auto',
-               a_pista='track', a_avance='advance', a_pausa='pause', a_nuevo='restart', a_menu='back to menu', no='off'),
+               a_pista='track', a_avance='advance', a_pausa='pause', a_nuevo='restart', a_menu='back to menu', no='off',
+               reloj_pausa='PAUSE'),
     'es': dict(titulo='TITULO:', autor='AUTOR:', derechos='DERECHOS:', pista='PISTA', auto='Auto',
-               a_pista='pista', a_avance='avance', a_pausa='pausa', a_nuevo='de nuevo', a_menu='volver al menú', no='no'),
+               a_pista='pista', a_avance='avance', a_pausa='pausa', a_nuevo='de nuevo', a_menu='volver al menú', no='no',
+               reloj_pausa='PAUSA'),
     'pt': dict(titulo='TITULO:', autor='AUTOR:', derechos='DIREITOS:', pista='FAIXA', auto='Auto',
-               a_pista='faixa', a_avance='avanço', a_pausa='pausa', a_nuevo='de novo', a_menu='voltar ao menu', no='não'),
+               a_pista='faixa', a_avance='avanço', a_pausa='pausa', a_nuevo='de novo', a_menu='voltar ao menu', no='não',
+               reloj_pausa='PAUSA'),
 }[IDIOMA]
+# la palabra del reloj en pausa: 5 letras (el reproductor las escribe con inmediatos PAUSA_1..PAUSA_5)
+assert len(TXT['reloj_pausa']) == 5 and TXT['reloj_pausa'].isupper()
 
 # códigos de la fuente del OS (fuente.glf: $20-$FF, Windows-1252; herramientas/fuente.py)
 _ruta = pathlib.Path(__file__).resolve().parent.parent / 'herramientas' / 'fuente.py'
@@ -144,7 +149,7 @@ for x, ic in ((7, 'izq'), (14, 'play'), (21, 'der')):
             if m: fila_b.append(cod[('G', m)])
             else: fila_b.append(cod[('G', f'{ic}{(y - 1) * 2 + (k - 1)}')])
         TB(20 + y, x, fila_b)
-T(24, 8, ('b', 'L')); T(24, 15, ('b', 'B')); T(24, 22, ('b', 'R'))   # L = ◀, B = ▶/❚❚ (la pausa), R = ▶
+# (las letras L, B, R de la fila 24 van más abajo, ya centradas bajo el icono de cada botón)
 # ayuda (filas 25-27, columnas 2-29)
 def ayuda(trozos):
     b = cod_texto(trozos)
@@ -165,6 +170,28 @@ pal = cod_texto([('r', 'PAL')])
 min_ = cod_texto([('cr', 'min')])
 no_ = cod_texto([('cb', (TXT['no'] + '   ')[:3])])
 
+# ---- letras L, B, R (fila 24), centradas bajo el icono de 16 px de su botón: cada letra un PAR de tiles de
+# 16 px (el mismo glifo corrido 4 px a la derecha: mitad izquierda | mitad derecha). Antes era un tile suelto en
+# la columna izquierda del icono, con la tinta ~4,5 px a la izquierda del centro del símbolo.
+# Las mitades van como pseudo-glifos tras `altas` en `fuente` (el `glifo` del reproductor las encuentra por su
+# código en la tabla `altas`) y cada una es un tile de más de estilo 0 (color 1, como el texto 'b' normal).
+_glifos = FUENTE.glifos()
+propios = {}                                     # pseudo-código $80-$FF -> 8 bytes propios (no los usa ningún texto)
+def letra_par(ch):
+    c = FUENTE.codigo(ch)
+    assert 0x20 <= c < 0x7B, ch                  # glifo normal del banco, no un «alta»
+    g = _glifos[(c - 0x20) * 8:(c - 0x20) * 8 + 8]
+    ts = []
+    for lado, fila in (('i', [b >> 4 for b in g]), ('d', [(b & 0x0F) << 4 for b in g])):
+        p = next(p for p in range(0x80, 0x100) if p not in ALTAS)
+        ALTAS.append(p)
+        propios[p] = fila
+        ts.append(tile(('LETRA', ch, lado), False, p, 0))
+    return ts
+for col, ch in ((8, 'L'), (15, 'B'), (22, 'R')):   # L = ◀, B = ▶/❚❚ (la pausa), R = ▶
+    TB(24, col, letra_par(ch))
+assert len(ALTAS) <= 32, 'demasiados glifos altos y propios ($80-$9F)'
+
 assert len(tiles) <= 112, f'demasiados tiles: {len(tiles)}'  # $A0-$FF y $10-$1F
 
 def rle(b):
@@ -181,7 +208,8 @@ def rle(b):
         i = j
     return o
 
-# glifos de $80-$FF que hacen falta (la fuente sube entera solo hasta $7A): los de ALTAS (textos blancos y tiles de más)
+# glifos de $80-$FF que hacen falta (la fuente sube entera solo hasta $7A): los de ALTAS (textos blancos, tiles de
+# más y las mitades propias de L/B/R, que llevan sus bytes en vez de venir de fuente.glf)
 altas = ALTAS
 
 L = ['; Generado por gen_pantalla.py: no editar. GPL-3.0-or-later.', f'TILES_N   = {len(tiles)}']
@@ -193,9 +221,18 @@ L += [f'T_CIFRA   = ${cod[("BW", "0")]:02X}             ; cifras 0-9 en el recua
       f'T_PLAY    = ${cod[("G", "play0")]:02X}             ; 4 tiles: ▶ (y luego los 4 de ❚❚)', f'T_PAUSA   = ${cod[("G", "pausa0")]:02X}',
       f'T_MIN_M   = ${min_[0]:02X}', f'T_MIN_I   = ${min_[1]:02X}', f'T_MIN_N   = ${min_[2]:02X}',
       f'T_NO_1    = ${no_[0]:02X}', f'T_NO_2    = ${no_[1]:02X}', f'T_NO_3    = ${no_[2]:02X}']
+# la palabra del reloj en pausa, por idioma (el reproductor la escribe con inmediatos: en el vblank la ventana
+# $F000 no es el banco del reproductor, no puede leer una tabla; así cada banco lleva la suya ya codificada)
+L.append('            ; «PAUSE»/«PAUSA»: las 5 letras del reloj en pausa (códigos de la fuente, ASCII)')
+for _i, _ch in enumerate(TXT['reloj_pausa']):
+    L.append(f'PAUSA_{_i + 1}   = ${FUENTE.codigo(_ch):02X}')
 L.append('.segment "FUENTE"')
 L.append('fuente: .incbin "fuente.glf", 0, 728          ; $20-$7A (` { | } ~ no: sitio)')
-for a in altas: L.append(f'        .incbin "fuente.glf", ${(a - 0x20) * 8:03X}, 8  ; ${a:02X}')
+for a in altas:
+    if a in propios:                       # las mitades de L/B/R: bytes propios, no un glifo de fuente.glf
+        L.append('        .byte ' + ', '.join(f'${b:02X}' for b in propios[a]) + f'   ; ${a:02X}')
+    else:
+        L.append(f'        .incbin "fuente.glf", ${(a - 0x20) * 8:03X}, 8  ; ${a:02X}')
 L.append(f'ALTAS_N   = {len(altas)}')
 L.append('.segment "RODATA"')
 L.append('altas:  .byte ' + ', '.join(f'${a:02X}' for a in altas))
