@@ -457,18 +457,12 @@ lanzar:
         sta     l_vista
         ldx     #REG_PRG_TAM
         lda     l_prg16
-        sec
-        sbc     #1
+        jsr     mascara
         jsr     fpga_reg
         ldx     #REG_CHR_TAM
-        lda     l_chr8
-        bne     @rom_chr
-        lda     #$FF                    ; CHR-RAM: bit 7 y máscara abierta, como el v13
-        bne     @chr
-@rom_chr:
-        sec
-        sbc     #1
-@chr:   jsr     fpga_reg
+        lda     l_chr8                  ; CHR-RAM (0 bancos): $FF = bit 7 y máscara abierta, como el v13
+        jsr     mascara
+        jsr     fpga_reg
         ldx     #REG_MAP_CFG
         lda     l_cfg
         jsr     fpga_reg
@@ -592,6 +586,21 @@ tam_partida:
         lda     #64
 @fin:   sta     pt_sect_nueva
 @ya:    rts
+
+; A = número de bancos  ->  A = máscara de bits para la FPGA: la potencia de 2 por encima, menos 1 (0 bancos: $FF).
+; La FPGA usa el registro como máscara: con un tamaño que no es potencia de 2 (p. ej. 160 KB de CHR = 20 bancos ->
+; 19 = %10011) salían bancos equivocados (Mario Adventure: pantalla negra). Con 31 los bancos 0-19 son los de la ROM.
+mascara:
+        sec
+        sbc     #1
+        sta     n_lo                    ; (libre aquí: ya se ha copiado todo)
+        lda     #0
+@m:     cmp     n_lo
+        bcs     @fin
+        sec
+        rol
+        bne     @m
+@fin:   rts
 
 ; Cabecera iNES / NES 2.0 que hay en `sector`: l_prg16, l_chr8, l_cfg (byte 6 & $1B), l_trainer, l_mapper (bits 7-0) y
 ; l_n20 (byte 8 de NES 2.0).
