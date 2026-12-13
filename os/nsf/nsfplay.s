@@ -382,14 +382,14 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         ora     #'0'
         sta     PPUDATA
 @icono:
-        lda     #>P_ICONO               ; el botón central: ▶ o ❚❚
+        lda     #>P_ICONO               ; el botón central enseña lo que hará: ❚❚ mientras suena, ▶ en pausa
         sta     PPUADDR
         lda     #<P_ICONO
         sta     PPUADDR
-        ldx     #T_PLAY
+        ldx     #T_PAUSA
         lda     n_pausa
         beq     :+
-        ldx     #T_PAUSA
+        ldx     #T_PLAY
 :       stx     PPUDATA
         inx
         stx     PPUDATA
