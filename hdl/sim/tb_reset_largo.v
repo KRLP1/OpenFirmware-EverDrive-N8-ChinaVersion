@@ -22,7 +22,7 @@ module tb_reset_largo;
         .chr_a(chr_a), .chr_en(chr_en), .chr_wr(chr_wr), .ciram_en(ciram_en), .ciram_a10(ciram_a10));
     defparam dut.LONG_IDLE = 28'd4000;
     defparam dut.RAFAGA    = 28'd2000;
-    defparam dut.RESET_MIN = 28'd200;
+    defparam dut.RESET_MIN = 28'd150;
     defparam dut.DOBLE     = 28'd2500;               // 50 us: una parada seguida así cuenta dos resets
     defparam dut.CORRE_MIN = 22'd500;              // 10 us: M2 corriendo menos que esto con RESET pulsado es un roce              // 4 us: las paradas más cortas son rebotes del botón
 
@@ -169,6 +169,12 @@ module tb_reset_largo;
         check(!os_mode, "Lava 2.3 NES: el soltar tampoco sale");
         reset(6_000);
         check(os_mode, "Lava 2.3 NES: el pulsar del segundo reset vuelve al menú");
+        // ---- kit Lava 2.3 en la NES con paradas muy cortas (3,5 us, como las < 0,16 ms medidas): también cuentan
+        jugar(1);
+        reset(3_500); correr(54); reset(3_500); correr(54);
+        check(!os_mode, "Lava 2.3 NES, paradas de 3,5 us: dos resets, sigue el juego");
+        reset(3_500);
+        check(os_mode, "Lava 2.3 NES, paradas de 3,5 us: el tercero vuelve al menú");
         // ---- una parada de menos de DOBLE cuenta solo una
         jugar(1);
         reset(40_000); correr(54); reset(40_000);

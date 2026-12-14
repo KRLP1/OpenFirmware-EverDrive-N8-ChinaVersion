@@ -83,10 +83,11 @@ module n8_os_iface (
                                                    // la ráfaga (el Lava 2.3 deja ~2,3 s entre resets)
     parameter  [21:0] CORRE_MIN = 22'd2500000;     // 50 ms: M2 oscilando tanto seguido = el juego corre (el reset largo vuelve
                                                    // a contar); menos es un roce del botón o del CIC con RESET pulsado
-    parameter  [27:0] RESET_MIN = 28'd150000;      // 3 ms: un reset solo cuenta para la ráfaga si M2 se para al menos esto seguido
-                                                   // (los rebotes del botón, de microsegundos, quedan dentro del mismo reset). En la
-                                                   // NES el kit Lava 2.3 solo para M2 ~6 ms al pulsar y ~6 ms al soltar el reset
-                                                   // (medido el 14-12-2026): con 20 ms no contaba ninguno
+    parameter  [27:0] RESET_MIN = 28'd150;         // 3 us: un reset cuenta para la ráfaga si M2 se para al menos esto seguido (justo
+                                                   // por encima de SHORT_IDLE; los rebotes del botón quedan dentro del mismo reset,
+                                                   // que dura hasta que M2 corre CORRE_MIN). En la NES el kit Lava 2.3 para M2 entre
+                                                   // menos de 0,16 ms y ~6 ms al pulsar y al soltar el reset (medido el 14-12-2026):
+                                                   // con 20 ms no contaba ninguno, con 3 ms solo a veces
     parameter  [27:0] DOBLE     = 28'd50000000;    // 1 s: una parada seguida tan larga cuenta como dos resets (pulsar y soltar),
                                                    // igual que en la NES: en la Famicom el Lava 2.3 para M2 2,18 s de una pieza
 
