@@ -112,3 +112,55 @@ Duración: guardar o cargar ~0,3-0,6 s con la pantalla en negro (la VRAM y la CH
 - Juegos que hacen trucos raros con la PPU en el NMI pueden quedar mal un fotograma; algunos colgarse (el oficial
   avisa de lo mismo).
 - Un estado solo vale para la misma ROM y el mismo RBF (cabecera con CRC de la ROM y versión del formato).
+
+## Plan de la fase 1 (borrador del 14-12-2026, pendiente de aprobar)
+Objetivo: guardar y cargar un estado (ranura 1) con los mappers **0, 2, 3 y 7**, en la NES y en la Famicom, con las
+teclas (Abajo+Start guardar, Arriba+Start cargar). El menú dentro del juego y las ranuras 1-4 van en la fase 2; MMC1 y
+MMC3, en la 3.
+
+### 1. Motor en la FPGA (`ss_motor.v`, común a todos los RBF; opción «Save states» en el reg 143+)
+- **Gancho del NMI en cada fotograma** (en la NES la FPGA no ve el mando): con la opción activa, la lectura de
+  `$FFFA/$FFFB` devuelve la dirección de un **sondeo** que sirve la propia FPGA desde una M4K en `$4200-$43FF`, solo
+  mientras dura el gancho (`ss_act`). Al acabar, el sondeo salta a `($FFFA)` y la FPGA devuelve el vector del juego
+  (el mismo esquema de «ida y vuelta» que el N8 PRO).
+- **No romper la lectura del mando del juego:** la FPGA ve el strobe (`$4016` escrito) y cuenta las lecturas; si el
+  juego está a mitad de sus 8 lecturas, ese fotograma no hay gancho. El sondeo lee el mando (strobe + 8) y lo compara con
+  las dos combinaciones; dispara solo al pulsar (flanco), no mientras se mantiene (lo visto en la fase 0).
+- **Espías** (ya probados): `$2000`, `$2001`, `$2005/$2006` (scroll y latch) y la APU `$4000-$4017` en una M4K.
+- **Exportación de registros del mapper** (solo lectura, bus `sst` de 8 bits): 2 (banco), 3 (CHR), 7 (banco y espejo);
+  el 0 no tiene. Se restauran repitiendo las escrituras normales (tabla por mapper en el OS).
+- **Coste estimado:** 300-400 LE + 2 M4K. Hoy el RBF más lleno es el 108 (82 %): comprobar que nada pase del 85 %.
+
+### 2. Código del OS (overlay nuevo `ss.s`, en la PRG-RAM; el OS.BIN no tiene sitio en la ROM)
+- **Al disparar:** el sondeo pide el modo 11 y el mapa del OS (`$8000` = imagen del OS) y salta a la rutina de guardar.
+  Lo primero es copiar `$0000-$07FF` de la consola (con la pila del NMI dentro: PC y P del juego) a un búfer en la
+  PRG-RAM sin usar RAM propia; luego A, X, Y y S.
+- **Guardar:** pantalla apagada; nametables (2 KiB) y paleta por `$2007`, OAM por `$2004`, CHR-RAM (8 KiB, si la hay),
+  la PRG-RAM del juego (8 KiB), los registros espiados y los del mapper. Bloque ~21 KiB con cabecera (firma, versión,
+  CRC32 de la ROM, mapper).
+- **Archivo:** `EDFC/STATES/<juego>.SST` (4 × 32 KiB), creado y contiguo **al lanzar el juego** (lanzar.s); durante el
+  juego solo se escriben sectores sueltos en el modo 11 (`sd_escribir_sector`, probado en la fase 0).
+- **Cargar:** lo contrario; al final, esperar el VBlank, escribir `$2000/$2001`, scroll y la APU, volver al modo 01 y al
+  mapa del juego y saltar al NMI del juego, que termina en el RTI al punto guardado.
+
+### 3. Pruebas
+- `tb_ss_motor.v` (gancho, aplazamiento por el mando, espías, exportación) y los bancos de los mappers.
+- **Puente de Mesen2 (n8sim):** pasarle al modelo las escrituras de `$2000-$3FFF` y `$4000-$4017` y las lecturas de
+  `$4016` (hoy solo ve `$4020-$FFFF`), para probar el motor entero en el simulador.
+- `probar_os`: crear el `.SST` al lanzar, guardar y cargar con el emulador del OS.
+- Consola: SMB (0), Mega Man (2), Gradius/CNROM (3), Battletoads o Marble Madness (7); guardar, jugar, cargar y comparar
+  la pantalla y la RAM.
+
+### 4. Riesgos
+- Juegos con el NMI muy justo de tiempo (efectos de raster): el sondeo añade ~60-100 ciclos por fotograma.
+- Juegos que apagan el NMI mucho rato: no se puede guardar hasta que lo enciendan.
+- La APU y los chips de expansión no se pueden leer: un chasquido al cargar.
+- Si la ROM del juego usa `$42xx` para leer (no hay ninguno conocido en los mappers 0/2/3/7), el sondeo lo taparía un
+  instante.
+
+### 5. Orden de trabajo
+1. `ss_motor.v` + banco, y el puente de Mesen2.
+2. Exportación de los mappers 0/2/3/7 y la opción en el OS.
+3. Overlay `ss.s`: guardar en la PRG-RAM (sin SD) y cargar; probar en el simulador.
+4. El archivo `.SST` en la SD (crear al lanzar, escribir en el modo 11).
+5. Consola NES y Famicom; luego compilar los 13 RBF y comprobar ocupación y tiempos.
