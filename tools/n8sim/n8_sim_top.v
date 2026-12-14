@@ -64,7 +64,7 @@ module n8_sim_top (
     assign os_mode = dut.os_mode;
     assign snd_level = dut.snd_level;
     assign snd_on    = dut.snd_on;
-    assign cpu_dout  = dut.g_dout;
-    assign cpu_doe   = dut.cpu_drive ? dut.g_doe : 8'h00;
+    assign cpu_dout  = dut.f_dout;
+    assign cpu_doe   = dut.cpu_drive ? dut.f_doe : 8'h00;
 
 endmodule

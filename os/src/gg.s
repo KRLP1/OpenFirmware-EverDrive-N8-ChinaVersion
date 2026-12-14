@@ -63,6 +63,7 @@
         .import opc_bits, ppu_dir, espacio, sin_scroll, repetir, subir_filas, reencender, pintar_fijos, compon_ayuda
         .import fila_roja, fila_info
         .importzp sd_lba, sd_ptr, nombre, dir_ent
+        .import ovl_entrada0
         .importzp ptr, nmis, botones, antes, nuevos, fila_sub, filas_pend, sel_ant
 
 REG_PRG  = 128
@@ -128,7 +129,7 @@ g_ce:       .res 1              ; compat: la entrada de ctab
 
         .segment "GGOVL"
         ovl_cabecera OVL_GG
-        jmp     gg_aplicar              ; $7010
+        jmp     gg_lanzar               ; $7010
         jmp     gg_pantalla             ; $7013
         jmp     gg_aviso                ; $7016
 
@@ -146,6 +147,26 @@ g_ce:       .res 1              ; compat: la entrada de ctab
         inc     REG + n
 :
 .endmacro
+
+; Al lanzar un .nes (lanzar.s: gg_aplicar): los parches y los trucos y, con «Save states» en Sí (N8OP +17, con +18 = su suma
+; + $A5; opciones.s), encadena el overlay de los save states (ss.s: lo lee encima de este y salta a su entrada; vuelve a
+; lanzar.s). Es lo último que se carga en la ranura de los overlays antes de saltar al juego: lanzar.s solo carga después el
+; de la EEPROM, y ss.s no admite esos mappers.
+OPC_SS = $6131
+gg_lanzar:
+        jsr     gg_aplicar
+        lda     OPC_SS
+        cmp     #2
+        bcs     @no
+        tax
+        adc     #$A5                    ; (acarreo = 0)
+        cmp     OPC_SS + 1
+        bne     @no
+        txa
+        beq     @no
+        lda     #OVL_SS
+        jmp     ovl_entrada0
+@no:    rts
 
 ; Con la PRG ya en la SRAM: los parches de compatibilidad (siempre) y, con la opción en Sí, los trucos activados del juego,
 ; con el resultado en N8GG.

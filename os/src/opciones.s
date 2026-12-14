@@ -1,6 +1,6 @@
 ; opciones.s — pantalla de opciones del menú (Select+Start). GPL-3.0-or-later, código propio.
 ;
-; Diez opciones; ▲ o ▼ eligen una (la elegida, en rojo —la FPGA sirve la fuente roja en sus filas: REG_ROJA—; da la vuelta) y ◀ ▶ la cambian:
+; Once opciones; ▲ o ▼ eligen una (la elegida, en rojo —la FPGA sirve la fuente roja en sus filas: REG_ROJA—; da la vuelta) y ◀ ▶ la cambian:
 ;  - Idioma («Language / Idioma», igual en los tres): inglés, español o portugués de Brasil (de fábrica, inglés). Cargar
 ;    un idioma lee su bloque de EDFC/LANG.BIN (idioma.s); si no se puede, se queda el de antes, la pantalla avisa
 ;    (L_SINLANG) y el valor no cambia. Tras cambiarlo, la pantalla se repinta entera con la pantalla apagada y, al salir de
@@ -24,10 +24,12 @@
 ; idioma (0 inglés, 1 español, 2 portugués), bit 6 = 1 si NO se vuelve al juego tras RESET, bit 7 = 1 con los trucos Game Genie
 ; activados (de fábrica 0 = No: con No, gg.s no se carga ni al lanzar ni con Start).
 ;  - Trucos Game Genie: Sí o No (de fábrica, No); el valor va en la misma fila que la etiqueta (columna 23).
-;  - RESET reinicia el juego: Sí o No (de fábrica, No; opc_rst, N8OP +15 y +16 = suma + $A5); igual que los trucos, en la fila 21.
+;  - RESET reinicia el juego: Sí o No (de fábrica, No; opc_rst, N8OP +15 y +16 = suma + $A5); igual que los trucos, en la fila 20.
+;  - Save states: Sí o No (de fábrica, No; opc_ss, N8OP +17 y +18 = suma + $A5); igual, en la fila 21. Con Sí, al lanzar un juego
+;    de los mappers 0, 2, 3 o 7 gg.s encadena ss.s: Abajo+Start guarda y Arriba+Start carga (docs/save-states-diseno.md).
 ;    Con Sí, el lanzador escribe 1 en el reg 136: un RESET corto reinicia el juego; RESET 3 s o tres seguidos, al menú.
-;    Las cinco primeras ocupan las filas 5-18 (etiqueta y valor, y una en blanco entre ellas); la 19 en blanco, los trucos en la
-;    20 y Volumen, Controles y Acerca de en la 21-23. El título de las cuatro páginas va en la fila 3.
+;    Las cinco primeras ocupan las filas 5-18 (etiqueta y valor, y una en blanco entre ellas); los trucos en la 19, RESET en la
+;    20, save states en la 21 y Volumen, Controles y Acerca de en la 22-24. El título de las cuatro páginas va en la fila 3.
 ; opc_cargar (principal.s) lo lee al arrancar; si las opciones no cuadran (un N8OP de antes de que existieran), todo
 ; vuelve a fábrica (inglés) y el volumen sigue valiendo (un N8OP de la v1.0.0 vale para los seis chips).
 ;
@@ -56,23 +58,26 @@
 
 NT       = $2000
 OPC      = $6120
-OPCIONES = 10                   ; idioma, diagnóstico, colores, último juego (encender y RESET), trucos Game Genie, RESET reinicia el
-                                ; juego, volumen, controles, acerca de
+OPCIONES = 11                   ; idioma, diagnóstico, colores, último juego (encender y RESET), trucos Game Genie, RESET reinicia el
+                                ; juego, save states, volumen, controles, acerca de
 O_RST    = 6                    ; índices de las opciones: «RESET reinicia el juego»,
-O_VOL    = 7                    ; Volumen (abre la página de volumen),
-O_PAG1   = 8                    ; Controles (8) y Acerca de (9): abren su página
-CHIP0    = OPCIONES             ; los seis chips de la página de volumen: 10-15
+O_SS     = 7                    ; «Save states»,
+O_VOL    = 8                    ; Volumen (abre la página de volumen),
+O_PAG1   = 9                    ; Controles (9) y Acerca de (10): abren su página
+CHIP0    = OPCIONES             ; los seis chips de la página de volumen: 11-16
 CHIP_FIN = CHIP0 + 6
 T_PROPIO = $F0                  ; textos que no están en el bloque de idioma (lleno: 127) sino aquí (txt_x): $F0 etiqueta y
-                                ; $F1 descripción de «RESET reinicia el juego»
+                                ; $F1 descripción de «RESET reinicia el juego»; $F2 y $F3, los de «Save states»
 FILA_ENC = NT + 3 * 32 + 1      ; el título (la cabecera de la lista)
 FILA_IDI = NT + 6 * 32 + 3      ; el idioma
 FILA_DV  = NT + 9 * 32 + 3     ; el diagnóstico: Sí / No
 FILA_COL = NT + 12 * 32 + 3     ; el tema de colores
 FILA_UL  = NT + 15 * 32 + 3     ; el último juego al encender: Sí / No
 FILA_UR  = NT + 18 * 32 + 3     ; el último juego tras RESET: Sí / No
-FILA_GG  = NT + 20 * 32 + 23    ; los trucos Game Genie: Sí / No (a la derecha de su etiqueta)
-FILA_RST = NT + 21 * 32 + 23    ; RESET reinicia el juego: Sí / No (igual)
+FILA_GG  = NT + 19 * 32 + 23    ; los trucos Game Genie: Sí / No (a la derecha de su etiqueta)
+FILA_RST = NT + 20 * 32 + 23    ; RESET reinicia el juego: Sí / No (igual)
+FILA_SS  = NT + 21 * 32 + 23    ; save states: Sí / No (igual)
+OPC_SS   = OPC + 17             ; N8OP +17: save states (0/1) y +18 su suma + $A5
 FILA_D1  = NT + 25 * 32 + 3     ; la descripción de la opción elegida (una línea)
 
 .macro en dir
@@ -111,13 +116,24 @@ opc_nuevo:  .res 1              ; idioma al que se cambia
 opc_idi_cambio: .res 1          ; 1 = se ha cambiado de idioma: al salir hay que volver a recorrer la carpeta
 opc_k:      .res 1              ; txt_x: la línea del texto propio
 opc_fallo:  .res 1              ; 1 = no se pudo cargar el idioma: la próxima vez que se pinta, el aviso
+opc_ss:     .res 1              ; save states: 0 No, 1 Sí (N8OP +17)
 
         .segment "OPCOVL"
         ovl_cabecera OVL_OPC
         jmp     opc_pantalla            ; $7010
 
 opc_pantalla:
-        lda     #3                      ; el título (fila 3, las cuatro páginas) en el color de la línea de información; la fila
+        lda     #0                      ; save states: lo guardado (+17 y su suma +18) o No
+        sta     opc_ss
+        lda     OPC_SS
+        cmp     #2
+        bcs     :+
+        tax
+        adc     #$A5                    ; (acarreo = 0)
+        cmp     OPC_SS + 1
+        bne     :+
+        stx     opc_ss
+:       lda     #3                      ; el título (fila 3, las cuatro páginas) en el color de la línea de información; la fila
         jsr     fila_info               ; 26 es la ayuda
         lda     #0
         sta     opc_sel
@@ -179,7 +195,7 @@ opc_pantalla:
         lda     opc_sel
         sta     opc_ant
         sec
-        sbc     #O_VOL                  ; Volumen, Controles y Acerca de (7-9): A o ▶ abren su página
+        sbc     #O_VOL                  ; Volumen, Controles y Acerca de (8-10): A o ▶ abren su página
         cmp     #3
         bcs     @mover
         lda     nuevos
@@ -227,7 +243,7 @@ opc_pantalla:
 @ctl:   lda     opc_sel
         cmp     #O_VOL
         bne     @pag
-        lda     #CHIP0                  ; la página de volumen: los seis chips (10-15), el primero elegido
+        lda     #CHIP0                  ; la página de volumen: los seis chips (11-16), el primero elegido
         sta     opc_sel
         sta     opc_ini
         lda     #CHIP_FIN
@@ -329,16 +345,15 @@ opc_una:
         jmp     rellena
 
 ; ptr = el texto X: los del idioma (txt_ptr) o, desde T_PROPIO, los de esta pantalla que no caben en el bloque de idioma
-; (prop_lo/hi: dos por idioma, según los bits 4-5 de opc_bits).
+; (prop_lo/hi: cuatro por idioma, según los bits 4-5 de opc_bits).
 txt_x:  cpx     #T_PROPIO
         bcs     :+
         jmp     txt_ptr
 :       txa
-        and     #1
+        and     #3
         sta     opc_k
         lda     opc_bits
         and     #%110000
-        lsr
         lsr
         lsr
         ora     opc_k
@@ -520,12 +535,15 @@ opc_cambia:
         cmp     #CHIP0
         bcs     @vol
         cmp     #2
-        beq     @col
-        bcc     @diag
+        bne     :+
+        jmp     @col
+:       bcc     @diag
         cmp     #5
         beq     @gg
         cmp     #O_RST
         beq     @rst
+        cmp     #O_SS
+        beq     @ss
         bcs     @fin
         ldx     #%0010                  ; 3: al encender (bit 1); 4: tras RESET (bit 6)
         cmp     #3
@@ -564,6 +582,12 @@ opc_cambia:
         lda     #0
         rol
         sta     opc_rst
+        rts
+@ss:    lda     nuevos                  ; save states (opc_ss): ▶ = Sí (1), ◀ = No (0)
+        lsr
+        lda     #0
+        rol
+        sta     opc_ss
         rts
 @vol:   tax                             ; página de volumen: el paso del chip (10-15), 0-8
         lda     nuevos
@@ -657,6 +681,10 @@ opc_gg:
 opc_rstv:
         en      FILA_RST
         lda     opc_rst
+        jmp     sino8
+opc_ssv:
+        en      FILA_SS
+        lda     opc_ss
 sino8:  sta     opc_tmp
         lda     #C_IZQ
         jsr     pon
@@ -818,36 +846,50 @@ opc_guardar:
         clc
         adc     #$A5
         sta     OPC+16
+        lda     opc_ss                  ; +17 save states (0 o 1) y +18 su suma + $A5
+        sta     OPC_SS
+        clc
+        adc     #$A5
+        sta     OPC_SS + 1
         rts
 
 ; ------------------------------------------------------------------------------------------------ listas y tablas (en la ROM)
         .segment "OPCOVL"
 
 ; Etiquetas de las opciones: texto y dirección de la PPU (columna 1)
-etq_id:     .byte   T_O_IDI, T_O_DIA, T_O_COL, T_O_ULE, T_O_ULR, T_O_GG, T_PROPIO, T_O_VOL, T_O_CTL, T_O_ACD
+etq_id:     .byte   T_O_IDI, T_O_DIA, T_O_COL, T_O_ULE, T_O_ULR, T_O_GG, T_PROPIO, T_PROPIO + 2, T_O_VOL, T_O_CTL, T_O_ACD
 etq_hi:     .byte   >(NT + 5 * 32 + 1), >(NT + 8 * 32 + 1), >(NT + 11 * 32 + 1), >(NT + 14 * 32 + 1), >(NT + 17 * 32 + 1)
-            .byte   >(NT + 20 * 32 + 1), >(NT + 21 * 32 + 1), >(NT + 22 * 32 + 1), >(NT + 23 * 32 + 1), >(NT + 24 * 32 + 1)
+            .byte   >(NT + 19 * 32 + 1), >(NT + 20 * 32 + 1), >(NT + 21 * 32 + 1), >(NT + 22 * 32 + 1), >(NT + 23 * 32 + 1)
+            .byte   >(NT + 24 * 32 + 1)
 etq_lo:     .byte   <(NT + 5 * 32 + 1), <(NT + 8 * 32 + 1), <(NT + 11 * 32 + 1), <(NT + 14 * 32 + 1), <(NT + 17 * 32 + 1)
-            .byte   <(NT + 20 * 32 + 1), <(NT + 21 * 32 + 1), <(NT + 22 * 32 + 1), <(NT + 23 * 32 + 1), <(NT + 24 * 32 + 1)
-; REG_ROJA de cada opción elegida (16: las diez y los seis chips): la fila de tiles de su etiqueta (más la siguiente: el valor) o
-; la fila del chip (los trucos Game Genie y RESET reinicia el juego llevan el valor en la misma fila que la etiqueta)
-roja_reg:   .byte   5 | $40, 8 | $40, 11 | $40, 14 | $40, 17 | $40, 20, 21, 22, 23, 24
+            .byte   <(NT + 19 * 32 + 1), <(NT + 20 * 32 + 1), <(NT + 21 * 32 + 1), <(NT + 22 * 32 + 1), <(NT + 23 * 32 + 1)
+            .byte   <(NT + 24 * 32 + 1)
+; REG_ROJA de cada opción elegida (17: las once y los seis chips): la fila de tiles de su etiqueta (más la siguiente: el valor) o
+; la fila del chip (los trucos Game Genie, RESET reinicia el juego y save states llevan el valor en la misma fila que la etiqueta)
+roja_reg:   .byte   5 | $40, 8 | $40, 11 | $40, 14 | $40, 17 | $40, 19, 20, 21, 22, 23, 24
             .byte   7, 9, 11, 13, 15, 17
-; Rutinas que pintan el valor de las siete primeras (menos 1: opc_val salta a ellas con un RTS)
+; Rutinas que pintan el valor de las ocho primeras (menos 1: opc_val salta a ellas con un RTS)
 val_lo:     .byte   <(opc_idi - 1), <(opc_diag - 1), <(opc_color - 1), <(opc_ult - 1), <(opc_ulr - 1), <(opc_gg - 1), <(opc_rstv - 1)
+            .byte   <(opc_ssv - 1)
 val_hi:     .byte   >(opc_idi - 1), >(opc_diag - 1), >(opc_color - 1), >(opc_ult - 1), >(opc_ulr - 1), >(opc_gg - 1), >(opc_rstv - 1)
-; Descripción de la opción elegida ($FF = ninguna; una línea, la 25), de cada opción (16: las diez y los seis chips)
-desc:       .byte   $FF, T_O_DN, $FF, T_O_UN, T_O_URN, T_O_GGN, T_PROPIO + 1, T_O_VD1, T_O_PAG, T_O_PAG
+            .byte   >(opc_ssv - 1)
+; Descripción de la opción elegida ($FF = ninguna; una línea, la 25), de cada opción (17: las once y los seis chips)
+desc:       .byte   $FF, T_O_DN, $FF, T_O_UN, T_O_URN, T_O_GGN, T_PROPIO + 1, T_PROPIO + 3, T_O_VD1, T_O_PAG, T_O_PAG
             .byte   $FF, $FF, $FF, $FF, $FF, $FF
-; Los textos propios (txt_x): etiqueta y descripción de «RESET reinicia el juego» en inglés, español y portugués
-prop_lo:    .byte   <rst_en, <rstd_en, <rst_es, <rstd_es, <rst_pt, <rstd_pt
-prop_hi:    .byte   >rst_en, >rstd_en, >rst_es, >rstd_es, >rst_pt, >rstd_pt
+; Los textos propios (txt_x): etiqueta y descripción de «RESET reinicia el juego» y de «Save states» en inglés, español y
+; portugués (cuatro por idioma)
+prop_lo:    .byte   <rst_en, <rstd_en, <ss_txt, <ssd_en, <rst_es, <rstd_es, <ss_txt, <ssd_es, <rst_pt, <rstd_pt, <ss_txt, <ssd_pt
+prop_hi:    .byte   >rst_en, >rstd_en, >ss_txt, >ssd_en, >rst_es, >rstd_es, >ss_txt, >ssd_es, >rst_pt, >rstd_pt, >ss_txt, >ssd_pt
 rst_en:     .byte   "RESET restarts game", 0
 rstd_en:    .byte   "Hold RESET 3 s: to the menu", 0
 rst_es:     .byte   "RESET reinicia juego", 0
 rstd_es:    .byte   "Mant", C_e, "n RESET 3 s: al men", C_u, 0
 rst_pt:     .byte   "RESET reinicia jogo", 0
 rstd_pt:    .byte   "Segure RESET 3 s: ao menu", 0
+ss_txt:     .byte   "Save states", 0
+ssd_en:     .byte   "Down+St save, Up+St load", 0
+ssd_es:     .byte   "Abj+St guarda, Arr+St carga", 0
+ssd_pt:     .byte   "Baixo+St salva, Cima+St l", C_ec, 0
 ; Página de volumen: dónde está la fila de cada chip (7, 9, ... 17, desde la columna 2) y su nombre (seis letras)
 vol_hi:     .byte   >(NT + 7 * 32 + 2), >(NT + 9 * 32 + 2), >(NT + 11 * 32 + 2), >(NT + 13 * 32 + 2), >(NT + 15 * 32 + 2), >(NT + 17 * 32 + 2)
 vol_lo:     .byte   <(NT + 7 * 32 + 2), <(NT + 9 * 32 + 2), <(NT + 11 * 32 + 2), <(NT + 13 * 32 + 2), <(NT + 15 * 32 + 2), <(NT + 17 * 32 + 2)

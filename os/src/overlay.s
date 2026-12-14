@@ -1,8 +1,8 @@
 ; overlay.s — overlays bajo demanda: el código que no cabe en la ROM del OS se lee del OS.BIN de la tarjeta al banco 8 de
 ; la PRG-RAM ($7000-$7FFF) justo antes de usarlo. GPL-3.0-or-later, código propio.
 ;
-; OS.BIN mide 48 KiB = [16 KiB de overlays][32 KiB de imagen] (n8os.cfg). La BIOS lo alinea para que acabe en 0x1FFFF: la
-; imagen cae en $8000-$FFFF y la cola de overlays en los bancos 10-11 de la PRG-RAM, que solo la usa el orden alfabético
+; OS.BIN mide 56 KiB = [24 KiB de overlays][32 KiB de imagen] (n8os.cfg). La BIOS lo alinea para que acabe en 0x1FFFF: la
+; imagen cae en $8000-$FFFF y la cola de overlays en los bancos 9-11 de la PRG-RAM, que solo la usa el orden alfabético
 ; (orden.s) y se rehace en cada carpeta: no se usa como memoria de código. Cada overlay es una ranura de 4 KiB de la cola,
 ; enlazada para correr en $7000, y se lee de la tarjeta en cada llamada (sin caché: unos 50 ms, y una copia dañada de la
 ; PRG-RAM no se usa nunca). Ranura n = sectores n x 8 .. n x 8 + 7 del archivo.
@@ -14,7 +14,7 @@
 ; ld65, aquí —id_compilacion— y en la cabecera de cada ranura): un OS.BIN de la tarjeta de otra compilación (el de la
 ; tarjeta es el que se lee, aunque el que corre ya fuera otro) se rechaza en vez de ejecutar código que no cuadra.
 ;
-; ovl_localizar (una vez por arranque, tras fat_montar) busca EDFC/OS.BIN, exige 49152 bytes y contiguo y guarda su
+; ovl_localizar (una vez por arranque, tras fat_montar) busca EDFC/OS.BIN, exige 57344 bytes y contiguo y guarda su
 ; primer sector. No es fatal si falla: solo se marca no válido y ovl_cargar da error.
 ; ovl_cargar (A = id) pone el banco 8 y lee la ranura. Acarreo = 0 si queda cargada. Si no, acarreo = 1, A = L_SD y en
 ; fat_error (y pt_err) el código OVL_E_*: $F1 OS.BIN no encontrado, de otro tamaño o fragmentado; $F2 de otra
@@ -34,6 +34,7 @@
 
         .export ovl_localizar, ovl_cargar, id_compilacion, ovl_ok
         .export fds_carga, fds_pend, fds_bios, eep_cargar, eep_volcar, eep_aviso, gg_aplicar, gg_pantalla, gg_aviso
+        .export ovl_entrada0
         .import opc_bits
         .import abrir_edfc, dir_buscar, arch_abrir, arch_contiguo, arch_lba, arch_tam, fat_error, pt_err
         .import sd_leer_sector, banco_marca
@@ -62,12 +63,12 @@ ovl_localizar:
         jsr     dir_buscar
         bcs     @fin
         jsr     arch_abrir
-        lda     arch_tam                ; 49152 = $00C000
+        lda     arch_tam                ; 57344 = $00E000
         ora     arch_tam+2
         ora     arch_tam+3
         bne     @fin
         lda     arch_tam+1
-        cmp     #$C0
+        cmp     #$E0
         bne     @fin
         jsr     arch_contiguo           ; (deja el archivo al principio)
         bcs     @fin
@@ -156,7 +157,13 @@ ovl_rts:
 
 ; ---- los trampolines
 fds_carga:
-        llamar  OVL_FDS, 0
+        lda     #OVL_FDS
+; A = ranura: la lee y salta a su entrada 0. Un overlay encadena así otro al acabar (gg.s -> ss.s al lanzar un juego): el
+; segundo vuelve a quien llamó al primero.
+ovl_entrada0:
+        jsr     ovl_cargar
+        bcs     ovl_rts
+        jmp     OVL_TAB
 fds_bios:                               ; la BIOS del usuario a la SRAM PRG y su CRC32
         llamar  OVL_FDS, 2
 eep_cargar:

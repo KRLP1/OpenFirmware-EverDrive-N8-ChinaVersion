@@ -209,6 +209,40 @@ index 6c0da75..4c7389b 100644
  	void SetMasterClockDivider(ConsoleRegion region);
  	void SetNmiFlag() { _state.NmiFlag = true; }
  	void ClearNmiFlag() { _state.NmiFlag = false; }
+diff --git a/Core/NES/NesMemoryManager.cpp b/Core/NES/NesMemoryManager.cpp
+index be51ad7..cf44e7c 100644
+--- a/Core/NES/NesMemoryManager.cpp
++++ b/Core/NES/NesMemoryManager.cpp
+@@ -122,12 +122,19 @@ uint16_t NesMemoryManager::DebugReadWord(uint16_t addr)
+ 	return DebugRead(addr) | (DebugRead(addr + 1) << 8);
+ }
+ 
++// Banco N8 (tools/n8sim, N8_SS=1): el mapper puente ve los accesos por debajo de $4020 (espías de los save states).
++void (*g_n8BusHook)(void* ctx, uint16_t addr, uint8_t value, bool write) = nullptr;
++void* g_n8BusCtx = nullptr;
++
+ uint8_t NesMemoryManager::Read(uint16_t addr, MemoryOperationType operationType)
+ {
+ 	uint8_t value = _ramReadHandlers[addr]->ReadRam(addr);
+ 	if(_cheatManager->HasCheats<CpuType::Nes>()) {
+ 		_cheatManager->ApplyCheat<CpuType::Nes>(addr, value);
+ 	}
++	if(g_n8BusHook && addr < 0x4020) {
++		g_n8BusHook(g_n8BusCtx, addr, value, false);
++	}
+ 	_emu->ProcessMemoryRead<CpuType::Nes>(addr, value, operationType);
+ 
+ 	_openBusHandler.SetOpenBus(value, addr == 0x4015);
+@@ -138,6 +145,9 @@ uint8_t NesMemoryManager::Read(uint16_t addr, MemoryOperationType operationType)
+ void NesMemoryManager::Write(uint16_t addr, uint8_t value, MemoryOperationType operationType)
+ {
+ 	if(_emu->ProcessMemoryWrite<CpuType::Nes>(addr, value, operationType)) {
++		if(g_n8BusHook && addr < 0x4020) {
++			g_n8BusHook(g_n8BusCtx, addr, value, true);
++		}
+ 		_ramWriteHandlers[addr]->WriteRam(addr, value);
+ 		_openBusHandler.SetOpenBus(value, false);
+ 	}
 diff --git a/makefile b/makefile
 index f765b32..6aabb3f 100644
 --- a/makefile

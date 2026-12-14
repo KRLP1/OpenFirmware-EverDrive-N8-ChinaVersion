@@ -29,7 +29,8 @@ module mapper_uxrom (
     output wire        chr_wr,
     output wire        ciram_en,
     output wire        ciram_a10,
-    output wire        irq
+    output wire        irq,
+    output wire [7:0]  sst         // save states: el registro de banco (el OS lo restaura escribiéndolo en $8000)
 );
 
     reg [4:0] bank;
@@ -57,5 +58,6 @@ module mapper_uxrom (
     assign ciram_en   = ppu_a[13];
     assign ciram_a10  = cfg[0] ? ppu_a[10] : ppu_a[11];
     assign irq        = 1'b0;
+    assign sst        = {3'd0, bank};
 
 endmodule

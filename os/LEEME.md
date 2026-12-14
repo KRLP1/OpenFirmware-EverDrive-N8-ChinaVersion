@@ -21,7 +21,7 @@ CPU, en su propia imagen (`$8000-$FFFF`), en la PRG-RAM de las partidas y en la 
 make -C os
 ```
 
-Sale `os/build/OS.BIN`: 48 KiB (16 KiB de overlays y la imagen de 32 KiB, ver «Overlays bajo demanda»), primer byte
+Sale `os/build/OS.BIN`: 56 KiB (24 KiB de overlays y la imagen de 32 KiB, ver «Overlays bajo demanda»), primer byte
 `SEI` y la página `$FC00` vacía. `sellar_os.py` escribe el id de compilación y `comprobar_os.py` comprueba estos
 requisitos y la estructura de overlays en cada compilación, y enseña los bytes libres de cada zona. También sale `os/build/LANG.BIN`, que va en `EDFC/` de la SD junto a `OS.BIN`
 (español y portugués; ver «Idiomas»).
@@ -667,11 +667,12 @@ final, que encender con la marca la borra sin escribir.
 ## Opciones (`src/opciones.s`)
 
 En la lista, **Select+Start** abre la pantalla de opciones (filas 3-27; al salir, la lista vuelve igual que estaba,
-con el cursor en su sitio). Tiene nueve opciones; **▲ ▼** eligen una (dan la vuelta) y **◀ ▶** la cambian. La elegida va
+con el cursor en su sitio). Tiene once opciones; **▲ ▼** eligen una (dan la vuelta) y **◀ ▶** la cambian. La elegida va
 en rojo en su etiqueta **y** en su valor (flechas incluidas); las demás, en blanco. Las cinco primeras tienen valor:
 etiquetas en las filas 6, 9, 12, 15 y 18 y valores (desde la columna 3) en la fila de debajo (7, 10, 13, 16 y 19), con una
-fila en blanco entre opciones; la sexta, **Trucos Game Genie**, lleva la etiqueta (columna 1) y el valor «◀ No ▶» (columna 23) en la misma fila 20;
-las tres últimas son **páginas** (sin valor), una por fila, en las filas 21, 22 y 23 (pegadas a la descripción, que empieza en la 24). El valor va como «◀ valor ▶» (las
+fila en blanco entre opciones; **Trucos Game Genie**, **RESET reinicia el juego** y **Save states** llevan la etiqueta (columna 1)
+y el valor «◀ No ▶» (columna 23) en la misma fila (19, 20 y 21); las tres últimas son **páginas** (sin valor), una por fila, en las
+filas 22, 23 y 24 (pegadas a la descripción, en la 25). El valor va como «◀ valor ▶» (las
 flechas pegadas al valor, un espacio a cada lado) y el resto de la fila, en blanco hasta la columna 30. Las filas 24-25
 son la **descripción de la opción elegida** (cambia al moverse): Volumen, sus dos líneas («Un volumen por chip» y «Pulsa A
 para ver»); Diagnóstico y los dos Último juego, una; Controles y Acerca de, «Pulsa A para ver»; Idioma y Colores,
@@ -693,7 +694,12 @@ ninguna. Las filas 26-27 son la ayuda:
 - **«Game Genie cheats» / «Trucos Game Genie» / «Truques Game Genie»:** **Sí** o **No** (de fábrica, **No**: bit 7 de `N8OP` +6 a 0). Con Sí,
   Start sobre un juego con archivo en `EDFC/GG` abre su pantalla de trucos y los trucos activados se aplican al lanzar (ver «Trucos Game Genie»). Su nota
   (fila 25): «Start en un juego los abre».
-- **«RESET restarts game» / «RESET reinicia juego» / «RESET reinicia jogo»** (v1.2.1; fila 21, el valor en la misma fila,
+- **«Save states»** (igual en los tres idiomas; fila 21, el valor en la misma fila, columna 23): **Sí** o **No** (de
+  fábrica, **No**). Se guarda en `N8OP` `+17` (0 o 1) con `+18` = `+17` + `$A5`. Con Sí, al lanzar un juego de los mappers
+  0, 2, 3 o 7, `gg.s` encadena el overlay 4 (`ss.s`): **Abajo+Start** guarda el estado del juego en
+  `EDFC/STATES/<juego>.sst` y **Arriba+Start** lo carga (ver [docs/save-states-diseno.md](../docs/save-states-diseno.md)).
+  Su nota: «Abj+St guarda, Arr+St carga».
+- **«RESET restarts game» / «RESET reinicia juego» / «RESET reinicia jogo»** (v1.2.1; fila 20, el valor en la misma fila,
   columna 23): **Sí** o **No** (de fábrica, **No**). Se guarda en `N8OP` `+15` (0 o 1) con `+16` = `+15` + `$A5` (un
   `N8OP` de antes, sin la suma, deja No) y va en `opc_rst`. El lanzador escribe en el **reg 136** (CART_CFG) ese valor
   (con un NSF, siempre 0: su pantalla dice «RESET: al menú»). Con 1, la FPGA (`n8_os_iface.v`) solo vuelve al menú con
@@ -947,18 +953,21 @@ archivo vacío, más de 16 trucos, `.fds`, los tres idiomas, la opción en No y 
 La ROM del OS (`$8000-$D4FF`) está casi llena, así que lo que no cabe va en **overlays**: código que corre en el banco 8 de
 la PRG-RAM (`$7000-$7FFF`, con el banco 8 en la ventana `$6000`) y se lee de la tarjeta justo antes de usarlo.
 
-- **OS.BIN mide 48 KiB** = `[16 KiB de overlays][32 KiB de imagen]` (`n8os.cfg`). La BIOS alinea el archivo para que acabe en
-  `0x1FFFF` (docs/bios-n8-clon.md §3): la imagen sigue en `0x18000` (`$8000`) y la cola cae en los bancos 10-11 de la
+- **OS.BIN mide 56 KiB** = `[24 KiB de overlays][32 KiB de imagen]` (`n8os.cfg`; hasta el 14-12-2026, 48 KiB y cuatro
+  ranuras; el v13 de fábrica también mide 56 KiB). La BIOS alinea el archivo para que acabe en
+  `0x1FFFF` (docs/bios-n8-clon.md §3): la imagen sigue en `0x18000` (`$8000`) y la cola cae en los bancos 9-11 de la
   PRG-RAM, que solo se usan para el orden alfabético (se rehacen en cada carpeta: inofensivo). Esa copia no se ejecuta:
   los overlays se leen siempre del `EDFC/OS.BIN` de la tarjeta. (64 KiB no valdría: pisaría el banco 8.)
-- **Cuatro ranuras de 4 KiB**, todas enlazadas para `$7000`; la ranura *n* está en el offset de archivo *n* x 4096: 0 = FDS
-  (`fds_ovl.s`), 1 = opciones (`opciones.s`, con sus listas y tablas), 2 = EEPROM (`eeprom.s`), 3 = Game Genie (`gg.s`). Cada una empieza con la cabecera `"N8OV"`, su id, el id de compilación (4 bytes) y relleno hasta `$7010`, y
+- **Seis ranuras de 4 KiB**, todas enlazadas para `$7000`; la ranura *n* está en el offset de archivo *n* x 4096: 0 = FDS
+  (`fds_ovl.s`), 1 = opciones (`opciones.s`, con sus listas y tablas), 2 = EEPROM (`eeprom.s`), 3 = Game Genie (`gg.s`),
+  4 = save states (`ss.s`: al lanzar lo encadena `gg.s` con `ovl_entrada0`; su código residente se copia a la zona de
+  trabajo `$D580`, ver docs/save-states-diseno.md), 5 = libre. Cada una empieza con la cabecera `"N8OV"`, su id, el id de compilación (4 bytes) y relleno hasta `$7010`, y
   desde `$7010` la tabla de saltos de sus entradas. Las variables de los overlays están en `$6800-$6DFF` (compartidas;
   ninguna sobrevive a un reset ni hace falta); `$6E00-$6FFF` es el búfer de la EEPROM.
 - **Id de compilación:** `herramientas/sellar_os.py` calcula, tras `ld65`, el CRC32 de todo el OS.BIN con los campos del id a
   cero y lo escribe en la constante `id_compilacion` de la imagen y en la cabecera de cada ranura (compilación
   reproducible). `ovl_cargar` rechaza una ranura de otra compilación (un OS.BIN de la tarjeta distinto del que arrancó).
-- **Una vez por arranque** (frío, reset y vuelta), tras montar la FAT, `ovl_localizar` busca `EDFC/OS.BIN`, exige 49152 bytes y
+- **Una vez por arranque** (frío, reset y vuelta), tras montar la FAT, `ovl_localizar` busca `EDFC/OS.BIN`, exige 57344 bytes y
   contiguo y guarda su primer sector. Si falla no pasa nada: el menú funciona, pero los overlays dan error.
 - **`ovl_cargar` (A = id):** pone el banco 8 y lee los 8 sectores de la ranura a `$7000` (unos 50 ms; sin caché, así que una
   copia dañada de la PRG-RAM no se usa nunca), con `sd_leer_sector`, sin tocar `sector` ni el estado de `arch_*`/`dir_*`.
@@ -968,7 +977,7 @@ la PRG-RAM (`$7000-$7FFF`, con el banco 8 en la ventana `$6000`) y se lee de la 
 
   | Código | Significa |
   |---|---|
-  | `F1` | `EDFC/OS.BIN` no encontrado, no mide 48 KiB o no está contiguo en la tarjeta |
+  | `F1` | `EDFC/OS.BIN` no encontrado, no mide 56 KiB o no está contiguo en la tarjeta |
   | `F2` | la ranura no tiene la cabecera `N8OV` / su id, o es de otra compilación: copia el `OS.BIN` de esta versión |
   | `F3` | error de lectura de la tarjeta al leer el overlay |
 

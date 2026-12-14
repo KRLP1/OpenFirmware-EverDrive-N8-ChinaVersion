@@ -30,7 +30,9 @@ module mapper_cnrom (
     output wire        chr_wr,
     output wire        ciram_en,
     output wire        ciram_a10,
-    output wire        irq
+    output wire        irq,
+    output wire [7:0]  sst         // save states: el último byte escrito (el OS lo restaura escribiéndolo en $8000; en el 185
+                                   // chr_on sale del byte entero)
 );
 
     // 185 (CNROM con protección): CHR de 8 KB que el juego activa o desactiva con el valor escrito.
@@ -43,13 +45,16 @@ module mapper_cnrom (
 
     reg [5:0] chr_bank;
     reg       chr_on;
-    initial begin chr_bank = 6'd0; chr_on = 1'b1; end
+    reg [7:0] ultimo;
+    initial begin chr_bank = 6'd0; chr_on = 1'b1; ultimo = 8'd0; end
 
     always @(negedge m2) begin
         if (rst) begin
             chr_bank <= 6'd0;
             chr_on   <= 1'b1;
+            ultimo   <= 8'd0;
         end else if (!romsel_n && !cpu_rw) begin
+            ultimo   <= cpu_d;
             chr_bank <= M185 ? 6'd0 : cpu_d[5:0];
             chr_on   <= (submapper == 4'd0) ? ((cpu_d[3:0] != 4'd0) && (cpu_d != 8'h13))
                                             : (submapper[3:2] == 2'b01 && cpu_d[1:0] == submapper[1:0]);
@@ -69,5 +74,6 @@ module mapper_cnrom (
     assign ciram_en   = ppu_a[13];
     assign ciram_a10  = cfg[0] ? ppu_a[10] : ppu_a[11];
     assign irq        = 1'b0;
+    assign sst        = ultimo;
 
 endmodule

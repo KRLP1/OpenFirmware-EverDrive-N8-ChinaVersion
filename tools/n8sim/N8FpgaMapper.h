@@ -96,6 +96,7 @@ protected:
 	void MapperWriteVram(uint16_t addr, uint8_t value) override;
 
 public:
+	void ObserveBus(uint16_t addr, uint8_t value, bool write);   // N8_SS: accesos a $2000-$401F (ver N8FpgaMapper.cpp)
 	N8FpgaMapper();
 	~N8FpgaMapper();
 };

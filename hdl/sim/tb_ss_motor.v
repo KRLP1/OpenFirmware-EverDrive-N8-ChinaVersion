@@ -1,0 +1,293 @@
+// tb_ss_motor.v — Motor de los save states (ss_motor.v) dentro de n8_top: gancho del NMI con el sondeo en la M4K,
+// aplazamiento si el juego está leyendo el mando, combinaciones (segundo fotograma, sin repetir), modo SS (mapa del OS,
+// CPLD en 11, regs 128-130, nametables lineales), espías de la PPU y de la APU y exportación de los mappers 2, 3 y 7.
+// Ejecutar: make -C hdl sim
+`timescale 1ns/1ps
+
+module tb_ss_motor;
+
+`include "tb_bus.vh"
+
+    // Lee un byte que conduce la FPGA (los 8 bits) y lo devuelve.
+    reg [7:0] v;
+    task leer(input [15:0] a);
+        begin
+            cpu_read(a);
+            v = last_cpu_d;
+        end
+    endtask
+    task leer_esperar(input [15:0] a, input [7:0] want, input [8*64-1:0] msg);
+        begin
+            expect_read(a, 8'hFF, want, msg);
+        end
+    endtask
+
+    // Entrada del NMI: tres escrituras en la pila y el vector. Devuelve en `v` el byte alto del vector visto.
+    reg [7:0] vec_lo;
+    task nmi_vector;
+        begin
+            cpu_write(16'h01FD, 8'h80); cpu_write(16'h01FC, 8'h12); cpu_write(16'h01FB, 8'h24);
+            cpu_read(16'hFFFA); vec_lo = last_cpu_d;
+            cpu_read(16'hFFFB); v = last_cpu_d;
+        end
+    endtask
+
+    // El sondeo tal como lo ejecuta la CPU (solo los accesos al bus que importan): guarda A, strobe, 8 lecturas del mando
+    // (A primero) escritas en $43F4, y lee la acción. Deja la acción en `v`.
+    task sondeo(input [7:0] pad);
+        integer k;
+        begin
+            cpu_write(16'h43F0, 8'h77);
+            cpu_write(16'h4016, 8'h01);
+            cpu_write(16'h4016, 8'h00);
+            for (k = 7; k >= 0; k = k - 1) begin
+                cpu_read(16'h4016);
+                cpu_write(16'h43F4, 8'h40 | pad[k]);
+            end
+            leer(16'h43F8);
+        end
+    endtask
+
+    // El final sin acción: jmp ($FFFA) sin gancho.
+    task salida;
+        begin
+            cpu_read(16'hFFFA);
+            check(last_cpu_d === 8'hzz, "salida: $FFFA sin gancho");
+            cpu_read(16'hFFFB);
+            check(last_cpu_d === 8'hzz, "salida: $FFFB sin gancho");
+        end
+    endtask
+
+    // Un fotograma completo con el mando `pad`; devuelve la acción en `v`.
+    reg [7:0] accion;
+    task fotograma(input [7:0] pad);
+        begin
+            nmi_vector;
+            check(vec_lo === 8'h00 && v === 8'h42, "gancho: vector $4200");
+            leer_esperar(16'h4200, 8'h8D, "sondeo: primer byte de la M4K");
+            sondeo(pad);
+            accion = v;
+            if (accion == 0) salida;
+        end
+    endtask
+
+    // El juego lee el mando (strobe y n lecturas de $4016).
+    task juego_mando(input integer n);
+        integer k;
+        begin
+            cpu_write(16'h4016, 8'h01);
+            cpu_write(16'h4016, 8'h00);
+            for (k = 0; k < n; k = k + 1) cpu_read(16'h4016);
+        end
+    endtask
+
+    task arrancar(input [7:0] mapper, input [7:0] cfg_v, input [7:0] ss);
+        begin
+            os_reg(8'd132, 8'd1);
+            os_reg(8'd133, 8'd0);
+            os_reg(8'd134, cfg_v);
+            os_reg(8'd136, 8'd0);
+            os_reg(8'd144, ss);
+            os_reg(8'd131, mapper);
+            cpu_read(16'h0000);
+        end
+    endtask
+
+    integer i;
+    initial begin
+        $dumpfile("tb_ss_motor.vcd");
+        $dumpvars(0, tb_ss_motor);
+        repeat (4) cpu_read(16'h0000);
+
+        // ================================================= modo OS: el OS escribe el sondeo en la M4K y la lee
+        check(dut.os_mode == 1, "arranca en modo OS");
+        cpu_write(16'h4200, 8'h8D); cpu_write(16'h4201, 8'hF0); cpu_write(16'h4202, 8'h43);
+        cpu_write(16'h43BF, 8'h5C);
+        leer_esperar(16'h4200, 8'h8D, "OS: M4K $4200");
+        leer_esperar(16'h4202, 8'h43, "OS: M4K $4202");
+        leer_esperar(16'h43BF, 8'h5C, "OS: M4K $43BF");
+        leer_esperar(16'h43E7, 8'hA5, "OS: firma del motor $43E7");
+        leer_esperar(16'h43E6, 8'h01, "OS: versión del motor");
+        // en el modo OS no hay gancho
+        cpu_read(16'hFFFA);
+        check(last_cpu_d === 8'hzz, "OS: $FFFA sin gancho");
+
+        // ================================================= NROM sin la opción: ningún gancho, la M4K no se ve
+        arrancar(8'd0, 8'h01, 8'h00);
+        check(dut.os_mode == 0 && {mode1, mode0} == 2'b01, "juego: modo 01");
+        nmi_vector;
+        check(vec_lo === 8'hzz && v === 8'hzz, "sin la opción no hay gancho");
+        cpu_read(16'h4200);
+        check(last_cpu_d === 8'hzz, "sin gancho la M4K no se ve");
+        cpu_write(16'h4200, 8'h00);          // el juego no puede escribir la M4K
+        back_to_menu;
+        leer_esperar(16'h4200, 8'h8D, "la M4K sigue igual tras el juego");
+
+        // ================================================= NROM con la opción
+        arrancar(8'd0, 8'h01, 8'h01);
+        fotograma(8'h00);
+        check(accion == 0, "sin pulsar: sin acción");
+        check(dut.ss.est == 0, "tras la salida, reposo");
+        // la M4K no se ve fuera del gancho
+        cpu_read(16'h4200);
+        check(last_cpu_d === 8'hzz, "fuera del gancho la M4K no se ve");
+
+        // combinación: el primer fotograma no dispara, el segundo sí, el tercero (mantenida) no
+        fotograma(8'h14); check(accion == 0, "Abajo+Start: primer fotograma, nada");
+        fotograma(8'h14); check(accion == 1, "Abajo+Start: segundo fotograma, guardar");
+        // (con acción el sondeo entra en el modo SS; aquí se sale enseguida)
+        cpu_write(16'h43F1, 8'h11); cpu_write(16'h43F2, 8'h22);
+        cpu_write(16'h43F5, 8'h01);
+        check(dut.ss_os == 1 && {mode1, mode0} == 2'b11, "modo SS: CPLD en 11");
+        cpu_write(16'h43F6, 8'h00);
+        check(dut.ss_os == 0 && {mode1, mode0} == 2'b01, "salir del modo SS: 01");
+        salida;
+        fotograma(8'h14); check(accion == 0, "mantenida: no repite");
+        fotograma(8'h00); check(accion == 0, "suelta");
+        fotograma(8'h18); check(accion == 0, "Arriba+Start: primero");
+        fotograma(8'h18); check(accion == 2, "Arriba+Start: cargar");
+        salida;
+        fotograma(8'h1C); fotograma(8'h1C); check(accion == 0, "otra combinación: nada");
+        // un fallo de lectura de un fotograma no dispara
+        fotograma(8'h00); fotograma(8'h14); fotograma(8'h00); fotograma(8'h14);
+        check(accion == 0, "fotogramas sueltos: nada");
+
+        // ================================================= aplazamiento: el juego a mitad de leer el mando
+        juego_mando(3);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "a mitad de leer el mando: sin gancho");
+        juego_mando(0);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "strobe hecho y sin leer: sin gancho");
+        for (i = 0; i < 8; i = i + 1) cpu_read(16'h4016);
+        fotograma(8'h00);
+        check(accion == 0, "tras las 8 lecturas: gancho");
+        cpu_write(16'h4016, 8'h01);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "strobe a 1: sin gancho");
+        juego_mando(8);
+        for (i = 0; i < 3; i = i + 1) cpu_read(16'h4017);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "a mitad de $4017: sin gancho");
+        for (i = 0; i < 5; i = i + 1) cpu_read(16'h4017);
+        juego_mando(12);                       // más de 8 lecturas: terminado
+        fotograma(8'h00);
+        check(accion == 0, "12 lecturas: gancho");
+        // un dato leído de $FFFA que no sigue con $FFFB no deja el gancho a medias
+        cpu_read(16'hFFFA); cpu_read(16'h8000);
+        check(dut.ss.est == 0, "$FFFA suelto: reposo");
+
+        // ================================================= espías de la PPU y de la APU
+        cpu_write(16'h2000, 8'h91);
+        cpu_write(16'h2001, 8'h1E);
+        cpu_read(16'h2002);                    // w = 0
+        cpu_write(16'h2005, 8'h7D);            // t[4:0] = 01111, x = 101
+        cpu_write(16'h2005, 8'h5E);            // t[9:5] = 01011, t[14:12] = 110
+        cpu_write(16'h4003, 8'h5A);
+        cpu_write(16'h4015, 8'h0F);
+        cpu_write(16'h4017, 8'h40);
+        cpu_write(16'h4018, 8'hEE);            // fuera de la APU
+        fotograma(8'h00);
+        nmi_vector; sondeo(8'h00);             // dentro del gancho: leer los espías
+        // t = 110 01 01011 01111 = 110_0101_0110_1111 -> $656F con t[11:10] = 01 de $2000
+        leer_esperar(16'h43E0, 8'h6F, "espía: t bajo");
+        leer_esperar(16'h43E1, 8'h65, "espía: t alto");
+        leer_esperar(16'h43E2, 8'h05, "espía: w = 0, x = 5");
+        leer_esperar(16'h43E3, 8'h91, "espía: $2000");
+        leer_esperar(16'h43E4, 8'h1E, "espía: $2001");
+        leer_esperar(16'h43C3, 8'h5A, "espía: $4003");
+        leer_esperar(16'h43D5, 8'h0F, "espía: $4015");
+        leer_esperar(16'h43D7, 8'h40, "espía: $4017");
+        leer_esperar(16'h43D6, 8'h00, "espía: el strobe del sondeo no cuenta");
+        salida;
+        cpu_write(16'h2006, 8'h3F);            // t[13:8] = 111111, t14 = 0, w = 1
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h43E1, 8'h3F, "espía: $2006 alto");
+        leer_esperar(16'h43E2, 8'h85, "espía: w = 1");
+        salida;
+        cpu_write(16'h2006, 8'h10);            // t[7:0] = $10, w = 0
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h43E0, 8'h10, "espía: $2006 bajo");
+        leer_esperar(16'h43E2, 8'h05, "espía: w = 0 tras el segundo");
+        salida;
+
+        // ================================================= modo SS: mapa del OS, regs 128-130, nametables lineales
+        fotograma(8'h14); fotograma(8'h14);
+        check(accion == 1, "guardar");
+        cpu_write(16'h43F5, 8'h01);
+        check(dut.ss_os == 1, "modo SS");
+        os_reg(8'd129, 8'd8);                  // ventana $6000 = banco 8
+        cpu_read(16'h7013);
+        check(last_ram_ce && !last_prg_ce && last_prg_addr == 19'h11013, "modo SS: $7013 = PRG-RAM banco 8");
+        cpu_read(16'h8123);
+        check(last_ram_ce && last_prg_addr == 19'h18123, "modo SS: $8000 = imagen del OS");
+        cpu_write(16'h8123, 8'h00);
+        check(last_ram_ce && last_ram_we && !last_prg_ce, "modo SS: escribir en $8000 = RAM del OS, no la ROM");
+        os_reg(8'd128, 8'h05);
+        cpu_read(16'h4C34);
+        check(last_prg_ce && last_prg_addr == {8'h05, 1'b1, 10'h034}, "modo SS: ventana $4800");
+        os_reg(8'd131, 8'd7);
+        check(dut.mapper_id == 0, "modo SS: el reg 131 no se acepta");
+        os_reg(8'd144, 8'd0);
+        check(dut.ss_cfg == 1, "modo SS: el reg 144 no se acepta");
+        leer_esperar(16'h43E5, 8'h15, "modo SS: estado (cfg, sondeo, ss_os)");
+        // mirroring vertical en la cabecera; en el modo SS, lineal
+        expect_a10(14'h2400, 1'b1, "modo SS: $2400 = página 1");
+        expect_a10(14'h2800, 1'b0, "modo SS: $2800 = página 0");
+        expect_a10(14'h2C00, 1'b1, "modo SS: $2C00 = página 1");
+        expect_chr(14'h0400, 19'h00400, "modo SS: CHR del juego");
+        // el NMI en el modo SS no tiene gancho (el OS lo apaga, pero por si acaso)
+        cpu_read(16'hFFFA);
+        check(last_ram_ce && last_cpu_d === 8'hzz, "modo SS: $FFFA = imagen del OS, sin gancho");
+        cpu_write(16'h43F6, 8'h00);
+        check(dut.ss_os == 0, "fuera del modo SS");
+        cpu_read(16'h8123);
+        check(last_prg_ce && !last_ram_ce, "otra vez la PRG del juego");
+        leer_esperar(16'h43F1, 8'h11, "la M4K sigue visible hasta el jmp ($FFFA)");
+        salida;
+        check(dut.ss.est == 0, "reposo");
+
+        // ================================================= reset en el modo SS: todo a reposo
+        fotograma(8'h18); fotograma(8'h18);
+        check(accion == 2, "cargar");
+        cpu_write(16'h43F5, 8'h01);
+        check(dut.ss_os == 1, "modo SS antes del reset");
+        m2 = 0; #(20 * 200);                   // M2 parado (reset corto: con el reg 136 = 0 vuelve al menú)
+        cpu_read(16'h0000);
+        check(dut.ss_os == 0 && dut.ss.est == 0, "reset: fuera del modo SS");
+        repeat (2) cpu_read(16'h0000);
+        check(dut.os_mode == 1 && dut.ss_cfg == 0, "reset: menú y reg 144 a 0");
+
+        // ================================================= exportación de los mappers 2, 3 y 7
+        arrancar(8'd2, 8'h01, 8'h01);
+        cpu_write(16'h8000, 8'h05);
+        fotograma(8'h00);
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h43E8, 8'h05, "UxROM: banco 5");
+        leer_esperar(16'h43E9, 8'h00, "UxROM: byte 1");
+        salida;
+        back_to_menu;
+        arrancar(8'd7, 8'h00, 8'h01);
+        cpu_write(16'hC000, 8'h13);
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h43E8, 8'h13, "AxROM: banco 3, página 1");
+        salida;
+        back_to_menu;
+        arrancar(8'd3, 8'h01, 8'h01);
+        cpu_write(16'h8000, 8'h33);
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h43E8, 8'h33, "CNROM: el byte escrito");
+        salida;
+        back_to_menu;
+        arrancar(8'd1, 8'h01, 8'h01);          // MMC1: sin exportación en la fase 1
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h43E8, 8'h00, "MMC1: sin exportación");
+        salida;
+        back_to_menu;
+
+        if (errors == 0) $display("tb_ss_motor: OK");
+        else $display("tb_ss_motor: %0d FALLARON", errors);
+        $finish;
+    end
+
+endmodule

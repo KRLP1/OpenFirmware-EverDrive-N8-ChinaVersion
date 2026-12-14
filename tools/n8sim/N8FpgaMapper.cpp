@@ -40,6 +40,17 @@ public:
 };
 
 static constexpr double MasterHz = 21477272.0;
+
+// N8_SS=1 (save states, hdl/rtl/ss_motor.v): el modelo ve también los accesos de la CPU a $2000-$401F (los espías de la PPU y
+// de la APU y el mando). Mesen2 los resuelve dentro de la consola sin pasar por el mapper: NesMemoryManager llama a este
+// gancho (tools/mesen2-n8.patch) en cada lectura y escritura por debajo de $4020. Sin N8_SS el modelo sigue viendo $0000
+// en esos ciclos, como siempre (las pruebas de los demás mappers no cambian).
+extern void (*g_n8BusHook)(void* ctx, uint16_t addr, uint8_t value, bool write);
+extern void* g_n8BusCtx;
+static void N8BusHook(void* ctx, uint16_t addr, uint8_t value, bool write)
+{
+	static_cast<N8FpgaMapper*>(ctx)->ObserveBus(addr, value, write);
+}
 static int g_debug = -1;       // N8_DEBUG=n: traza de las primeras n lecturas/escrituras
 static int g_traced = 0;
 static bool DebugOn() {
@@ -57,6 +68,10 @@ BaseMapper* CreateN8FpgaMapper()
 
 N8FpgaMapper::~N8FpgaMapper()
 {
+	if(g_n8BusCtx == this) {
+		g_n8BusHook = nullptr;
+		g_n8BusCtx = nullptr;
+	}
 	if(_h) {
 		_destroy(_h);
 	}
@@ -91,6 +106,20 @@ bool N8FpgaMapper::LoadModel()
 }
 
 void N8FpgaMapper::InitMapper() {}
+
+void N8FpgaMapper::ObserveBus(uint16_t addr, uint8_t value, bool write)
+{
+	// Solo $2000-$401F y dentro de un ciclo abierto por ProcessCpuClock (M2 alto): las patas se quedan hasta la bajada de M2,
+	// que las captura (M2Fall las devuelve a reposo). El tiempo no se mueve.
+	if(!_ready || addr < 0x2000 || addr >= 0x4020 || !(_m2High && _fallPending)) {
+		return;
+	}
+	_p.cpu_a = addr & 0x7FFF;
+	_p.cpu_rw = write ? 0 : 1;
+	_p.cpu_din = value;
+	_p.cpu_romsel_n = 1;
+	Eval();
+}
 
 void N8FpgaMapper::Eval()
 {
@@ -257,6 +286,15 @@ void N8FpgaMapper::InitMapper(RomData& romData)
 	// que la .sav de la referencia (p. ej. juegos que no arrancan con la SRAM de partidas a cero).
 	const char* fill = getenv("N8_PRGRAM_FILL");
 	_prgRam.assign(0x20000, fill ? (uint8_t)strtol(fill, nullptr, 0) : 0x00);
+	// N8_SS_PRGRAM: la PRG-RAM entera (128 KiB) tal como la deja el OS al lanzar un juego con los save states (la imagen del OS
+	// con el código residente en $D580 y el registro SS_REG del banco 8; os/herramientas/probar_ss.py --volcar la saca).
+	if(const char* img = getenv("N8_SS_PRGRAM")) {
+		FILE* f = fopen(img, "rb");
+		if(f) {
+			fread(_prgRam.data(), 1, _prgRam.size(), f);
+			fclose(f);
+		}
+	}
 	memcpy(_prgSram.data(), _prgRom, std::min<uint32_t>(_prgSize, 0x80000));
 	if(_chrRomSize) {
 		memcpy(_chrSram.data(), _chrRom, std::min<uint32_t>(_chrRomSize, 0x80000));
@@ -320,6 +358,21 @@ void N8FpgaMapper::InitMapper(RomData& romData)
 	for(int i = 0; i < 4; i++) {
 		BusCycleInit(0x0000, true, 0);
 	}
+	// N8_SS_M4K: la M4K del motor de los save states (512 bytes: el sondeo y la salida, como los escribe ss.s al lanzar) y el
+	// gancho activo (reg 144 = 1), antes del reg 131.
+	if(const char* m4k = getenv("N8_SS_M4K")) {
+		FILE* f = fopen(m4k, "rb");
+		uint8_t d[512] = {};
+		if(f) {
+			fread(d, 1, sizeof(d), f);
+			fclose(f);
+			for(int i = 0; i < 0x1C0; i++) {
+				BusCycleInit(0x4200 + i, false, d[i]);
+			}
+			BusCycleInit(0x4400, false, 144);
+			BusCycleInit(0x4401, false, 1);
+		}
+	}
 	for(auto& c : cfg) {
 		BusCycleInit(0x4400, false, c.reg);
 		BusCycleInit(0x4401, false, c.val);
@@ -363,6 +416,13 @@ void N8FpgaMapper::Reset(bool softReset)
 
 void N8FpgaMapper::OnAfterResetPowerOn()
 {
+	{
+		const char* ss = getenv("N8_SS");
+		if(ss && atoi(ss)) {
+			g_n8BusCtx = this;
+			g_n8BusHook = N8BusHook;
+		}
+	}
 	if(_softReset) {
 		_softReset = false;
 		_timeOffset = _now - (double)_console->GetCpu()->GetMasterClockN8();

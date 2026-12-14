@@ -90,8 +90,9 @@
     // ------------------------------------------------------------------ seguridad del bus (fase 3d)
     // La FPGA solo puede conducir el bus de datos de la CPU en una lectura, con M2 alto, fuera de la ROM
     // y con las SRAM sin sacar datos; y tiene que soltarlo al bajar M2. Vale para todos los testbenches.
+    // Excepción: el gancho de los save states (ss_motor.v) conduce el vector NMI ($FFFA/$FFFB, /ROMSEL bajo).
     always @(cpu_d) if (!cpu_drive && (cpu_d !== 8'hzz) &&
-                        !(m2 === 1'b1 && cpu_rw === 1'b1 && romsel_n === 1'b1 && !cur_a15 &&
+                        !(m2 === 1'b1 && cpu_rw === 1'b1 && (romsel_n === 1'b1 && !cur_a15 || dut.ss_vec === 1'b1) &&
                           prg_oe_n === 1'b1 && ram_oe_n === 1'b1))
         check(1'b0, "BUS: la FPGA conduce fuera de una lectura de registro");
     always @(negedge m2) begin

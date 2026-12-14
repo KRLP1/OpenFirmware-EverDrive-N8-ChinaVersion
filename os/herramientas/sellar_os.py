@@ -9,7 +9,8 @@ import re
 import sys
 import zlib
 
-TAM = 0xC000                    # 48 KiB: [16 KiB de overlays][32 KiB de imagen]
+TAM = 0xE000                    # 56 KiB: [24 KiB de overlays][32 KiB de imagen]
+RANURAS = 6
 RANURA = 0x1000
 
 
@@ -19,7 +20,7 @@ def campos(d, lbl):
     if not m:
         sys.exit('sellar_os: no está id_compilacion en el archivo de etiquetas')
     res = [len(d) - 0x10000 + int(m.group(1), 16)]
-    for i in range(4):
+    for i in range(RANURAS):
         if d[i * RANURA:i * RANURA + 4] == b'N8OV':
             res.append(i * RANURA + 5)
     return res

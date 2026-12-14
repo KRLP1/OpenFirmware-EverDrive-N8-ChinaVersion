@@ -29,6 +29,10 @@
 
         .export partida_nombre, partida_preparar, partida_marcar, partida_pendiente, pt_err, pt_sect_nueva
         .export partida_hay_marca, banco_marca, pt_nom, pt_len, igual_largo, igual_corto, pt_lfn, pt_corto, pt_eep_tam
+        ; para los save states (ss.s: el archivo EDFC/STATES/<juego>.sst, con el mismo nombre y la misma creación)
+        .export pt_fin, pt_hash, corto_hash, pt_hallada, pt_col, pt_dclus, pt_eclus, pt_clus, pt_tam, pt_ent, pt_sect, pt_eep
+        .export crear, ent_carpeta, inc_lba, inc_clus4, ent_ptr
+        .exportzp pp
         .import eep_volcar
         .import dir_abrir_raiz, dir_abrir, dir_abrir_c, dir_buscar, dir_siguiente, ent_clus
         .import arch_abrir, arch_avanzar, arch_lba
@@ -1382,3 +1386,4 @@ lfn_offs:   .byte   1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30
 pt_cur_tmp: .res 1
 pt_fuera:   .res 1
 pt_cap:     .res 2
+pt_fin:                         ; (ss.s guarda pt_nom..pt_fin mientras busca su archivo)

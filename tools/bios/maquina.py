@@ -11,6 +11,11 @@ Componentes (todos propios, GPL-3.0-or-later; ver docs/bios-n8-clon.md):
   (del pulso del reg 6 a $4402 = 3) no hay nada en $8000-$FFFF. Con el reg 131 distinto de $FF, modo juego: la
   PRG en $8000-$FFFF con la máscara del reg 132 (modelo NROM, para probar el lanzador del OS).
 - SD en modo SPI (SDHC o SDSC) sobre una imagen de disco.
+- Motor de los save states (como hdl/rtl/ss_motor.v, reg 144 bit 0): gancho del NMI con el sondeo en la M4K ($4200-$43FF),
+  aplazamiento si el juego está leyendo el mando, la acción con Abajo+Start / Arriba+Start (segundo fotograma), modo SS
+  (mapa de la CPU del OS en mitad del juego, regs 128-130), espías de la PPU (t, x, w, $2000, $2001) y de la APU, y el
+  registro del mapper (el último byte escrito en $8000-$FFFF). Con el gancho activo el juego tiene además su PRG-RAM en
+  $6000 (banco 0), la CHR en el banco 0 de la SRAM CHR, la OAM ($2003/$2004) y el búfer de lectura de $2007.
 
 La BIOS NO va en el repositorio: se pasa como archivo (16 KiB, ventana $C000-$FFFF).
 Todo lo que el programa hace con el hardware queda en `log` y en `accesos`.
@@ -161,12 +166,77 @@ class Maquina:
         self.cpu = CPU(self.rd, self.wr)
         self.accesos = []              # (pc, 'R'/'W', puerto 0-3, registro seleccionado, valor)
         self.max_accesos = 200000
+        self.oam = bytearray(256)
+        self.oam_dir = 0
+        self.ppu_buf = 0
+        self.ss_reiniciar()
+        self.m4k = bytearray(512)
+
+    # ---------------------------------------------------------------- save states (ss_motor.v)
+    def ss_reiniciar(self):
+        self.ss_est = 0                # 0 reposo, 1 vector leído, 2 sondeo
+        self.ss_os = False
+        self.ss_strobe = self.ss_pend = False
+        self.ss_n16 = self.ss_n17 = 0
+        self.ss_sh = self.ss_nb = self.ss_pad_ant = self.ss_accion = 0
+        self.ss_igual = False
+        self.ss_r2000 = self.ss_r2001 = self.ss_t = self.ss_x = 0
+        self.ss_w = False
+        self.map_ultimo = 0            # el registro del mapper (0, 2, 3 y 7: el último byte escrito en $8000-$FFFF)
+        self.ganchos = 0               # NMI con gancho (para las pruebas)
+        self.entradas = 0              # entradas en el modo SS (para las pruebas)
+
+    def ss_on(self):
+        return self.mapper != 0xFF and bool(self.fpga.get(144, 0) & 1)
+
+    def ss_juego(self):
+        return self.mapper != 0xFF and not self.ss_os and self.ss_est == 0
+
+    def ss_armado(self):
+        return (self.ss_on() and not self.ss_os and not self.ss_strobe and not self.ss_pend
+                and self.ss_n17 in (0, 8))
+
+    def ss_leer(self, a):
+        i = a & 0x1FF
+        if i == 0x1F8:
+            return self.ss_accion
+        if 0x1E0 <= i < 0x1F0:
+            r = i & 0xF
+            return [self.ss_t & 0xFF, self.ss_t >> 8, (0x80 if self.ss_w else 0) | self.ss_x, self.ss_r2000, self.ss_r2001,
+                    (self.fpga.get(144, 0) & 1) << 4 | int(self.ss_armado()) << 3 | self.ss_est << 1 | int(self.ss_os),
+                    0x01, 0xA5, self.map_ultimo if self.mapper in (2, 3, 7, 180, 185) else 0,
+                    0, 0, 0, 0, 0, 0, 0][r]
+        return self.m4k[i]
+
+    def ss_escribir(self, a, v):
+        i = a & 0x1FF
+        self.m4k[i] = v
+        if self.ss_est == 2 or self.ss_os:
+            if i == 0x1F4:
+                nuevo = ((self.ss_sh << 1) | (v & 1) | ((v >> 1) & 1)) & 0xFF
+                self.ss_sh = nuevo
+                self.ss_nb += 1
+                if self.ss_nb == 8:
+                    self.ss_nb = 0
+                    accion = 0
+                    if nuevo == self.ss_pad_ant and not self.ss_igual:
+                        accion = 1 if nuevo == 0x14 else 2 if nuevo == 0x18 else 0
+                    self.ss_igual = nuevo == self.ss_pad_ant
+                    self.ss_pad_ant = nuevo
+                    self.ss_accion = accion
+            elif i == 0x1F5:
+                self.ss_os = True
+                self.entradas += 1
+            elif i == 0x1F6:
+                self.ss_os = False
 
     # ---------------------------------------------------------------- mapa de memoria
     def bios_off(self):
         return self.cpld[9] & 1
 
     def rd(self, a):
+        if self.ss_est == 1 and a != 0xFFFB:
+            self.ss_est = 0                                  # no era el NMI
         if a < 0x2000:
             return self.ram[a & 0x7FF]
         if a < 0x4000:
@@ -174,16 +244,34 @@ class Maquina:
             if r == 2:                                       # VBlank alterno: los bucles de espera avanzan
                 self.vbl ^= 1
                 self.ppu_latch = 0
+                if self.ss_juego():
+                    self.ss_w = False
                 return 0x80 if self.vbl else 0x00
+            if r == 4:
+                return self.oam[self.oam_dir]
             if r == 7:
                 v = self._ppu_rd(self.ppu_addr)
+                if self.ss_on() and self.ppu_addr < 0x3F00:  # el búfer de lectura (la paleta va sin él)
+                    v, self.ppu_buf = self.ppu_buf, v
                 self._ppu_inc()
                 return v
             return 0
         if a == 0x4016:
+            if self.ss_juego() and self.ss_n16 != 8:
+                self.ss_n16 += 1
+                if self.ss_n16 == 8:
+                    self.ss_pend = False
             v = (self.pad_sr >> 7) & 1
             self.pad_sr = (self.pad_sr << 1) & 0xFF
             return 0x40 | v
+        if a == 0x4017:
+            if self.ss_juego() and self.ss_n17 != 8:
+                self.ss_n17 += 1
+            return 0x40
+        if 0x4200 <= a < 0x4400:
+            if self.mapper == 0xFF or self.ss_os or self.ss_est == 2:
+                return self.ss_leer(a)
+            return a >> 8
         if a < 0x4020:
             return 0x40
         if 0x4400 <= a <= 0x45FF:
@@ -198,6 +286,8 @@ class Maquina:
                 return a >> 8                                # bus abierto
             return self.eeprom[a - 0x5400] if a < 0x5580 else 0xA5
         if 0x6000 <= a < 0x8000:
+            if self.ss_on() and not self.ss_os:              # juego con save states: su PRG-RAM (banco 0)
+                return self.prgram[a & 0x1FFF]
             return self.prgram[((self.fpga[129] & 0x0F) << 13) | (a & 0x1FFF)]
         if a >= 0x8000:
             if self.configurando and a == self.cpu.pc:
@@ -206,21 +296,57 @@ class Maquina:
                 return self.bios[a & 0x3FFF]
             if self.configurando:
                 return 0xFF                                  # FPGA sin configurar: nadie contesta
-            if self.mapper != 0xFF:                          # juego: PRG con la máscara del reg 132
+            if self.mapper != 0xFF and not self.ss_os and a in (0xFFFA, 0xFFFB):   # el gancho del NMI
+                if a == 0xFFFA and self.ss_est == 0 and self.ss_armado():
+                    self.ss_est = 1
+                    return 0x00
+                if a == 0xFFFB and self.ss_est == 1:
+                    self.ss_est = 2
+                    self.ganchos += 1
+                    return 0x42
+                if a == 0xFFFB and self.ss_est == 2:
+                    self.ss_est = 0                          # el jmp ($FFFA) del final
+            if self.mapper != 0xFF and not self.ss_os:      # juego: PRG con la máscara del reg 132
                 return self.prgrom[(a & 0x7FFF) & (((self.fpga.get(132, 0) & 0x1F) + 1 << 14) - 1)]
             return self.prgram[0x18000 | (a & 0x7FFF)]
         return 0xFF
 
     def wr(self, a, v):
+        if self.ss_est == 1:
+            self.ss_est = 0
         if a < 0x2000:
             self.ram[a & 0x7FF] = v
             return
         if a < 0x4000:
             r = a & 7
+            if self.ss_juego():                              # los espías de la PPU (t, x, w como la PPU)
+                if r == 0:
+                    self.ss_r2000 = v
+                    self.ss_t = (self.ss_t & ~0x0C00) | ((v & 3) << 10)
+                elif r == 1:
+                    self.ss_r2001 = v
+                elif r == 5:
+                    if not self.ss_w:
+                        self.ss_t = (self.ss_t & ~0x1F) | (v >> 3)
+                        self.ss_x = v & 7
+                    else:
+                        self.ss_t = (self.ss_t & ~0x73E0) | ((v >> 3) << 5) | ((v & 7) << 12)
+                    self.ss_w = not self.ss_w
+                elif r == 6:
+                    if not self.ss_w:
+                        self.ss_t = (self.ss_t & 0xFF) | ((v & 0x3F) << 8)
+                    else:
+                        self.ss_t = (self.ss_t & 0x7F00) | v
+                    self.ss_w = not self.ss_w
             if r == 0:
                 self.ppu_ctrl = v
             elif r == 1:
                 self.ppu_mask = v
+            elif r == 3:
+                self.oam_dir = v
+            elif r == 4:
+                self.oam[self.oam_dir] = v
+                self.oam_dir = (self.oam_dir + 1) & 0xFF
             elif r == 6:
                 if self.ppu_latch == 0:
                     self.ppu_addr = (self.ppu_addr & 0xFF) | ((v & 0x3F) << 8)
@@ -230,6 +356,16 @@ class Maquina:
             elif r == 7:
                 self._ppu_wr(self.ppu_addr, v)
                 self._ppu_inc()
+            return
+        if a < 0x4018 and self.ss_juego():
+            self.m4k[0x1C0 + (a & 0x1F)] = v                # el espía de la APU
+        if a == 0x4016 and self.ss_juego():
+            self.ss_strobe = bool(v & 1)
+            self.ss_pend = True
+            self.ss_n16 = self.ss_n17 = 0
+        if 0x4200 <= a < 0x4400:
+            if self.mapper == 0xFF or self.ss_os or self.ss_est == 2:
+                self.ss_escribir(a, v)
             return
         if a == 0x4016:
             if v & 1:
@@ -250,11 +386,15 @@ class Maquina:
             return
         if 0x6000 <= a < 0x8000:
             b = self.fpga[129] & 0x0F
+            if self.ss_on() and not self.ss_os:              # juego con save states: su PRG-RAM (banco 0)
+                b = 0
             self.prgram[(b << 13) | (a & 0x1FFF)] = v
             self.escrituras_prgram[b] += 1
             return
         if a >= 0x8000:
-            if self.bios_off() and (self.configurando or self.mapper != 0xFF):
+            if self.mapper != 0xFF and not self.ss_os and not self.configurando:
+                self.map_ultimo = v                          # el registro del mapper
+            if self.bios_off() and (self.configurando or (self.mapper != 0xFF and not self.ss_os)):
                 pass                                         # sin FPGA o en un juego: no es la RAM del OS
             elif self.bios_off():
                 self.prgram[0x18000 | (a & 0x7FFF)] = v
@@ -266,6 +406,8 @@ class Maquina:
         self.ppu_addr = (self.ppu_addr + (32 if self.ppu_ctrl & 4 else 1)) & 0x3FFF
 
     def _chr_dir(self, a):
+        if self.ss_on():
+            return a & 0x1FFF                                # el juego (CHR-RAM o CHR del banco 0)
         b = self.fpga[130] & 0x7F
         if not (a & 0x1000):
             b = (b - 1) & 0x7F
@@ -352,6 +494,8 @@ class Maquina:
                     self.fpga_cfgs.append(bytearray())
                     self.configurando = True
                 self.log.append(('CPLD', self.sel, ant, v, self.cpu.pc))
+            elif self.mapper != 0xFF and self.ss_os and self.sel in (128, 129, 130):
+                self.fpga[self.sel] = v                      # modo SS de los save states: las ventanas
             elif self.mapper != 0xFF:
                 self.log.append(('FPGA_EN_JUEGO', self.sel, v, self.cpu.pc))   # en un juego, el dato no se acepta
             else:
@@ -366,6 +510,8 @@ class Maquina:
                 self.configurando = False
                 self.fpga = {128: 0, 129: 0, 130: 0, 142: 0xFF, 143: 0xFF}
                 self.mapper = 0xFF
+                self.m4k = bytearray(512)
+                self.ss_reiniciar()
                 self.eeprom = bytearray(0x180) if self.RBF_EEPROM and self.RBF_EEPROM(self.fpga_cfgs[-1]) else None
                 self.log.append(('FPGA_CONFIG', len(self.fpga_cfgs[-1]), self.cpu.pc))
             self.m4402 = v
@@ -393,6 +539,8 @@ class Maquina:
         self.mapper = 0xFF
         self.fpga[142] = 0xFF            # al volver al modo OS la fila roja está apagada
         self.fpga[143] = 0xFF            # y la línea de información también
+        self.fpga.pop(144, None)         # y el gancho de los save states
+        self.ss_reiniciar()
         self.cpu.reset()
 
     def arrancar_bios(self, max_pasos=4_000_000):

@@ -195,9 +195,9 @@ img32 = imagen('f32.img', 32, True, ARCHIVOS)
 m, ok = arrancar(img32)
 comprobar(ok, 'la BIOS salta a $8000')
 os_bin0 = pathlib.Path(RUTA_OS).read_bytes()
-comprobar(len(os_bin0) == 0xC000 and bytes(m.prgram[0x18000:0x1FC00]) == os_bin0[0x4000:0x4000 + 0x7C00]
-          and bytes(m.prgram[0x14000:0x18000]) == os_bin0[:0x4000],
-          'OS.BIN de 48 KiB: la BIOS deja la imagen en $8000 (0x18000; la BIOS pisa $FC00) y la cola de overlays en los bancos 10-11 (0x14000)')
+comprobar(len(os_bin0) == 0xE000 and bytes(m.prgram[0x18000:0x1FC00]) == os_bin0[0x6000:0x6000 + 0x7C00]
+          and bytes(m.prgram[0x12000:0x18000]) == os_bin0[:0x6000],
+          'OS.BIN de 56 KiB: la BIOS deja la imagen en $8000 (0x18000; la BIOS pisa $FC00) y la cola de overlays en los bancos 9-11 (0x12000)')
 r = m.correr(PASOS, nmi_cada=9000)
 pan = m.pantalla()
 comprobar(r == 'limite', 'el OS sigue corriendo (sin opcodes ilegales)')
@@ -1352,7 +1352,8 @@ def tema(m):
     return list(m.pal[:3])
 # Pantalla de opciones (ocho): fila de la etiqueta y del valor de cada una
 # (una fila en blanco entre las cinco primeras; las filas 24-25 son la descripción de la elegida y la 26-27 la ayuda)
-FILA_OPC = {'idioma': 5, 'diag': 8, 'colores': 11, 'ultimo': 14, 'ultimo_reset': 17, 'gg': 20, 'reset': 21, 'volumen': 22, 'controles': 23, 'acerca': 24}
+FILA_OPC = {'idioma': 5, 'diag': 8, 'colores': 11, 'ultimo': 14, 'ultimo_reset': 17, 'gg': 19, 'reset': 20, 'ss': 21, 'volumen': 22,
+            'controles': 23, 'acerca': 24}
 VALOR_OPC = {'idioma': 6, 'diag': 9, 'colores': 12, 'ultimo': 15, 'ultimo_reset': 18}
 FILA_TIT_OPC = 3    # el título de las páginas de opciones (la 19, en blanco: aire antes de los trucos)
 # filas en rojo cuando una opción es la elegida: su etiqueta y su valor (Volumen, Controles y Acerca de no tienen valor)
@@ -1363,15 +1364,20 @@ RST_ETQ = {'en': 'RESET restarts game', 'es': 'RESET reinicia juego', 'pt': 'RES
 RST_DESC = {'en': 'Hold RESET 3 s: to the menu', 'es': 'Mantén RESET 3 s: al menú', 'pt': 'Segure RESET 3 s: ao menu'}
 def rst_fila(v, idioma='es'):
     return RST_ETQ[idioma].ljust(22) + sino(v, idioma)
+# «Save states» (save states, ss.s): también con sus textos en el overlay de opciones
+SS_ETQ = 'Save states'
+SS_DESC = {'en': 'Down+St save, Up+St load', 'es': 'Abj+St guarda, Arr+St carga', 'pt': 'Baixo+St salva, Cima+St lê'}
+def ss_fila(v, idioma='es'):
+    return SS_ETQ.ljust(22) + sino(v, idioma)
 # descripción de cada opción: el texto de la fila 25 (None = vacía); la 24 ya es Acerca de
 DESC_OPC = {'idioma': None, 'diag': 'o_dn', 'colores': None, 'ultimo': 'o_un', 'ultimo_reset': 'o_urn', 'gg': 'o_ggn', 'reset': 'RST',
-            'volumen': 'o_vd1', 'controles': 'o_pag', 'acerca': 'o_pag'}
+            'ss': 'SS', 'volumen': 'o_vd1', 'controles': 'o_pag', 'acerca': 'o_pag'}
 def desc_ok(pan, opcion, idioma='es'):
     """Las filas 24 y 25 son la descripción de la opción (o están vacías)."""
     a = DESC_OPC[opcion]
-    esp = RST_DESC[idioma] if a == 'RST' else (tx(a, idioma).strip() if a else '')
+    esp = RST_DESC[idioma] if a == 'RST' else SS_DESC[idioma] if a == 'SS' else (tx(a, idioma).strip() if a else '')
     return fila_texto(pan, 25) == esp
-ORDEN_OPC = ['idioma', 'diag', 'colores', 'ultimo', 'ultimo_reset', 'gg', 'reset', 'volumen', 'controles', 'acerca']
+ORDEN_OPC = ['idioma', 'diag', 'colores', 'ultimo', 'ultimo_reset', 'gg', 'reset', 'ss', 'volumen', 'controles', 'acerca']
 def gg_fila(v, idioma='es'):
     """La fila de los trucos Game Genie: la etiqueta y, 22 columnas más allá de su inicio, «◀ Sí ▶\"."""
     return tx('o_gg', idioma).ljust(22) + sino(v, idioma)
@@ -1440,9 +1446,9 @@ pan = m.pantalla()
 comprobar(m.mapper == 0xFF and 'Opciones' in pan and fila_texto(pan, FILA_OPC['volumen']) == tx('o_vol')
           and m.ppu_mask & 0x08 and 'Diagnóstico' in pan and m.rojas() == ROJO_OPC['idioma'] and desc_ok(pan, 'idioma'),
           'Select+Start: la pantalla de opciones, con Volumen entre las páginas, el idioma (etiqueta y valor) en rojo y sin lanzar nada')
-baja(m, 7)                                    # abajo siete veces: Volumen (la primera es el idioma)
+baja(m, 8)                                    # abajo ocho veces: Volumen (la primera es el idioma)
 comprobar(m.rojas() == ROJO_OPC['volumen'] and desc_ok(m.pantalla(), 'volumen') and fila_texto(m.pantalla(), VALOR_OPC['ultimo_reset']) == sino(1),
-          'abajo x7: la opción elegida es Volumen (sin valor, con «Un volumen por chip»)')
+          'abajo x8: la opción elegida es Volumen (sin valor, con «Un volumen por chip»)')
 v = Vigilante(m)
 toca(m, 0x80)
 m.correr(300_000, nmi_cada=9000)
@@ -1696,13 +1702,14 @@ v = Vigilante(m)
 pan = m.pantalla()
 volcados_b3.append(('pantalla de opciones (de fábrica)', pan))
 comprobar([fila_texto(pan, r) for r in (FILA_TIT_OPC,) + tuple(FILA_OPC[o] for o in ORDEN_OPC)] ==
-          [tx('o_tit'), tx('o_idi'), tx('o_dia'), tx('o_col'), tx('o_ule'), tx('o_ulr'), gg_fila(0), rst_fila(0), tx('o_vol'), tx('o_ctl'), tx('o_acd')]
+          [tx('o_tit'), tx('o_idi'), tx('o_dia'), tx('o_col'), tx('o_ule'), tx('o_ulr'), gg_fila(0), rst_fila(0), ss_fila(0), tx('o_vol'),
+           tx('o_ctl'), tx('o_acd')]
           and fila_texto(pan, VALOR_OPC['idioma']) == idi_txt(1) and fila_texto(pan, VALOR_OPC['colores']) == tema_txt(0)
           and fila_texto(pan, VALOR_OPC['ultimo']) == sino(1) and fila_texto(pan, VALOR_OPC['ultimo_reset']) == sino(1)
           and fila_texto(pan, VALOR_OPC['diag']) == sino(0)
           and m.rojas() == ROJO_OPC['idioma'] and tema(m) == TEMAS[0]
-          and all(fila_texto(pan, r) == '' for r in (4, 7, 10, 13, 16, 19)) and desc_ok(pan, 'idioma'),
-          'opciones: nueve opciones con sus valores (Español, Diagnóstico No, Clásico, Último juego al encender Sí y tras RESET Sí, Trucos Game Genie No), filas en blanco entre ellas, Volumen, Controles y Acerca de sin valor, la primera (etiqueta y valor) en rojo y la paleta clásica')
+          and all(fila_texto(pan, r) == '' for r in (4, 7, 10, 13, 16)) and desc_ok(pan, 'idioma'),
+          'opciones: once opciones con sus valores (Español, Diagnóstico No, Clásico, Último juego al encender Sí y tras RESET Sí, Trucos Game Genie No, RESET No, Save states No), filas en blanco entre las cinco primeras, Volumen, Controles y Acerca de sin valor, la primera (etiqueta y valor) en rojo y la paleta clásica')
 anchos = [len(l[3:]) for l in pan.split('\n')]
 comprobar(max(anchos) <= 30 + 1, f'la pantalla de opciones cabe en 30 columnas (máx. {max(anchos)})')
 pila_sel = []
@@ -1717,8 +1724,8 @@ baja(m)
 comprobar(m.rojas() == ROJO_OPC['idioma'] and desc_ok(m.pantalla(), 'idioma'), 'abajo desde la última: da la vuelta a la primera')
 baja(m, 1, 0x08)
 comprobar(m.rojas() == ROJO_OPC['acerca'] and desc_ok(m.pantalla(), 'acerca'), 'arriba desde la primera: da la vuelta a la última')
-baja(m, 7, 0x08)
-comprobar(m.rojas() == ROJO_OPC['colores'] and desc_ok(m.pantalla(), 'colores'), 'arriba x7: Colores')
+baja(m, 8, 0x08)
+comprobar(m.rojas() == ROJO_OPC['colores'] and desc_ok(m.pantalla(), 'colores'), 'arriba x8: Colores')
 nombres = []
 for esperado in (1, 2, 3, 0):
     baja(m, 1, 0x01)
@@ -1854,10 +1861,10 @@ v = Vigilante(m)
 toca(m, 0x80)
 m.correr(300_000, nmi_cada=9000)
 comprobar('Opciones' in m.pantalla() and m.rojas() == ROJO_OPC['idioma'], 'A sobre el idioma no hace nada (sigue en las opciones)')
-for sel, nombre, texto, tecla in ((8, 'Controles', CONTROLES, 0x80), (9, 'Acerca de', ACERCA, 0x80)):
+for sel, nombre, texto, tecla in ((9, 'Controles', CONTROLES, 0x80), (10, 'Acerca de', ACERCA, 0x80)):
     m.pad = 0
     pan0 = m.pantalla()
-    baja(m, 8 if sel == 8 else 1)
+    baja(m, 9 if sel == 9 else 1)
     toca(m, tecla)
     m.correr(300_000, nmi_cada=9000)
     pan = m.pantalla()
@@ -1867,7 +1874,7 @@ for sel, nombre, texto, tecla in ((8, 'Controles', CONTROLES, 0x80), (9, 'Acerca
               f'«{nombre}»: todas las líneas caben en 30 columnas, sin rojo')
     pulsa(m, 0x40, 300_000)
     pan = m.pantalla()
-    comprobar('Opciones' in pan and m.rojas() == ROJO_OPC['controles' if sel == 8 else 'acerca'] and tx('o_vol') in pan,
+    comprobar('Opciones' in pan and m.rojas() == ROJO_OPC['controles' if sel == 9 else 'acerca'] and tx('o_vol') in pan,
               f'B: vuelve a las opciones con «{nombre}» elegida')
 toca(m, 0x08)
 m.correr(150_000, nmi_cada=9000)
@@ -2183,7 +2190,7 @@ def decodifica(bloque, desp):
     return ''.join(CAR[c] for c in bloque[p_:bloque.index(0, p_)])
 TAM_B, SEC_B = int(ids_inc['IDIOMA_TAM']), int(ids_inc['IDIOMA_SEC'])
 bloques = [lang_bin[512 + i * SEC_B * 512:512 + i * SEC_B * 512 + TAM_B] for i in range(3)]
-ranura = 0x4000 + etiquetas['ranura'] - 0x8000          # OS.BIN: 16 KiB de overlays y la imagen de 32 KiB
+ranura = 0x6000 + etiquetas['ranura'] - 0x8000          # OS.BIN: 24 KiB de overlays y la imagen de 32 KiB
 cab = lang_bin[:512]
 comprobar(cab[:4] == b'N8LG' and cab[4] == 1 and cab[5] == 3 and cab[8] | cab[9] << 8 == TAM_B and cab[10] == SEC_B
           and all(sum(bloques[i]) & 0xFFFF == cab[12 + 2 * i] | cab[13 + 2 * i] << 8 for i in range(3)) and len(lang_bin) == 512 + 3 * SEC_B * 512,
@@ -2411,7 +2418,8 @@ for n, idioma in enumerate(IDIOMAS):
     volcados_idioma.append((f'pantalla de opciones, {idioma}', pan))
     esperado = {3: tx('o_tit', idioma), 5: tx('o_idi', idioma), 6: idi_txt(n), 8: tx('o_dia', idioma), 9: sino(0, idioma),
                 11: tx('o_col', idioma), 12: tema_txt(0, idioma), 14: tx('o_ule', idioma), 15: sino(1, idioma),
-                17: tx('o_ulr', idioma), 18: sino(1, idioma), 20: gg_fila(0, idioma), 21: rst_fila(0, idioma), 22: tx('o_vol', idioma),
+                17: tx('o_ulr', idioma), 18: sino(1, idioma), 19: gg_fila(0, idioma), 20: rst_fila(0, idioma), 21: ss_fila(0, idioma),
+                22: tx('o_vol', idioma),
                 23: tx('o_ctl', idioma), 24: tx('o_acd', idioma),
                 26: tx('o_a1', idioma), 27: tx('o_a2', idioma)}
     obtenido = {int(l[:2]): l[3:].strip() for l in pan.split('\n') if int(l[:2]) != 2}
@@ -2713,7 +2721,7 @@ comprobar(lista(m.pantalla()) == ['EDFC/', 'PRUEBAS/', 'Datos.bin', 'Disco.fds',
           f'la lista enseña las extensiones (.nes, .fds, .FDS y .bin) y el orden no las cuenta: {lista(m.pantalla())}')
 
 VER_EXT[0] = False
-# ------------------------------------------------------------------ overlays bajo demanda (overlay.s): OS.BIN de 48 KiB
+# ------------------------------------------------------------------ overlays bajo demanda (overlay.s): OS.BIN de 56 KiB
 # Los overlays (FDS, opciones y EEPROM) se leen del EDFC/OS.BIN de la tarjeta al banco 8 justo antes de cada uso. Si no se
 # puede, el menú sigue vivo y enseña «SD read error: xx» con un código propio: F1 (OS.BIN no encontrado, de otro tamaño o
 # fragmentado), F2 (de otra compilación) o F3 (error de la tarjeta).
@@ -2731,7 +2739,7 @@ def tocar_ovl(m, ranura, campo=5):
 m, _ = arrancar(img3, diag=False, idioma=0)
 m.correr(PASOS, nmi_cada=9000)
 comprobar(m.ram[etiquetas['ovl_ok']] == 1 and bytes(m.prgram[0x10000:0x11000]) == m.partidas[0x10000:0x11000],
-          'OS.BIN de 48 KiB contiguo: se localiza al arrancar (solo se lee la ranura 2, la fuente alta: las marcas del banco 8 quedan como estaban)')
+          'OS.BIN de 56 KiB contiguo: se localiza al arrancar (solo se lee la ranura 2, la fuente alta: las marcas del banco 8 quedan como estaban)')
 off = tocar_ovl(m, 1)
 sel_start(m)
 pan = m.pantalla()
@@ -2754,15 +2762,16 @@ pan = m.pantalla()
 comprobar(fila_texto(pan, FILA_INFO) == err_ovl('es', 'F2') and not m.fpga_cfgs[m.n_cfg:] and m.mapper == 0xFF and not m.sd.escrituras,
           f'lanzar un .fds con el overlay del FDS de otra compilación: «{fila_texto(pan, FILA_INFO)}», sin tocar el FPGA ni escribir')
 
-# OS.BIN de otro tamaño (56 KiB: la BIOS lo carga igual, la imagen sigue en $8000): el menú arranca y los overlays dan F1
-img56 = t / 'os56.img'
+# OS.BIN de otro tamaño (48 KiB, sin las dos primeras ranuras: la BIOS lo carga igual, la imagen sigue en $8000): el menú
+# arranca y los overlays dan F1
+img56 = t / 'os48.img'
 shutil.copy(img3, img56)
 f = t / 'tmp.bin'
-f.write_bytes(bytes(0x2000) + OVL)
+f.write_bytes(OVL[0x2000:])
 subprocess.run(['mcopy', '-o', '-i', f'{img56}@@{8192 * 512}', str(f), '::EDFC/OS.BIN'], check=True)
 m, ok = arrancar(img56, diag=False, idioma=0)
 m.correr(PASOS, nmi_cada=9000)
-comprobar(ok and m.ram[etiquetas['ovl_ok']] == 0 and lista(m.pantalla())[0] == 'EDFC/', 'OS.BIN de 56 KiB: el OS arranca y el menú sale; los overlays no se encuentran')
+comprobar(ok and m.ram[etiquetas['ovl_ok']] == 0 and lista(m.pantalla())[0] == 'EDFC/', 'OS.BIN de 48 KiB: el OS arranca y el menú sale; los overlays no se encuentran')
 sel_start(m)
 comprobar(fila_texto(m.pantalla(), FILA_INFO) == err_ovl('en', 'F1') and tx('o_tit', 'en') not in m.pantalla(),
           f'opciones con OS.BIN de otro tamaño: «{fila_texto(m.pantalla(), FILA_INFO)}» (F1)')
@@ -3341,18 +3350,18 @@ comprobar(ok and m.fpga.get(133) == 0x81, f'NES 2.0 con 16 KiB de CHR-RAM: reg 1
 m = opc_abre()
 baja(m, 5)
 pan = m.pantalla()
-comprobar(m.rojas() == ROJO_OPC['gg'] and fila_texto(pan, 20) == gg_fila(0) and desc_ok(pan, 'gg') and fila_texto(pan, 22) == tx('o_vol'),
-          f'opciones: Trucos Game Genie (en rojo, «No» de fábrica, con su nota) ({fila_texto(pan, 20)})')
+comprobar(m.rojas() == ROJO_OPC['gg'] and fila_texto(pan, 19) == gg_fila(0) and desc_ok(pan, 'gg') and fila_texto(pan, 22) == tx('o_vol'),
+          f'opciones: Trucos Game Genie (en rojo, «No» de fábrica, con su nota) ({fila_texto(pan, 19)})')
 baja(m, 1, 0x01)
-comprobar(fila_texto(m.pantalla(), 20) == gg_fila(1) and m.rojas() == ROJO_OPC['gg'], 'opciones: ▶ en Trucos Game Genie: Sí')
+comprobar(fila_texto(m.pantalla(), 19) == gg_fila(1) and m.rojas() == ROJO_OPC['gg'], 'opciones: ▶ en Trucos Game Genie: Sí')
 baja(m, 1, 0x01)
-comprobar(fila_texto(m.pantalla(), 20) == gg_fila(1), 'opciones: ▶ otra vez: se queda en Sí')
+comprobar(fila_texto(m.pantalla(), 19) == gg_fila(1), 'opciones: ▶ otra vez: se queda en Sí')
 baja(m, 4, 0x08)
 baja(m, 1, 0x01)                                      # el diagnóstico: Sí (no debe tocar el bit 7)
 baja(m, 4)
-comprobar(fila_texto(m.pantalla(), 20) == gg_fila(1), 'opciones: encender el diagnóstico no cambia los trucos')
+comprobar(fila_texto(m.pantalla(), 19) == gg_fila(1), 'opciones: encender el diagnóstico no cambia los trucos')
 baja(m, 1, 0x02)
-comprobar(fila_texto(m.pantalla(), 20) == gg_fila(0), 'opciones: ◀ en Trucos Game Genie: No')
+comprobar(fila_texto(m.pantalla(), 19) == gg_fila(0), 'opciones: ◀ en Trucos Game Genie: No')
 baja(m, 1, 0x01)
 pulsa(m, 0x40, 400_000)
 comprobar(opc_bits_guardados(m) == 1 | 0x80 | LB and opc_guardado(m) == 4, f'opciones: B guarda el bit 7 (trucos en Sí) sin tocar los demás ({opc_bits_guardados(m)})')
@@ -3360,7 +3369,7 @@ ram = bytearray(m.prgram)
 m2, ok2 = encender(bytes(m.sd.img), prgram=ram)
 sel_start(m2)
 baja(m2, 5)
-comprobar(fila_texto(m2.pantalla(), 20) == gg_fila(1), 'opciones: tras apagar y encender, Trucos Game Genie sigue en Sí')
+comprobar(fila_texto(m2.pantalla(), 19) == gg_fila(1), 'opciones: tras apagar y encender, Trucos Game Genie sigue en Sí')
 volcados_gg.append(('opciones con Trucos Game Genie elegida', m2.pantalla()))
 baja(m2, 4, 0x08)
 baja(m2, 1, 0x02)                                     # el diagnóstico a No: el bit 7 se queda
@@ -3374,10 +3383,10 @@ comprobar('Trucos:' in empieza_start(m4), 'opciones: con los trucos en Sí desde
 m = opc_abre()
 baja(m, 6)
 pan = m.pantalla()
-comprobar(m.rojas() == ROJO_OPC['reset'] and fila_texto(pan, 21) == rst_fila(0) and desc_ok(pan, 'reset'),
-          f'opciones: RESET reinicia el juego (en rojo, «No» de fábrica, con su nota) ({fila_texto(pan, 21)} / {fila_texto(pan, 25)})')
+comprobar(m.rojas() == ROJO_OPC['reset'] and fila_texto(pan, 20) == rst_fila(0) and desc_ok(pan, 'reset'),
+          f'opciones: RESET reinicia el juego (en rojo, «No» de fábrica, con su nota) ({fila_texto(pan, 20)} / {fila_texto(pan, 25)})')
 baja(m, 1, 0x01)
-comprobar(fila_texto(m.pantalla(), 21) == rst_fila(1) and fila_texto(m.pantalla(), 20) == gg_fila(0), 'opciones: ▶ en RESET reinicia el juego: Sí (los trucos no cambian)')
+comprobar(fila_texto(m.pantalla(), 20) == rst_fila(1) and fila_texto(m.pantalla(), 19) == gg_fila(0), 'opciones: ▶ en RESET reinicia el juego: Sí (los trucos no cambian)')
 pulsa(m, 0x40, 400_000)
 r = m.prgram[0x1012F:0x10131]
 comprobar(r[0] == 1 and r[1] == 0xA6 and opc_bits_guardados(m) == LB, f'opciones: B guarda la opción en N8OP +15 = 1 y +16 = $A6, sin tocar las demás ({list(r)})')
@@ -3387,7 +3396,7 @@ comprobar(m.fpga.get(136) == 1, f'RESET reinicia el juego en Sí: el lanzador es
 m2, ok2 = encender(bytes(m.sd.img), prgram=bytearray(m.prgram))
 sel_start(m2)
 baja(m2, 6)
-comprobar(fila_texto(m2.pantalla(), 21) == rst_fila(1), 'tras apagar y encender, RESET reinicia el juego sigue en Sí')
+comprobar(fila_texto(m2.pantalla(), 20) == rst_fila(1), 'tras apagar y encender, RESET reinicia el juego sigue en Sí')
 baja(m2, 1, 0x02)
 pulsa(m2, 0x40, 400_000)
 ir_a_nombre(m2, visto('JUEGO.NES'))
@@ -3397,7 +3406,7 @@ ram[0x1012F], ram[0x10130] = 1, 0x00                   # la suma mal (un N8OP de
 m3, _ = encender(bytes(m2.sd.img), prgram=ram)
 sel_start(m3)
 baja(m3, 6)
-comprobar(fila_texto(m3.pantalla(), 21) == rst_fila(0), 'N8OP sin la opción (suma de +16 mal): RESET reinicia el juego en No')
+comprobar(fila_texto(m3.pantalla(), 20) == rst_fila(0), 'N8OP sin la opción (suma de +16 mal): RESET reinicia el juego en No')
 
 print('--- volcados de m.pantalla() de la pantalla de trucos ---')
 for titulo, pan in volcados_gg:

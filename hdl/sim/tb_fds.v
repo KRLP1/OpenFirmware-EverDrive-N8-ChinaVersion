@@ -243,7 +243,9 @@ module tb_fds;
         // ================================================= vuelta al menú
         back_to_menu;
         check(!irq_on, "OS: sin IRQ en el menu");
-        expect_read(16'h4213, 8'h00, 8'h00, "OS: $4213 no conduce");
+        // (en el modo OS, $4200-$43FF es la M4K del motor de los save states, ss_motor.v: la conduce él, no el FDS)
+        cpu_read(16'h4213);
+        check(dut.g_doe == 8'h00, "OS: los registros del FDS ($4213) no conducen");
         cpu_write(16'h4C00, 8'h01);
         check(last_prg_we && last_prg_ce, "OS: $4C00 vuelve a ser la ventana del OS (escribe)");
 

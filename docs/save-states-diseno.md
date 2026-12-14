@@ -1,6 +1,7 @@
 # Save states en el N8 China: viabilidad y diseño (issue #9)
 
-Estado: **decidido** (2026-12-11). Fase 0 en marcha.
+Estado: **fase 1 implementada** (2026-12-14): motor en la FPGA, OS y pruebas en simulación; falta la prueba en la consola
+(ver «Fase 1: lo implementado»). Fase 0 hecha (2026-12-14).
 
 **Decisión del usuario (2026-12-11):**
 - Motor **en todos los RBF** (opción A2). Si un RBF pasa del **85 %** del EP2C5, se reparten sus mappers en otro RBF
@@ -164,3 +165,64 @@ MMC3, en la 3.
 3. Overlay `ss.s`: guardar en la PRG-RAM (sin SD) y cargar; probar en el simulador.
 4. El archivo `.SST` en la SD (crear al lanzar, escribir en el modo 11).
 5. Consola NES y Famicom; luego compilar los 13 RBF y comprobar ocupación y tiempos.
+
+## Fase 1: lo implementado (14-12-2026)
+
+### FPGA: `hdl/rtl/ss_motor.v` (macro `N8_SS`: RBF 100-106 y 254; no en 107-109, 110 ni 255)
+- **Gancho del NMI en cada fotograma** con el reg 144 bit 0 = 1: la lectura de `$FFFA/$FFFB` devuelve `$4200` y la FPGA
+  sirve su M4K en `$4200-$43FF` solo mientras dura el gancho (y en el modo OS y el modo SS). El sondeo lo escribe el OS en
+  la M4K al lanzar (`os/src/ss.s`): guarda A en `$43F0`, hace el strobe y escribe cada lectura de `$4016` en `$43F4` (la
+  FPGA arma el byte con los bits 0 y 1); lee la acción en `$43F8` y, sin acción, salta a `($FFFA)` (esta vez sin gancho:
+  la FPGA vuelve al reposo al leer `$FFFB`). Coste por fotograma: **95 ciclos de CPU** antes del NMI del juego.
+- **Aplazamiento:** espía el strobe y cuenta las lecturas de `$4016`/`$4017` del juego; con el strobe a 1, un strobe sin
+  sus 8 lecturas de `$4016` o a mitad de las de `$4017`, ese NMI va sin gancho.
+- **Combinaciones:** Abajo+Start (`$14`) = guardar, Arriba+Start (`$18`) = cargar. Dispara el **segundo fotograma seguido**
+  con la combinación exacta (un fallo de lectura no dispara; mantenerla no repite).
+- **Modo SS** (`$43F5` entra, `$43F6` sale): la CPU ve el mapa del OS (imagen en `$8000`, ventanas `$6000`/`$4800`, regs
+  128-130), el CPLD pasa al 11 (la SD), el mapper del juego **no** se resetea, su IRQ y su conducción del bus se tapan, y
+  la PPU sigue con el mapa del juego salvo las **nametables, lineales** (`$2000-$27FF` = las dos páginas de la CIRAM).
+- **Espías** (solo con el juego corriendo): `$2000`, `$2001`, y el `t`, `x` y `w` de la PPU (como la PPU: `$2005`, `$2006`,
+  `$2000` y la lectura de `$2002`); la APU `$4000-$4017` en la M4K (`$43C0`).
+- **Exportación** en `$43E8-$43EF` (8 bytes por mapper): 2/180 el banco, 3/185 el último byte escrito, 7 banco y página.
+  Se restaura escribiéndolo en `$8000` desde el programa de salida.
+- Registros de lectura: `$43E0/$43E1` t, `$43E2` w (bit 7) y x, `$43E3` `$2000`, `$43E4` `$2001`, `$43E5` estado,
+  `$43E6` versión (1), `$43E7` `$A5`.
+- Puente de Mesen2: con `N8_SS=1` el modelo ve los accesos de la CPU a `$2000-$401F` (gancho en `NesMemoryManager`,
+  `tools/mesen2-n8.patch`); `N8_SS_PRGRAM` y `N8_SS_M4K` cargan la PRG-RAM y la M4K como las deja el OS al lanzar.
+
+### OS: overlay 4 (`os/src/ss.s`) y OS.BIN de 56 KiB
+- La ROM del OS estaba llena: el OS.BIN pasa de 48 a **56 KiB** (seis ranuras de overlay; la 4 son los save states, la 5
+  queda libre para la fase 2), igual que el v13 de fábrica. No hizo falta ni un byte de la ROM: `gg.s`, que se carga al
+  lanzar cada `.nes`, encadena el overlay 4 al acabar (`ovl_entrada0`, en `overlay.s`).
+- **Opción «Save states»** (Sí/No, No de fábrica) en la fila 21 de Opciones: `N8OP` `+17` y `+18` = suma + `$A5`.
+- **Al lanzar** (mappers 0, 2, 3 y 7, sin 4 pantallas): busca o crea `EDFC/STATES/<juego>.sst` (crea la carpeta si
+  falta) de **96 KiB = 4 ranuras de 24 KiB** contiguo (128 KiB con clústeres de 64 KiB: `crear` de `partida.s` cuenta los
+  sectores con un byte), apunta su primer sector en `SS_REG` (banco 8, `$6160`), copia el código residente a la zona de
+  trabajo de la imagen (`$D580`; la rehace el menú al volver) para poder cambiar el banco de `$6000` mientras corre,
+  escribe el sondeo y la salida en la M4K, comprueba que llegaron y pone el reg 144 = 1.
+- **Guardar:** sin usar la RAM de la consola guarda S, apaga NMI y pantalla, copia la OAM y los 2 KiB de RAM al banco 8;
+  luego monta el bloque en los bancos 9-11 y escribe sus 48 sectores en la ranura 1 del `.sst` (modo 11). Restaura lo que
+  tocó y vuelve: espera el VBlank, `$2000`, scroll (`t`, `x`, `w`), `$2001`, S y el programa de salida (registro del
+  mapper, A, X, Y y `jmp ($FFFA)`: el NMI del juego).
+- **Cargar:** lee el sector 0 del `.sst`, comprueba firma `N8ST`, versión y juego (mapper, byte 8, cfg, CHR, PRG) y lee el
+  resto; sin archivo usa la copia de la PRG-RAM si es de este lanzamiento (`SS_REG` +14, la sesión). Restaura
+  nametables, CHR-RAM, PRG-RAM, paleta, OAM, APU, RAM y lo demás como al guardar.
+- Señal: la pantalla se apaga y enseña un color un tercio de segundo: **verde** hecho, **amarillo** guardado solo en la
+  PRG-RAM (sin archivo), **rojo** no se pudo (nada que cargar, o error de la SD al guardar).
+
+Bloque (ranura de 24 KiB; en la PRG-RAM, banco 9 + sector / 16): cabecera (sector 0: `N8ST`, versión 1, mapper, byte 8,
+cfg, CHR, PRG, sesión; +16 A X Y S, t, w|x, `$2000`, `$2001`; +32 paleta; +64 APU; +96 mapper; +256 OAM), RAM 2 KiB
+(sectores 1-4), nametables 2 KiB (5-8), CHR-RAM 8 KiB (16-31) y PRG-RAM 8 KiB del banco 0 (32-47).
+
+### Pruebas
+- `hdl/sim/tb_ss_motor.v` (en `make -C hdl sim`): gancho y salida, sin la opción, aplazamiento (strobe, 3 lecturas, `$4017`),
+  combinaciones, modo SS (mapa, regs, nametables lineales, CPLD), espías, reset en el modo SS y exportación de 2, 3 y 7.
+- `os/herramientas/probar_ss.py` (BIOS real en `tools/bios`, que lleva un modelo del motor): crear carpeta y archivo,
+  gancho en cada NMI sin cambiar el juego, guardar en la SD y en la PRG-RAM, cargar (RAM, VRAM, CHR-RAM, PRG-RAM, paleta,
+  OAM, PPU, APU, CPU, mapper), tras apagar, sin archivo, sin nada guardado, mantener la combinación, mappers 2 y 7, MMC1 y
+  la opción en No.
+
+### Fase 2 (pendiente)
+Menú dentro del juego (ranuras 1-4, volver al menú), combinaciones elegibles (regs del motor), MMC1 y MMC3 (exportar sus
+registros y repetir sus escrituras: el programa de salida de la M4K admite más), mensajes en vez de colores, y medir en la
+consola el efecto de los 95 ciclos en juegos con el NMI justo.

@@ -21,6 +21,8 @@
 // Game Genie (reg 135) no implementado: las escrituras se ignoran.
 // Reg 137 (propio): paso del volumen del sonido de expansión, 0-8 (4 = calibrado); ver audio_dac.v. Vale 4 al
 // configurar la FPGA, así que un OS que no lo escriba (el v13 de fábrica) deja el volumen calibrado.
+// Reg 144 (propio): save states (ss_motor.v); bit 0 = gancho del NMI activo. 0 al configurar y al volver al menú.
+// Modo SS (ss_os, de ss_motor.v): el mapa de la CPU es el del OS y se aceptan los regs 128-130 (ventanas), nada más.
 
 module n8_os_iface (
     input  wire        clk,         // reloj del sistema (pin 17)
@@ -33,6 +35,7 @@ module n8_os_iface (
     input  wire [13:0] ppu_a,
     input  wire        ppu_wr_n,
     input  wire        ppu_rd_n,
+    input  wire        ss_os,       // modo SS de los save states: el OS corre en mitad del juego
 
     // configuración para el juego
     output reg  [7:0]  mapper_id,   // bits 7-0 del mapper
@@ -43,6 +46,7 @@ module n8_os_iface (
     output reg  [4:0]  prg_size,    // máscara para PRG A18..A14
     output reg  [5:0]  chr_size,    // máscara para CHR A18..A13
     output reg  [3:0]  vol_paso,    // volumen del sonido de expansión: 0-8, 4 = calibrado (reg 137)
+    output reg  [7:0]  ss_cfg,      // save states (reg 144): bit 0 = gancho activo
 
     // estado de M2 / reset
     output wire        m2_ok,       // M2 alto y estable
@@ -72,6 +76,7 @@ module n8_os_iface (
     localparam R_VOLUMEN  = 8'd137;
     localparam R_MAPPER_HI = 8'd141;
     localparam R_FILA_ROJA = 8'd142;
+    localparam R_SS       = 8'd144;
     localparam R_FILA_INFO = 8'd143;   // fila de tiles del fondo que se sirve desde el banco chr_bank + 1 (color 3)   // fila de tiles del fondo que se sirve desde el banco de los sprites
 
     localparam SHORT_IDLE = 28'd128;          // ciclos de clk sin M2: hay reset (memorias apagadas)
@@ -127,6 +132,7 @@ module n8_os_iface (
         prg_size   = 5'd0;
         chr_size   = 6'd0;
         vol_paso   = 4'd4;
+        ss_cfg     = 8'd0;
         reg_sel    = 8'd0;
         prg_bank   = 8'd0;
         ram_bank   = 6'd0;
@@ -166,6 +172,14 @@ module n8_os_iface (
             sub_pend  <= 4'd0;
             fila_roja <= 8'hFF;
             fila_info <= 8'hFF;
+            ss_cfg    <= 8'd0;
+        end else if (reg_win && wr && cpu_a[1:0] == 2'd1 && ss_os && !os_mode) begin
+            case (reg_sel)                                   // modo SS: solo las ventanas
+                R_PRG_BANK: prg_bank <= cpu_d;
+                R_RAM_BANK: ram_bank <= cpu_d[5:0];
+                R_CHR_BANK: chr_bank <= cpu_d[6:0];
+                default: ;
+            endcase
         end else if (reg_win && wr && cpu_a[1:0] == 2'd1 && os_mode) begin
             case (reg_sel)
                 R_PRG_BANK: prg_bank  <= cpu_d;
@@ -184,6 +198,7 @@ module n8_os_iface (
                 R_CFG:      cfg[6:0]  <= cpu_d[6:0];
                 R_CART_CFG: long_reset <= cpu_d[0];
                 R_VOLUMEN:  vol_paso  <= (cpu_d > 8'd8) ? 4'd4 : cpu_d[3:0];   // fuera de rango = calibrado
+                R_SS:       ss_cfg    <= cpu_d;
                 default: ;
             endcase
         end

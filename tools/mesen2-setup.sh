@@ -2,7 +2,7 @@
 # mesen2-setup.sh — prepara tools/mesen2 (Mesen2 + los cambios del banco N8) a partir de git.
 # Mesen2 (GPL-3, SourMesen) no se guarda en este repositorio: se clona en la versión fijada y se le
 # aplica tools/mesen2-n8.patch (registro de audio N8AudioLog, alta del mapper puente en MapperFactory,
-# acceso al reloj maestro para el puente, makefile con N8SIM). El puente (tools/n8sim/N8FpgaMapper.*)
+# acceso al reloj maestro para el puente, makefile con N8SIM, gancho del bus por debajo de $4020 para los save states). El puente (tools/n8sim/N8FpgaMapper.*)
 # se enlaza con symlinks. Después: make -C tools/n8sim mesen
 #
 # Para regenerar el parche tras cambiar Mesen2:  git -C tools/mesen2 diff > tools/mesen2-n8.patch

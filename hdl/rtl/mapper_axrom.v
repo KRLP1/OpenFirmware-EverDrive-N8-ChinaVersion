@@ -29,7 +29,8 @@ module mapper_axrom (
     output wire        chr_wr,
     output wire        ciram_en,
     output wire        ciram_a10,
-    output wire        irq
+    output wire        irq,
+    output wire [7:0]  sst         // save states: banco y página de nametable (el OS lo restaura escribiéndolo en $8000)
 );
 
     reg [3:0] bank;
@@ -59,5 +60,6 @@ module mapper_axrom (
     assign ciram_en   = ppu_a[13];
     assign ciram_a10  = nt;
     assign irq        = 1'b0;
+    assign sst        = {3'd0, nt, bank};
 
 endmodule
