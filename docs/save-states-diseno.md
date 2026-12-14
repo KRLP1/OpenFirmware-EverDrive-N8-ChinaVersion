@@ -113,7 +113,7 @@ Duración: guardar o cargar ~0,3-0,6 s con la pantalla en negro (la VRAM y la CH
   avisa de lo mismo).
 - Un estado solo vale para la misma ROM y el mismo RBF (cabecera con CRC de la ROM y versión del formato).
 
-## Plan de la fase 1 (borrador del 14-12-2026, pendiente de aprobar)
+## Plan de la fase 1 (14-12-2026, aprobado por el usuario)
 Objetivo: guardar y cargar un estado (ranura 1) con los mappers **0, 2, 3 y 7**, en la NES y en la Famicom, con las
 teclas (Abajo+Start guardar, Arriba+Start cargar). El menú dentro del juego y las ranuras 1-4 van en la fase 2; MMC1 y
 MMC3, en la 3.
