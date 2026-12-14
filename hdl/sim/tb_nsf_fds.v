@@ -22,7 +22,10 @@ module tb;
     .chr_wr(r_x4), .ciram_en(r_x5), .ciram_a10(r_x6), .irq(r_irq), .cpu_dout(r_dout), .cpu_doe(r_doe), .snd(r_snd));
   integer distintas = 0, muestras = 0, no_cero = 0;
   reg comparar = 0;
+  // se mira medio ns después del flanco: el FDS cambia con M2 y, si su flanco cae justo en el de clk, el orden de
+  // los eventos del simulador daría una muestra distinta sin que el hardware lo sea
   always @(posedge clk) if (comparar) begin
+    #0.5;
     muestras = muestras + 1;
     if (snd != r_snd) distintas = distintas + 1;
     if (snd != 10'd0) no_cero = no_cero + 1;
@@ -34,7 +37,7 @@ module tb;
   // acceso con M2 alto (para mirar prg_rom_en / prg_wr fuera de /ROMSEL)
   task mira(input [15:0] a, input rw); begin cpu_a = a[14:0]; romsel_n = !a[15]; cpu_rw = rw; #5; m2 = 1; #5; end endtask
   task suelta; begin m2 = 0; cpu_rw = 1; #5; end endtask
-  integer k, fallos = 0;
+  integer k, mudo_mal, fallos = 0;
   task ok(input c, input [8*56:1] msg); begin if (!c) begin fallos = fallos + 1; $display("FALLO %0s", msg); end else $display("bien  %0s", msg); end endtask
   initial begin
     ciclo(0,0,1); rst = 0;
@@ -74,6 +77,11 @@ module tb;
     W(16'h4080, 8'hA0);                            // volumen fijo 32
     W(16'h4082, 8'h80); W(16'h4083, 8'h03);
     idle(4000);
+    // $5804: la pausa calla la salida (0) sin tocar el chip: al quitarla sigue igual que el 254
+    comparar = 0; W(16'h5804, 8'h01); idle(2); mudo_mal = 0;
+    for (k = 0; k < 600; k = k + 1) begin ciclo(16'h0000, 0, 1); if (snd != 10'd0) mudo_mal = mudo_mal + 1; end
+    ok(mudo_mal == 0, "pausa ($5804 = 1): salida a 0");
+    W(16'h5804, 8'h00); idle(2); comparar = 1;
     leer(16'h583E); ok(dout == 2'd3, "FDS volumen 32: nivel 3");
     W(16'h4080, 8'h88);                            // ganancia 8
     leer(16'h583E); ok(dout == 2'd1, "FDS ganancia 8: nivel 1");
