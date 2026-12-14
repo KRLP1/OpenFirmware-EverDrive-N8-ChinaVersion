@@ -47,6 +47,10 @@ module tb;
     W(16'h5FF6, 8'h21); W(16'h5FF7, 8'h22);
     mira(16'h6800, 1); ok(prg_rom_en && !prg_ram_en && prg_a == {7'h21, 2'b10}, "5FF6 -> 6000 banco 0x21 (SRAM PRG)"); suelta;
     mira(16'h7C00, 1); ok(prg_rom_en && prg_a == {7'h22, 2'b11}, "5FF7 -> 7000 banco 0x22"); suelta;
+    // lectura de los bancos (PR #31): en el 109 también $5FF6/$5FF7
+    mira(16'h5FF6, 1); ok(doe == 8'hFF && dout == 8'h21, "lee 5FF6 = 21"); suelta;
+    mira(16'h5FF7, 1); ok(doe == 8'hFF && dout == 8'h22, "lee 5FF7 = 22"); suelta;
+    mira(16'h5FF8, 1); ok(doe == 8'hFF && dout == 8'h05, "lee 5FF8 = 05"); suelta;
     leer(16'h6000); ok(!prg_rom_en, "6000 sin M2: SRAM PRG sin habilitar"); 
     // escrituras: $6000-$DFFF sí, $E000-$FFFF no
     mira(16'h6123, 0); ok(prg_wr && prg_rom_en, "escritura en 6123 (SRAM PRG)"); suelta;

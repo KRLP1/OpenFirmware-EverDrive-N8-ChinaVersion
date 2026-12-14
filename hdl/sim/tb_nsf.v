@@ -24,6 +24,12 @@ module tb;
     cpu_a = 15'h7000; romsel_n = 0; #5; ok(prg_a == {7'h7F, 2'b00}, "F000 = banco 127 al encender");
     W(16'h5FF8, 8'h05); cpu_a = 15'h0400; romsel_n = 0; #5; ok(prg_a == {7'h05, 2'b01}, "5FF8 -> 8000 banco 5");
     W(16'h5FFF, 8'h22); cpu_a = 15'h7C00; romsel_n = 0; #5; ok(prg_a == {7'h22, 2'b11}, "5FFF -> F000 banco 0x22");
+    // lectura de los bancos ($5FF6-$5FFF, PR #31): el reproductor aprende el banco real tras INIT
+    cpu_rw = 1; romsel_n = 1; cpu_a = 15'h5FF8; #5; ok(doe == 8'hFF && dout == 8'h05, "lee 5FF8 = 05");
+    cpu_a = 15'h5FFF; #5; ok(doe == 8'hFF && dout == 8'h22, "lee 5FFF = 22");
+    cpu_a = 15'h5FF7; romsel_n = 1; #5; ok(doe == 8'h00, "5FF7 (solo FDS) no se conduce");
+    cpu_a = 15'h5FF5; #5; ok(doe == 8'h00, "5FF5 no se conduce");
+    cpu_rw = 0; cpu_a = 15'h5FF8; #5; ok(doe == 8'h00, "5FF8 no se conduce al escribir"); cpu_rw = 1;
     // sin chips: nada suena
     cfg = 8'h80; W(16'h9000, 8'h8F); W(16'h9001, 8'h40); W(16'h9002, 8'h80); medir(400); ok(mx == 0, "VRC6 no declarado: silencio");
     // VRC6

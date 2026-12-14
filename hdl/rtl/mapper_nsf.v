@@ -290,7 +290,8 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
     // y el reproductor antes restauraba en la pantalla en vivo el banco de la cabecera: el EQ quedaba
     // muerto (cambiaba la firma) y PLAY acababa en otra banca y colgaba. Antes estos adresos leían la
     // PRG-RAM (basura): nadie los leía.
-    wire r_bk  = romsel_n && cpu_rw && (cpu_a[14:3] == 12'hBFF || cpu_a[14:1] == 14'h2FFB);
+    // $5FF6/$5FF7 solo existen con el FDS (109.RBF): en el 107 y el 108 no se conducen.
+    wire r_bk  = romsel_n && cpu_rw && (cpu_a[14:3] == 12'hBFF || (FDS && cpu_a[14:1] == 14'h2FFB));
     wire [7:0] d_bk  = (cpu_a[14:3] == 12'hBFF) ? bk[cpu_a[2:0]] : bk67[cpu_a[0]];
     wire [7:0] d_act = (cpu_a[1:0] == 2'd0) ? act0 : (cpu_a[1:0] == 2'd1) ? {7'd0, e_mmc5 && m5pcm} :
                        (cpu_a[1:0] == 2'd2) ? act_n163 : {2'd0, act_fm};
