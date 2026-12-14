@@ -39,6 +39,19 @@ sorpresas (`$4000-$41FF` no llega a la CPU). Prueba pequeña, como la F0 del FDS
 Si falla el 1, el disparo sería por el botón RESET (corto = guardar…) o solo desde un menú propio al volver con
 RESET; si falla el 2 o el 3, cambia dónde se guarda. Ninguno lo impide del todo.
 
+## Resultado de la fase 0 (14-12-2026, Famicom y NES, sonda 239 / 110.RBF / PRUEBA_S0)
+| Prueba | Famicom | NES |
+|---|---|---|
+| Gancho del vector NMI («conducir» y «página») | sí | sí |
+| Modo 11 en mitad del juego: ROM legible, FPGA en `$5Fxx`, SD (sector 0, firma 55AA), vuelta al 01 | sí | sí |
+| Espía de `$2000` y de la APU | sí | sí |
+| La FPGA ve el mando (lecturas de `$4016`) | **sí** | **no** (bus abierto `$40`: el transceptor no deja pasar `$4000-$41FF`) |
+| Modo 00 del CPLD («espía de bus») dentro del juego | — | **no sirve**: corrompe lo que escribe la CPU y la CHR |
+
+Consecuencia: en la NES el disparo no puede salir de espiar el mando. Diseño: el gancho del NMI se usa **en cada
+fotograma**; una rutina mínima nuestra (~100 ciclos) lee el mando, mira la combinación y salta al NMI del juego. Vale para
+las dos consolas (un solo diseño). Riesgo: juegos con el NMI justo de tiempo (efectos de raster) pueden notar el retraso.
+
 ## Lo que hay que guardar y cómo
 | Parte | Tamaño | Cómo se lee | Cómo se restaura |
 |---|---|---|---|
