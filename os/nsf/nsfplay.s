@@ -412,12 +412,17 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         sta     PPUADDR
         lda     n_pausa
         beq     @hora
-        ldx     #4                      ; «PAUSA» (al revés en la tabla: X baja de 4 a 0)
-:       lda     pausa,x
+        lda     #'P'                    ; «PAUSA» con inmediatos, no con una tabla: en el vblank la ventana $F000 ya no es el
+        sta     PPUDATA                 ; banco del reproductor y la tabla salía como basura (idea del PR #31, KRLP1)
+        lda     #'A'
         sta     PPUDATA
-        dex
-        bpl     :-
-        bne     @icono                  ; (X = $FF)
+        lda     #'U'
+        sta     PPUDATA
+        lda     #'S'
+        sta     PPUDATA
+        lda     #'A'
+        sta     PPUDATA
+        bne     @icono
 @hora:  lda     n_m
         ldx     #'0'
 @m10:   cmp     #10
@@ -1321,7 +1326,6 @@ atributos:
 .segment "TEXTOS"
 guiones: .byte "--:--"
 .segment "RODATA"
-pausa:   .byte "ASUAP"
 bits:    .byte $01, $02, $04, $08, $10, $20
 ; Canales, en grupos: bit del chip en CAB_CHIP ($80: la consola), registro de nivel ($58xx) y dos letras del primero y
 ; cuántos son (los siguientes: registro y segunda letra + 1). Orden: la consola, VRC6, VRC7 (solo con el 108.RBF), FDS (109),
