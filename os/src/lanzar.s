@@ -589,7 +589,7 @@ tam_partida:
 
 ; A = número de bancos  ->  A = máscara de bits para la FPGA: la potencia de 2 por encima, menos 1 (0 bancos: $FF).
 ; La FPGA usa el registro como máscara: con un tamaño que no es potencia de 2 (p. ej. 160 KB de CHR = 20 bancos ->
-; 19 = %10011) salían bancos equivocados (Mario Adventure: pantalla negra). Con 31 los bancos 0-19 son los de la ROM.
+; 19 = %10011) salían bancos equivocados (Mario Adventure, 160 KB de CHR; su pantalla negra venía del PRG-RAM, no de esto). Con 31 los bancos 0-19 son los de la ROM.
 mascara:
         sec
         sbc     #1
