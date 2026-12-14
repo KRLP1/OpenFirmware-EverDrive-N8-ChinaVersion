@@ -69,6 +69,7 @@ l_sin_partida: .res 1           ; 1 = sin partida (modo banco con !ram=XX): ni s
 l_rbf:      .res 1
 l_prg16:    .res 1
 l_chr8:     .res 1
+l_cram:     .res 1              ; reg 133 con CHR-RAM: $80 | máscara de bancos de 8 KiB (NES 2.0, byte 11); $FF = sin declarar (como el v13)
 l_cfg:      .res 1
 l_trainer:  .res 1
 l_fds:      .res 1              ; 1 = se lanza un disco FDS (fds_ovl.s)
@@ -134,6 +135,8 @@ lanzar:
         lda     dir_idx
         sta     l_ent+4
         jsr     partida_nombre          ; con dir_ent y el nombre largo de la ROM, antes de leer nada más
+        lda     #$FF                    ; CHR-RAM sin tamaño declarado (leer_cabecera lo pone con NES 2.0)
+        sta     l_cram
         lda     #0
         sta     l_error
         sta     fat_error
@@ -483,7 +486,7 @@ lanzar:
         ldx     #REG_CHR_TAM
         lda     l_chr8
         bne     @rom_chr
-        lda     #$FF                    ; CHR-RAM: bit 7 y máscara abierta, como el v13
+        lda     l_cram                  ; CHR-RAM: bit 7 y la máscara ($FF = abierta, como el v13; NES 2.0: 16 KiB = $81)
         bne     @chr
 @rom_chr:
         jsr     mascara
@@ -668,6 +671,15 @@ leer_cabecera:
         rts
 @n20:   lda     sector+8
         sta     l_n20
+        ldx     sector+11               ; CHR-RAM de 64 << n bytes: máscara de bancos de 8 KiB = 2^(n-7) - 1 (n <= 7: 0;
+        lda     #0                      ; el nibble alto, CHR-NVRAM, casi nunca está)
+:       cpx     #8
+        bcc     @cr
+        rol                             ; (C = 1 tras el CPX)
+        dex
+        bne     :-
+@cr:    ora     #$80
+        sta     l_cram
         jmp     @alto
 @ines:  cmp     #0
         bne     @ya

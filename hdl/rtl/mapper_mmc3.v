@@ -69,7 +69,7 @@ module mapper_mmc3 #(
     input  wire        rst,
     input  wire        clk,
     input  wire [7:0]  map_id,     // número de mapper (variantes de una misma familia)
-    input  wire [5:0]  chr_size,   // máscara CHR del OS (sin uso aquí)
+    input  wire [5:0]  chr_size,   // máscara CHR del OS (con CHR-RAM: $3F = 8 KB; si no, el tamaño de NES 2.0)
     input  wire [3:0]  submapper,  // NES 2.0 (reg 141): solo el mapper 4: 3 = MC-ACC (IRQ cada 8 bajadas de A12)
 
     output wire [18:10] prg_a,
@@ -909,11 +909,16 @@ module mapper_mmc3 #(
                           M115 ? {ext_chr, bank1} :
                                  cv;
     // 245 con CHR-RAM: 8 KB con las mitades cambiadas según la inversión CHR
-    wire [2:0] cram = (G1 && map_id == 8'd245) ? {ppu_a[12] ^ chr_inv, ppu_a[11:10]} : bank1[2:0];
+    // CHR-RAM: 8 KB, salvo que el OS declare otro tamaño (reg 133 = $80 | máscara de bancos de 8 KB, de la cabecera NES 2.0):
+    // con la máscara abierta ($FF, iNES o el OS v13) solo los 3 bits bajos, como siempre; con una máscara concreta, 6 bits
+    // y la máscara del top los recorta (Stunt Car Racer: 16 KB de CHR-RAM, la cabina en los bancos 8-15).
+    wire       cram_8k = (chr_size == 6'h3F);
+    wire [5:0] cram = (G1 && map_id == 8'd245) ? {3'd0, ppu_a[12] ^ chr_inv, ppu_a[11:10]} :
+                      cram_8k ? {3'd0, bank1[2:0]} : bank1[5:0];
 
     assign chr_a     = tq_ram ? {TQ_RAM_BANK, bank1[2:0]} :
                        xram   ? {TQ_RAM_BANK, xram_pg} :
-                       cfg[7] ? {6'd0, M176 ? c176[2:0] : cram}              // CHR-RAM: 8 KB
+                       cfg[7] ? {3'd0, M176 ? {3'd0, c176[2:0]} : cram}      // CHR-RAM: 8 KB (o lo que diga el OS)
                               : bank_ext;                 // CHR-ROM: hasta 256 KB (512 KB en 115 y fase 4)
     assign chr_raw   = tq_ram || xram;
     assign chr_en    = !ppu_a[13];

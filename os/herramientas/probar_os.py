@@ -3322,8 +3322,9 @@ prg_ok(m, ROM_SMB[1], 'GG opción en No: A lanza el juego sin parches')
 # no llega a la CPU; el JMP de su comprobación (PRG 0x8028) pasa a BIT. Otra ROM 132 sin la misma firma no se toca.
 ROM_CR = rom_gg(4, 2, 132, 31, [(0x8026, 0xF0), (0x8027, 0x03), (0x8028, 0x4C), (0x8029, 0x53)])
 ROM_CR2 = rom_gg(4, 2, 132, 32, [(0x8026, 0xF0), (0x8027, 0x03), (0x8028, 0x4C), (0x8029, 0x54)])
+ROM_SCR = rom(16, 0, 4, semilla=34, cola=[0x08, 0, 0, 0x07, 0x08, 0, 0, 0, 0])   # NES 2.0: 16 KiB de CHR-RAM (Stunt Car Racer)
 ROM_MA = rom(16, 20, 4, semilla=33)                 # 256 KiB + 160 KiB, como Mario Adventure (CHR que no es potencia de 2)
-imgc = imagen_gg('compat.img', {'CREATOM.NES': ROM_CR[0], 'OTRO132.NES': ROM_CR2[0], 'MA160.NES': ROM_MA[0]}, {}, carpeta=False)
+imgc = imagen_gg('compat.img', {'CREATOM.NES': ROM_CR[0], 'OTRO132.NES': ROM_CR2[0], 'MA160.NES': ROM_MA[0], 'SCR16.NES': ROM_SCR[0]}, {}, carpeta=False)
 m, ok = lanzar_gg(imgc, 'CREATOM.NES')
 comprobar(ok and m.mapper == 132, f'compat: Creatom (132) se lanza ({ok}, {m.mapper})')
 prg_ok(m, con(ROM_CR[1], (0x8028, 0x2C)), 'compat: Creatom (132) con los trucos en No: el JMP de la protección pasa a BIT y nada más')
@@ -3333,6 +3334,8 @@ prg_ok(m, ROM_CR2[1], 'compat: otra ROM 132 sin la firma completa no se toca')
 m, ok = lanzar_gg(imgc, 'MA160.NES')
 comprobar(ok and (m.fpga.get(132), m.fpga.get(133)) == (15, 31) and bytes(m.chr[:len(ROM_MA[2])]) == ROM_MA[2],
           f'256K+160K: máscara PRG 15 y CHR 31 (la potencia de 2 siguiente, no 19 = %10011) ({m.fpga.get(132)}, {m.fpga.get(133)})')
+m, ok = lanzar_gg(imgc, 'SCR16.NES')
+comprobar(ok and m.fpga.get(133) == 0x81, f'NES 2.0 con 16 KiB de CHR-RAM: reg 133 = $81 (bit 7 y máscara de 2 bancos) ({m.fpga.get(133)})')
 
 # 12. la opción en la pantalla de opciones: entre «Último juego tras RESET» y «Volumen»; ◀ ▶; se guarda en N8OP +6 bit 7
 m = opc_abre()
