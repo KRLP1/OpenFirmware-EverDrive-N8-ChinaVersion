@@ -168,13 +168,12 @@ eep_aviso:
 
 ; Los trucos Game Genie (gg.s) al lanzar un .nes. Invalida el registro N8GG de la vez anterior (si el overlay no se puede
 ; cargar, el registro no puede parecer de este lanzamiento). Un fallo se ignora: el juego se lanza igual.
-; Con los trucos en «No» (opc_bits bit 7 a 0) no se carga el overlay: no se aplica nada.
+; El overlay se carga siempre: aplica los parches de compatibilidad (gg.s: compat) y, con los trucos en «Sí» (opc_bits bit 7),
+; los trucos.
 gg_aplicar:
         jsr     banco_marca
         lda     #0
         sta     GG_REG
-        lda     opc_bits
-        bpl     ovl_rts
         llamar  OVL_GG, 0
 ; La pantalla de trucos del juego (Start) y el aviso de los trucos activados (A) de principal.s: gg.s. Un fallo (acarreo = 1) se
 ; ignora: el juego se lanza igual.

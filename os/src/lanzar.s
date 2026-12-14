@@ -93,6 +93,27 @@ nombre_rbf: .res 11
 .endmacro
 
 ; X = registro del FPGA, A = valor.
+; A = número de bancos (1-255) -> A = máscara de dirección: la potencia de 2 siguiente menos 1. Con tamaños que no son potencia
+; de 2 (Mario Adventure: 160 KiB de CHR = 20 bancos) la máscara tamaño - 1 (%10011) plegaría los bancos 4-7 sobre los 0-3;
+; así queda %11111 y el juego, que solo pide bancos que existen, los ve todos. No toca X. Usa y0.
+mascara:
+        sec
+        sbc     #1
+        sta     y0
+        lsr
+        ora     y0
+        sta     y0
+        lsr
+        lsr
+        ora     y0
+        sta     y0
+        lsr
+        lsr
+        lsr
+        lsr
+        ora     y0
+        rts
+
 fpga_reg:
         stx     REG_SEL
         sta     REG_DAT
@@ -457,8 +478,7 @@ lanzar:
         sta     l_vista
         ldx     #REG_PRG_TAM
         lda     l_prg16
-        sec
-        sbc     #1
+        jsr     mascara
         jsr     fpga_reg
         ldx     #REG_CHR_TAM
         lda     l_chr8
@@ -466,8 +486,7 @@ lanzar:
         lda     #$FF                    ; CHR-RAM: bit 7 y máscara abierta, como el v13
         bne     @chr
 @rom_chr:
-        sec
-        sbc     #1
+        jsr     mascara
 @chr:   jsr     fpga_reg
         ldx     #REG_MAP_CFG
         lda     l_cfg

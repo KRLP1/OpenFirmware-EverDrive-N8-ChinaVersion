@@ -1,0 +1,156 @@
+`timescale 1ns/1ps
+// mapper_prueba_ss.v — Mapper 239 de PRUEBA (fase 0 de los save states, docs/save-states-diseno.md). Solo va en el
+// RBF de prueba 110 (macro N8_RBF_110). Implementación propia. GPL-3.0-or-later.
+//
+// Mide en la consola lo que los save states necesitan del hardware:
+//   1. que la FPGA vea el mando: espía las lecturas de $4016 (bit 0 | bit 1) tras el strobe y las 8 primeras dan el
+//      byte (A, B, Select, Start, Arriba, Abajo, Izquierda, Derecha del bit 7 al 0; 1 = pulsado);
+//   2. que pueda desviar el vector NMI: con el gancho armado, la lectura de $FFFA/$FFFB devuelve otra dirección,
+//      bien conduciendo el bus la FPGA («conducir»), bien leyendo esa página de la otra mitad de la PRG («página»);
+//      el gancho se arma al escribir $5F10 o, con el bit 2, cuando el mando espiado coincide con $5F13;
+//   3. que el CPLD pueda pasar al modo 11 (registros desbloqueados: SD) en mitad del juego y volver al 01 ($5F20).
+// Además espía $2000 y las escrituras de la APU ($4000-$4017).
+//
+// PRG: 64 KiB. $8000-$FFFF = primera mitad (32 KiB); la segunda solo se ve en el gancho «página». CHR: 8 KiB.
+// Escritura:  $5F10 modo del gancho (bit 0 conducir, bit 1 página, bit 2 esperar al mando; 0 = desarmar)
+//             $5F11/$5F12 vector de «conducir» (bajo/alto)   $5F13 combinación del mando   $5F20 bit 0 = modo 11
+// Lectura ($5F00-$5F0F, la FPGA conduce: en $4200-$7FFF llega a la CPU):
+//   $5F00 mando espiado   $5F01 último byte crudo de $4016   $5F02 lecturas de $4016   $5F03 ganchos hechos
+//   $5F04 último $2000    $5F05 último $4003                 $5F06 escrituras de la APU
+//   $5F07 bit 0 bios_off, bit 1 modo 11 pedido, bit 2 gancho armado, bit 3 esperando al mando   $5F08 = $A5
+
+module mapper_prueba_ss (
+    input  wire [14:0] cpu_a,
+    input  wire [7:0]  cpu_d,
+    input  wire        romsel_n,
+    input  wire        cpu_rw,
+    input  wire        m2,
+    input  wire [13:0] ppu_a,
+    input  wire        ppu_rd_n,
+    input  wire        ppu_wr_n,
+    input  wire [7:0]  cfg,
+    input  wire        rst,
+    input  wire        clk,
+    input  wire [7:0]  map_id,
+    input  wire        bios_off,
+
+    output wire [18:10] prg_a,
+    output wire        prg_rom_en,
+    output wire        prg_ram_en,
+    output wire        prg_wr,
+    output wire [18:10] chr_a,
+    output wire        chr_en,
+    output wire        chr_wr,
+    output wire        ciram_en,
+    output wire        ciram_a10,
+    output wire        irq,
+    output wire [7:0]  cpu_dout,
+    output wire [7:0]  cpu_doe,
+    output wire        os_bus       // 1 = pedir al CPLD el modo 11
+);
+
+    // ------------------------------------------------------------ decodificación (con /ROMSEL ya estable: M2 bajando)
+    wire a_4016  = romsel_n && cpu_a == 15'h4016;
+    wire a_apu   = romsel_n && cpu_a[14:5] == 10'b1000000000 && cpu_a[4:0] <= 5'h17;   // $4000-$4017
+    wire a_2000  = romsel_n && cpu_a[14:13] == 2'b01 && cpu_a[2:0] == 3'd0;
+    wire a_reg   = romsel_n && cpu_a[14:8] == 7'h5F;                                    // $5F00-$5FFF
+    wire a_vec   = !romsel_n && cpu_a[14:1] == 14'h3FFD;                                // $FFFA/$FFFB
+
+    reg [7:0] joy, crudo, n4016, ganchos, r2000, r4003, napu, combo, vec_lo, vec_hi;
+    reg [7:0] sh;
+    reg [3:0] nbit;
+    reg       strobe, armado, esperar, modo_cond, modo_pag, pide11;
+    initial begin
+        joy = 0; crudo = 0; n4016 = 0; ganchos = 0; r2000 = 0; r4003 = 0; napu = 0; combo = 8'h14;
+        vec_lo = 0; vec_hi = 0; sh = 0; nbit = 0; strobe = 0; armado = 0; esperar = 0;
+        modo_cond = 0; modo_pag = 0; pide11 = 0;
+    end
+
+    always @(negedge m2) begin
+        if (rst) begin
+            joy <= 0; crudo <= 0; n4016 <= 0; ganchos <= 0; r2000 <= 0; r4003 <= 0; napu <= 0; combo <= 8'h14;
+            vec_lo <= 0; vec_hi <= 0; sh <= 0; nbit <= 0; strobe <= 0; armado <= 0; esperar <= 0;
+            modo_cond <= 0; modo_pag <= 0; pide11 <= 0;
+        end else begin
+            // 1. mando
+            if (a_4016 && !cpu_rw) begin
+                strobe <= cpu_d[0];
+                nbit   <= 4'd0;
+            end else if (a_4016 && cpu_rw) begin
+                crudo <= cpu_d;
+                n4016 <= n4016 + 8'd1;
+                if (!strobe && !nbit[3]) begin
+                    sh   <= {sh[6:0], cpu_d[0] | cpu_d[1]};
+                    nbit <= nbit + 4'd1;
+                    if (nbit == 4'd7) begin
+                        joy <= {sh[6:0], cpu_d[0] | cpu_d[1]};
+                        if (esperar && {sh[6:0], cpu_d[0] | cpu_d[1]} == combo) begin
+                            armado  <= 1'b1;
+                            esperar <= 1'b0;
+                        end
+                    end
+                end
+            end
+            // espías
+            if (a_2000 && !cpu_rw) r2000 <= cpu_d;
+            if (a_apu && !cpu_rw) begin
+                napu <= napu + 8'd1;
+                if (cpu_a[4:0] == 5'h03) r4003 <= cpu_d;
+            end
+            // registros
+            if (a_reg && !cpu_rw) case (cpu_a[7:0])
+                8'h10: begin
+                    modo_cond <= cpu_d[0];
+                    modo_pag  <= cpu_d[1];
+                    esperar   <= cpu_d[2] && (cpu_d[1:0] != 2'b00);
+                    armado    <= !cpu_d[2] && (cpu_d[1:0] != 2'b00);
+                end
+                8'h11: vec_lo <= cpu_d;
+                8'h12: vec_hi <= cpu_d;
+                8'h13: combo  <= cpu_d;
+                8'h20: pide11 <= cpu_d[0];
+                default: ;
+            endcase
+            // 2. gancho: se desarma tras leer $FFFB
+            if (a_vec && cpu_rw && cpu_a[0] && armado) begin
+                armado  <= 1'b0;
+                ganchos <= ganchos + 8'd1;
+            end
+        end
+    end
+
+    // ------------------------------------------------------------ memoria (NROM de 32 KiB + gancho «página»)
+    wire pagina = armado && modo_pag && a_vec;
+    assign prg_a      = romsel_n ? {6'd0, cpu_a[12:10]} : {3'd0, pagina, cpu_a[14:10]};
+    assign prg_rom_en = !romsel_n;
+    assign prg_ram_en = romsel_n && cpu_a[14:13] == 2'b11 && m2;
+    assign prg_wr     = !cpu_rw && prg_ram_en;
+
+    assign chr_a      = {6'd0, ppu_a[12:10]};
+    assign chr_en     = !ppu_a[13];
+    assign chr_wr     = cfg[7] && !ppu_wr_n && !ppu_a[13];
+    assign ciram_en   = ppu_a[13];
+    assign ciram_a10  = cfg[0] ? ppu_a[10] : ppu_a[11];
+    assign irq        = 1'b0;
+    assign os_bus     = pide11;
+
+    // ------------------------------------------------------------ lecturas que conduce la FPGA
+    reg [7:0] dato;
+    always @(*) case (cpu_a[3:0])
+        4'h0: dato = joy;
+        4'h1: dato = crudo;
+        4'h2: dato = n4016;
+        4'h3: dato = ganchos;
+        4'h4: dato = r2000;
+        4'h5: dato = r4003;
+        4'h6: dato = napu;
+        4'h7: dato = {4'd0, esperar, armado, pide11, bios_off};
+        4'h8: dato = 8'hA5;
+        default: dato = 8'h00;
+    endcase
+    wire lee_reg  = cpu_rw && romsel_n && cpu_a[14:4] == 11'h5F0;
+    wire conducir = cpu_rw && armado && modo_cond && a_vec;
+    assign cpu_dout = conducir ? (cpu_a[0] ? vec_hi : vec_lo) : dato;
+    assign cpu_doe  = (lee_reg || conducir) ? 8'hFF : 8'h00;
+
+endmodule

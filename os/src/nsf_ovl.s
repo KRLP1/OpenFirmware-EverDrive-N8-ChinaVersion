@@ -1,7 +1,7 @@
 ; nsf_ovl.s — el lanzador de NSF que no cabe en la ROM del OS (docs/reproductor-nsf.md). GPL-3.0-or-later, código
 ; propio.
 ;
-; Se enlaza con el OS (n8os.cfg: segmento NSFOVL, para correr en $D500) pero no va en OS.BIN: ld65 lo deja en
+; Se enlaza con el OS (n8os.cfg: segmento NSFOVL, para correr en $D580) pero no va en OS.BIN: ld65 lo deja en
 ; build/NSFOVL.BIN y el Makefile lo pone al principio de EDFC/NSFPLAY.BIN, delante del reproductor. nsf.s lo lee a la
 ; zona de trabajo y salta a su principio con ns_e = 0 (nsf_prep) o 1 (nsf_carga).
 ;

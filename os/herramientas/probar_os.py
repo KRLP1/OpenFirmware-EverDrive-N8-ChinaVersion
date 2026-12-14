@@ -312,7 +312,7 @@ def rom(prg16, chr8, mapper, byte6=0, trainer=False, semilla=1, cola=None):
     return cab + (bytes(range(256)) * 2 if trainer else b'') + bytes(prg) + chr_, bytes(prg), chr_
 
 maprout = bytearray([0xFF]) * 512
-for mp, r in ((0, 100), (4, 100), (1, 101), (219, 105), (254, 254), (16, 100), (157, 100), (159, 100),
+for mp, r in ((0, 100), (132, 100), (4, 100), (1, 101), (219, 105), (254, 254), (16, 100), (157, 100), (159, 100),
                (24, 100), (26, 100), (85, 100), (69, 100), (19, 100), (5, 100)):
     maprout[mp] = r
 (t / 'edfc/MAPROUT.BIN').write_bytes(maprout)
@@ -896,6 +896,16 @@ comprobar(fila25(m.pantalla()) == '', f'al mover el cursor, la fila de informaci
 m.correr(300_000, nmi_cada=9000)
 comprobar(fila25(m.pantalla()) == 'Mapper 0  32K+8K', f'y luego sale la del juego nuevo (JUEGO, encima de M219): «{fila25(m.pantalla())}»')
 comprobar(solo_lectura(m), 'el orden y la información no escriben en la tarjeta')
+
+# orden natural de los números (2026-12-11): «2» antes que «10»; los ceros de la izquierda no cuentan
+NUMS = [('Juego 10.nes', 100), ('Juego 2.nes', 100), ('Juego 1.nes', 100), ('Juego 007.nes', 100),
+        ('Juego 11.nes', 100), ('Juego 3b.nes', 100), ('Juego 3a.nes', 100), ('100 Mundos.nes', 100),
+        ('9 Vidas.nes', 100), ('Zelda 2.nes', 100), ('Zelda.nes', 100), ('Zelda 10.nes', 100)]
+m, ok = arrancar(imagen('nums.img', 32, True, NUMS))
+m.correr(PASOS, nmi_cada=9000)
+ORDEN_NUM = ['EDFC/', 'PRUEBAS/', '9 Vidas', '100 Mundos', 'Juego 1', 'Juego 2', 'Juego 3a', 'Juego 3b', 'Juego 007',
+             'Juego 10', 'Juego 11', 'Zelda', 'Zelda 2', 'Zelda 10']
+comprobar(lista(m.pantalla()) == ORDEN_NUM, f'números en orden natural (1, 2, 3a, 3b, 007, 10, 11; 9 antes que 100): {lista(m.pantalla())}')
 
 m, ok = arrancar(img6)                      # repetición: abajo mantenido
 m.correr(PASOS, nmi_cada=9000)
@@ -3307,6 +3317,22 @@ comprobar(fila_texto(m.pantalla(), 26) != ESP['av1'].replace('#', '1'), 'GG opci
 m.pad = 0
 comprobar(lanza_hasta(m, 0x80), 'GG opción en No: A lanza')
 prg_ok(m, ROM_SMB[1], 'GG opción en No: A lanza el juego sin parches')
+
+# 12. parches de compatibilidad (gg.s: compat), también con los trucos en No: Creatom (TXC, 132) lee $4100, que en el N8 de NES
+# no llega a la CPU; el JMP de su comprobación (PRG 0x8028) pasa a BIT. Otra ROM 132 sin la misma firma no se toca.
+ROM_CR = rom_gg(4, 2, 132, 31, [(0x8026, 0xF0), (0x8027, 0x03), (0x8028, 0x4C), (0x8029, 0x53)])
+ROM_CR2 = rom_gg(4, 2, 132, 32, [(0x8026, 0xF0), (0x8027, 0x03), (0x8028, 0x4C), (0x8029, 0x54)])
+ROM_MA = rom(16, 20, 4, semilla=33)                 # 256 KiB + 160 KiB, como Mario Adventure (CHR que no es potencia de 2)
+imgc = imagen_gg('compat.img', {'CREATOM.NES': ROM_CR[0], 'OTRO132.NES': ROM_CR2[0], 'MA160.NES': ROM_MA[0]}, {}, carpeta=False)
+m, ok = lanzar_gg(imgc, 'CREATOM.NES')
+comprobar(ok and m.mapper == 132, f'compat: Creatom (132) se lanza ({ok}, {m.mapper})')
+prg_ok(m, con(ROM_CR[1], (0x8028, 0x2C)), 'compat: Creatom (132) con los trucos en No: el JMP de la protección pasa a BIT y nada más')
+comprobar(bytes(m.prgram[0x10280:0x10284]) != b'N8GG' and solo_lectura(m), 'compat: sin registro N8GG y la SD solo se lee')
+m, ok = lanzar_gg(imgc, 'OTRO132.NES')
+prg_ok(m, ROM_CR2[1], 'compat: otra ROM 132 sin la firma completa no se toca')
+m, ok = lanzar_gg(imgc, 'MA160.NES')
+comprobar(ok and (m.fpga.get(132), m.fpga.get(133)) == (15, 31) and bytes(m.chr[:len(ROM_MA[2])]) == ROM_MA[2],
+          f'256K+160K: máscara PRG 15 y CHR 31 (la potencia de 2 siguiente, no 19 = %10011) ({m.fpga.get(132)}, {m.fpga.get(133)})')
 
 # 12. la opción en la pantalla de opciones: entre «Último juego tras RESET» y «Volumen»; ◀ ▶; se guarda en N8OP +6 bit 7
 m = opc_abre()

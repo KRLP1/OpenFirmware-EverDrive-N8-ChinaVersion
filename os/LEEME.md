@@ -477,15 +477,15 @@ de leer una página, la fila del cursor se vuelve a poner en rojo.
 
 **Orden alfabético:** carpetas primero; sin distinguir mayúsculas; los acentos cuentan como la letra sin acento y la
 ñ va entre la n y la o; un nombre que es el principio de otro va antes («Final Fantasy» < «Final Fantasy II»). Se
-compara el nombre largo sin `.nes` ni `.fds` (la lista los enseña, pero el orden no los cuenta), hasta 31 caracteres; con claves iguales manda el orden de la FAT.
+compara el nombre largo sin `.nes` ni `.fds` (la lista los enseña, pero el orden no los cuenta), hasta 31 caracteres; los números van en orden natural («Juego 2» antes que «Juego 10»; los ceros de la izquierda no cuentan); con claves iguales manda el orden de la FAT.
 - Al recorrer la carpeta, cada entrada deja su **clave** (32 bytes) en la PRG-RAM de las partidas, bancos 0-7, y la
   **posición del recorrido** antes de ella (12 bytes) en los bancos 9-11. Esa RAM está libre en el menú: la partida
   del último juego se guarda al arrancar y la del siguiente se vuelve a cargar desde la SD al lanzarlo (si el
   lanzamiento falla, la carpeta se vuelve a recorrer para rehacer las claves).
-- El índice (2 bytes por entrada) va en la imagen del OS (`$D500-$E4FF`) y se ordena con *heapsort*. Cada fila se lee
+- El índice (2 bytes por entrada) va en la imagen del OS (`$D580-$E4FF`) y se ordena con *heapsort*. Cada fila se lee
   directamente desde su posición guardada: una o dos lecturas de la SD.
 - Sin orden (orden de la FAT, como antes): si queda una partida sin guardar en la RAM o la carpeta tiene más de
-  **2046** entradas.
+  **1984** entradas.
 
 **Información del juego** (fila 25): con el cursor quieto 12 fotogramas se lee la cabecera del archivo (la misma
 rutina que el lanzador, `leer_cabecera`): «Mapper 4  256K+128K  pila» (PRG + CHR, o `+RAM` con CHR-RAM). Si no se
@@ -782,7 +782,7 @@ opción de Select+Start y se guarda en `N8OP` (bits 4-5 de las opciones).
   sectores por bloque y la suma de 16 bits de cada bloque) y los tres bloques (inglés, español y portugués), cada uno
   de `IDIOMA_SEC` sectores (5): 8192 bytes. El bloque *i* empieza en el sector 1 + *i* x `IDIOMA_SEC`.
 - **Carga (`idioma_cargar`):** abre `EDFC/LANG.BIN`, comprueba la cabecera (firma, formato, huella de ids y tamaño del
-  bloque: un `LANG.BIN` de otra versión del OS se rechaza), lee el bloque a la zona de trabajo (`TRABAJO`, `$D500`),
+  bloque: un `LANG.BIN` de otra versión del OS se rechaza), lee el bloque a la zona de trabajo (`TRABAJO`, `$D580`),
   comprueba la suma y solo entonces lo copia a la ranura. `idioma_cargado` (zona de estado, a cero al encender) dice qué
   hay en la ranura: 0, 1, 2 o `$FF` mientras se copia, así que un reset a mitad de la copia se arregla en el arranque
   siguiente.

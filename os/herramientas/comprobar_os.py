@@ -28,9 +28,9 @@ mapa = None
 if len(sys.argv) > 2:
     mapa = open(sys.argv[2]).read()
 if len(d) == TAM:
-    # la zona de trabajo (TRABAJO, $D500-$E4FF) va a cero en el archivo
-    if any(d[0x4000 + 0xD500 - 0x8000:0x4000 + 0xE500 - 0x8000]):
-        errores.append('hay datos en $D500-$E4FF (zona de trabajo): tiene que ir a cero en el archivo')
+    # la zona de trabajo (TRABAJO, $D580-$E4FF) va a cero en el archivo
+    if any(d[0x4000 + 0xD580 - 0x8000:0x4000 + 0xE500 - 0x8000]):
+        errores.append('hay datos en $D580-$E4FF (zona de trabajo): tiene que ir a cero en el archivo')
     # cabeceras de las ranuras e id de compilación
     lbl = pathlib.Path(sys.argv[1]).with_name('os.lbl')
     if lbl.exists():
@@ -61,13 +61,13 @@ if mapa:
     def tam(*nombres):
         return sum(seg.get(n, 0) for n in nombres)
     zonas = [
-        ('ROM $8000-$D4FF', tam('ARRANQUE', 'CODE', 'RODATA', 'IDIOMA', 'RAMCOD'), 0x5500),
+        ('ROM $8000-$D57F', tam('ARRANQUE', 'CODE', 'RODATA', 'IDIOMA', 'RAMCOD'), 0x5580),
         ('overlay 0 FDS (4 KiB)', tam('FDSOVL'), RANURA),
         ('overlay 1 opciones (4 KiB)', tam('OPCOVL'), RANURA),
         ('overlay 2 EEPROM (4 KiB)', tam('EEPOVL', 'FUENTEOVL'), RANURA),
         ('overlay 3 Game Genie (4 KiB)', tam('GGOVL'), RANURA),
         ('GRANDE $E500-$FB3F', tam('GRANDE'), 0x1640),
-        ('TRABAJO $D500-$E4FF', tam('TRABAJO'), 0x1000),
+        ('TRABAJO $D580-$E4FF', tam('TRABAJO'), 0x0F80),
         ('ESTADO $FB40-$FBFF', tam('ESTADO'), 0xC0),
         ('RAM (BSS) $0300-$07FF', tam('BSS'), 0x500),
         ('variables overlays $6800-$6DFF', tam('FDSBSS'), 0x600),

@@ -54,7 +54,7 @@ como manda el formato; 0 sin el FDS) y, si el NSF no tiene bancos y carga por en
 
 La ROM del OS de la 1.1.1 tenía unos 40 bytes libres. En la ROM solo va `nsf.s`: reconocer la firma `NESM` (también
 para la fila de información del menú, que enseña el título) y leer el resto del lanzador. Ese resto (`nsf_ovl.s`,
-segmento `NSFOVL`) se enlaza con el OS para correr en `$D500`, pero ld65 lo deja en `build/NSFOVL.BIN` (1 KiB) y el
+segmento `NSFOVL`) se enlaza con el OS para correr en `$D580`, pero ld65 lo deja en `build/NSFOVL.BIN` (1 KiB) y el
 Makefile lo pone **al principio de `EDFC/NSFPLAY.BIN`**, delante del reproductor en los tres idiomas del menú:
 
 ```
@@ -75,7 +75,7 @@ canal está al máximo: los tiles `LLENO + 4` y `LLENOD + 4`) y botones rellenos
 redondeadas y el icono en blanco. `gen_pantalla.py` arma cada tile con un estilo (color de cada plano: `modo0` y
 `modo1` en `nsfplay.s`); la banda usa dos dibujos seguidos, uno por plano, porque lleva tres colores.
 
-`nsf_prep` y `nsf_carga` leen esos 2 sectores a la zona de trabajo (`$D500`, la del índice del orden alfabético) y
+`nsf_prep` y `nsf_carga` leen esos 2 sectores a la zona de trabajo (`$D580`, la del índice del orden alfabético) y
 saltan a ellos. Si el lanzamiento falla, `principal.s` vuelve a recorrer la carpeta (lo hace tras cualquier fallo) y
 el índice se rehace. Como `NSFOVL.BIN` sale del mismo enlace que `OS.BIN`, cada OS va con su `NSFPLAY.BIN`.
 

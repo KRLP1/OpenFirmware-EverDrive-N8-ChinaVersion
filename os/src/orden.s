@@ -8,11 +8,13 @@
 ;
 ; Clave: byte 0 = 0 para las carpetas y 1 para los archivos (carpetas primero); bytes 1-31 = el nombre que se ve,
 ; con las minúsculas en mayúsculas, los acentos sin acento y la ñ entre la n y la o; relleno a cero (los nombres
-; cortos van antes: «Final Fantasy» < «Final Fantasy II»). Si dos claves son iguales manda el orden de la FAT.
+; cortos van antes: «Final Fantasy» < «Final Fantasy II»); los números, en orden natural (1, 2, 10: ver orden_clave). Si
+; dos claves son iguales manda el orden de la FAT.
 ;
 ; Además, antes de leer cada entrada se guarda la posición del recorrido (12 bytes de fat.s: dir_guardar) en los
 ; bancos 9-11 (682 por banco): así cada fila de una página ordenada se lee directamente, con una o dos lecturas de
-; la SD, sin volver a recorrer la página de 16 en el orden de la FAT. Por eso el máximo es 3 x 682 = 2046.
+; la SD, sin volver a recorrer la página de 16 en el orden de la FAT (3 x 682 = 2046 posiciones; el máximo, ORD_MAX, lo
+; pone el tamaño del índice).
 ;
 ; El orden queda en ord_idx (2 bytes por entrada, en la imagen del OS): ord_idx[i] = k de la entrada que va en el
 ; puesto i. Se ordena con heapsort (sin memoria extra, n log n comparaciones).
@@ -37,7 +39,7 @@
 
 REG_RAM = 129
 VENT    = $6000
-ORD_MAX = 2046                  ; claves: 8 bancos de 256; posiciones: 3 bancos de 682
+ORD_MAX = 1984                  ; índice de $F80 bytes (n8os.cfg: TRAB); caben 2048 claves y 2046 posiciones
 POS_BANCO = 9
 POS_N   = 682                   ; posiciones de 12 bytes por banco de 8 KiB
 CLAVE   = 32
@@ -108,30 +110,85 @@ banco_k:
         sta     REG_SEL
         rts
 
-; Guarda la clave de la entrada ord_k: A = 0 carpeta / 1 archivo, nombre en (ord_src).
+; Guarda la clave de la entrada ord_k: A = 0 carpeta / 1 archivo, nombre en (ord_src). Orden natural de los números:
+; cada racha de cifras se guarda como su número de cifras ('1'-'9') seguido de las cifras sin ceros a la izquierda, así
+; «2» ('1','2') va antes que «10» ('2','1','0') y «007» queda como «7» (con claves iguales manda el orden de la FAT).
 orden_clave:
         ldx     ord_on
-        beq     @fin
-        pha
+        bne     :+
+        rts
+:       pha
         jsr     clave_ptr
         pla
-        bcs     @fin
-        ldy     #0
-        sta     (op),y
-@c:     lda     (ord_src),y
-        beq     @cero
-        jsr     plegar
-        iny
-        sta     (op),y
-        cpy     #CLAVE - 1
-        bne     @c
+        bcc     :+
         rts
-@cero:  iny
-@z:     sta     (op),y                  ; A = 0
+:       ldy     #0
+        sta     (op),y
+        sty     o_s
         iny
-        cpy     #CLAVE
-        bne     @z
+        sty     o_d
+@c:     ldy     o_s
+        lda     (ord_src),y
+        beq     @cero
+        cmp     #'0'
+        bcc     @letra
+        cmp     #'9' + 1
+        bcs     @letra
+        ; racha de cifras: sin los ceros de la izquierda (salvo el último), número de cifras y luego las cifras
+@z:     lda     (ord_src),y
+        cmp     #'0'
+        bne     @sig
+        iny
+        lda     (ord_src),y
+        cmp     #'0'
+        bcc     @ult
+        cmp     #'9' + 1
+        bcc     @z                      ; sigue otra cifra: el cero era de la izquierda
+@ult:   dey                             ; el cero es la última cifra: se queda
+@sig:   sty     o_s
+        ldx     #0
+@n:     lda     (ord_src),y
+        cmp     #'0'
+        bcc     @nf
+        cmp     #'9' + 1
+        bcs     @nf
+        inx
+        iny
+        bne     @n
+@nf:    txa
+        cmp     #10
+        bcc     :+
+        lda     #9                      ; 10 cifras o más: como 9 (no hay nombres así)
+:       ora     #'0'
+        jsr     poner
+@d:     ldy     o_s
+        lda     (ord_src),y
+        cmp     #'0'
+        bcc     @c
+        cmp     #'9' + 1
+        bcs     @c
+        jsr     poner
+        inc     o_s
+        jmp     @d
+@letra: jsr     plegar
+        jsr     poner
+        inc     o_s
+        jmp     @c
+@cero:  ldy     o_d                     ; relleno a cero (A = 0)
+@z0:    cpy     #CLAVE
+        bcs     @fin
+        sta     (op),y
+        iny
+        bne     @z0
 @fin:   rts
+
+; A -> byte o_d de la clave (si cabe). Usa Y; no toca X.
+poner:  ldy     o_d
+        cpy     #CLAVE
+        bcs     :+
+        sta     (op),y
+        inc     o_d
+:       rts
 
 ; Carácter de la fuente -> carácter de la clave. No toca X ni Y.
 plegar: cmp     #'a'
@@ -585,7 +642,12 @@ orden_letra:
         sta     op_y
         iny
         lda     (op),y
-        ora     op_y                    ; bit 7 = archivo
+        cmp     #'0'                    ; los que empiezan por un número ('1'-'9': número de cifras), un solo grupo
+        bcc     :+
+        cmp     #'9' + 1
+        bcs     :+
+        lda     #'0'
+:       ora     op_y                    ; bit 7 = archivo
         rts
 
         .segment "RODATA"
@@ -599,3 +661,5 @@ sin_acento:
 
         .segment "GRANDE"
 op_y:       .res 1
+o_s:        .res 1              ; orden_clave: índice en el nombre
+o_d:        .res 1              ; orden_clave: índice en la clave

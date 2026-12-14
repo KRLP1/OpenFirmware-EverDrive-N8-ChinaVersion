@@ -1,6 +1,7 @@
 ; gg.s — trucos Game Genie: se aplican al lanzar un .nes y tienen su pantalla (Start). GPL-3.0-or-later, código propio.
 ;
-; Overlay 3 (segmento GGOVL; overlay.s lo lee de la tarjeta al banco 8, $7000, justo antes de cada llamada). Con la opción
+; Overlay 3 (segmento GGOVL; overlay.s lo lee de la tarjeta al banco 8, $7000, justo antes de cada llamada). Al lanzar
+; un .nes aplica siempre los parches de compatibilidad (compat: protecciones que leen $41xx, que no llega en el N8 de NES). Con la opción
 ; «Trucos Game Genie» en Sí (opc_bits bit 7; de fábrica No) y si existe EDFC/GG/<nombre de la ROM sin extensión>.txt, parchea la
 ; copia de la PRG que lanzar.s acaba de dejar en la SRAM (por la ventana $4800, reg 128 = PRG A18..A11) antes de saltar al juego.
 ; No toca la tarjeta (solo lee) ni el FPGA más que ese reg. Tabla de saltos en $7010:
@@ -57,6 +58,7 @@
 
         .import abrir_edfc, dir_buscar, dir_siguiente, dir_abrir, arch_abrir, arch_avanzar, arch_lba, arch_tam
         .import lfn_val, igual_largo, igual_corto, pt_lfn, pt_corto, pt_nom, pt_len, l_prg16
+        .importzp l_mapper, l_n20
         .import sd_leer_sector
         .import opc_bits, ppu_dir, espacio, sin_scroll, repetir, subir_filas, reencender, pintar_fijos, compon_ayuda
         .import fila_roja, fila_info
@@ -122,6 +124,7 @@ g_rt:       .res 1              ; el texto del resultado de la fila (1-3), 0 = s
 g_ioff:     .res 1              ; desplazamiento de los textos del idioma en gtab
 g_num:      .res 1
 g_pa:       .res 2              ; dirección de la PPU de una fila del aviso
+g_ce:       .res 1              ; compat: la entrada de ctab
 
         .segment "GGOVL"
         ovl_cabecera OVL_GG
@@ -144,8 +147,14 @@ g_pa:       .res 2              ; dirección de la PPU de una fila del aviso
 :
 .endmacro
 
-; Con la PRG ya en la SRAM: aplica los trucos activados del juego y deja el resultado en N8GG.
+; Con la PRG ya en la SRAM: los parches de compatibilidad (siempre) y, con la opción en Sí, los trucos activados del juego,
+; con el resultado en N8GG.
 gg_aplicar:
+        jsr     compat
+        lda     opc_bits                ; bit 7: «Trucos Game Genie» en Sí
+        bmi     :+
+        rts
+:
         ldx     #3
 @f:     lda     firma,x
         sta     REG,x
@@ -889,6 +898,55 @@ acceso: lda     g_o + 1
         sta     nombre
         ldy     #0
         rts
+
+; ---------------------------------------------------------------------------------------------- parches de compatibilidad
+; Juegos con una protección que lee registros del mapper en $4000-$41FF: en el N8 de NES esas lecturas no llegan a la CPU
+; (ve el bus abierto, docs/hardware-fpga.md) y el juego se cuelga. Se anula la comprobación en la copia de la PRG. Cada
+; entrada de ctab (9 bytes): mapper (de 8 bits, sin NES 2.0 alto), banco de 2 KiB de la PRG (reg 128), dirección en la
+; ventana, 4 bytes que tiene que haber ahí (si no, es otra versión: no se toca) y el byte nuevo para la posición +2.
+compat:
+        lda     l_n20
+        and     #$0F
+        bne     @fin                    ; mapper de más de 8 bits
+        ldx     #0
+@e:     stx     g_ce
+        lda     ctab,x
+        beq     @fin
+        cmp     l_mapper
+        bne     @sig
+        lda     ctab+1,x
+        ldy     #REG_PRG
+        sty     REG_SEL
+        sta     REG_DAT
+        ldy     #0
+        sty     REG_SEL                 ; el dato SPI otra vez en $4401
+        lda     ctab+2,x
+        sta     ptr
+        lda     ctab+3,x
+        sta     ptr+1
+@c:     lda     ctab+4,x
+        cmp     (ptr),y
+        bne     @sig
+        inx
+        iny
+        cpy     #4
+        bne     @c
+        ldx     g_ce
+        lda     ctab+8,x
+        ldy     #2
+        sta     (ptr),y
+@sig:   lda     g_ce
+        clc
+        adc     #9
+        tax
+        bne     @e
+@fin:   rts
+
+ctab:   ; Creatom (TXC, 132): LDA $4100 / AND #7 / CMP $04D1 / BEQ +3 / JMP $A353 en $8026 de la PRG (0x8026): JMP -> BIT
+        .byte   132, $8026 >> 11
+        .word   VENTANA + ($8026 & $7FF)
+        .byte   $F0, $03, $4C, $53, $2C
+        .byte   0
 
 ; ---------------------------------------------------------------------------------------------- clave y tabla N8GT
 ; g_key = resumen de 32 bits (h = h x 33 + c, h0 = 5381) de pt_corto[0..7].

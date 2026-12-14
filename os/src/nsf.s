@@ -3,7 +3,7 @@
 ;
 ; La ROM del OS no tiene sitio para todo el lanzador de NSF: aquí solo va lo mínimo y el resto (nsf_ovl.s) viaja al
 ; principio de EDFC/NSFPLAY.BIN (los NSFOVL_SEC primeros sectores; detrás va el reproductor, 4 KiB). Al lanzar un
-; NSF, nsf_prep y nsf_carga leen ese trozo a la zona de trabajo ($D500, la del índice del orden alfabético: después
+; NSF, nsf_prep y nsf_carga leen ese trozo a la zona de trabajo ($D580, la del índice del orden alfabético: después
 ; de un lanzamiento fallido principal.s vuelve a recorrer la carpeta, que lo rehace) y saltan a él.
 ;
 ;   nsf_es      con el primer sector del archivo en `sector`: acarreo = 0 si empieza por "NESM" $1A.

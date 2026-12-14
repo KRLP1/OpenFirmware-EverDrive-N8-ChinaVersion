@@ -23,6 +23,7 @@
 `ifndef N8_RBF_107
 `ifndef N8_RBF_108
 `ifndef N8_RBF_109
+`ifndef N8_RBF_110
 `define N8_RBF_100
 `define N8_RBF_101
 `define N8_RBF_102
@@ -31,6 +32,7 @@
 `define N8_RBF_105
 `define N8_RBF_106
 `define N8_RBF_254
+`endif
 `endif
 `endif
 `endif
@@ -379,6 +381,21 @@ module n8_top (
     // 254.RBF: Famicom Disk System (BIOS del usuario parcheada por el OS; docs/fds-diseno.md)
     `N8_MAPPER_DS(mapper_fds, m254, bus_254, do_254, doe_254, snd_254)   // con el sonido del FDS (snd_fds.v)
 `endif
+`ifdef N8_RBF_110
+    // RBF 110 de PRUEBA (fase 0 de los save states): mapper 239 = NROM + espía del mando, gancho del vector NMI y
+    // modo 11 del CPLD a petición (mapper_prueba_ss.v, docs/save-states-diseno.md).
+    wire [26:0] bus_239;
+    wire [7:0]  do_239, doe_239;
+    wire        os_bus_239;
+    assign bus_239[26] = 1'b0;
+    mapper_prueba_ss m239 (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk),
+        .map_id(mapper_id[7:0]), .bios_off(cpld_bios_off),
+        .prg_a(bus_239[25:17]), .chr_a(bus_239[16:8]), .prg_rom_en(bus_239[7]), .prg_ram_en(bus_239[6]),
+        .prg_wr(bus_239[5]), .chr_en(bus_239[4]), .chr_wr(bus_239[3]), .ciram_en(bus_239[2]),
+        .ciram_a10(bus_239[1]), .irq(bus_239[0]), .cpu_dout(do_239), .cpu_doe(doe_239), .os_bus(os_bus_239) );
+`endif
     reg [26:0] g;
     always @(*) begin
         case (mapper_id)
@@ -488,6 +505,9 @@ module n8_top (
 `ifdef N8_RBF_254
             8'd254:                            g = bus_254;
 `endif
+`ifdef N8_RBF_110
+            8'd239:                            g = bus_239;
+`endif
             default:                          g = bus_000;
         endcase
     end
@@ -535,6 +555,9 @@ module n8_top (
 `endif
 `ifdef N8_RBF_254
             8'd254: begin g_dout=do_254; g_doe=doe_254; end
+`endif
+`ifdef N8_RBF_110
+            8'd239: begin g_dout=do_239; g_doe=doe_239; end
 `endif
             default: ;
         endcase
@@ -795,6 +818,11 @@ module n8_top (
         assign ppu_d[gi]=(ppu_drive && g_ppudoe[gi]) ? g_ppudo[gi] : 1'bz;
     end endgenerate
 
-    assign {cpld_mode1, cpld_mode0} = os_mode ? 2'b11 : 2'b01;
+`ifdef N8_RBF_110
+    wire os_bus_juego = !os_mode && mapper_id == 8'd239 && os_bus_239;   // prueba: modo 11 en mitad del juego
+`else
+    wire os_bus_juego = 1'b0;
+`endif
+    assign {cpld_mode1, cpld_mode0} = (os_mode || os_bus_juego) ? 2'b11 : 2'b01;
 
 endmodule
