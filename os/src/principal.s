@@ -1054,6 +1054,9 @@ hex_dst:
 ; Vacía la fila de información (que desaparezca un mensaje o la información del juego de antes).
 borrar_msj:
         jsr     quitar_ayuda
+
+; Vacía la fila de información y la marca para subirla (la comparten borrar_msj e info_tick).
+borrar_info:
         ldx     #FILA_INFO
         jsr     fila_dst
         jsr     fila_blanca
@@ -1626,19 +1629,13 @@ info_tick:
         lda     #0
         sta     info_borrar
         sta     info_ocul
-        ldx     #FILA_INFO
-        jsr     fila_dst
-        jsr     fila_blanca
-        jmp     subir_info
+        jmp     borrar_info
 @cuenta:
         lda     info_ocul               ; la información lleva 3 s (180 fotogramas) a la vista: se borra
         beq     @cnt2
         dec     info_ocul
         bne     @fin
-        ldx     #FILA_INFO
-        jsr     fila_dst
-        jsr     fila_blanca
-        jmp     subir_info
+        jmp     borrar_info
 @cnt2:  lda     info_cnt
         beq     @fin
         dec     info_cnt
