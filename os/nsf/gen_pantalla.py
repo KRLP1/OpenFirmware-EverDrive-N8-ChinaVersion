@@ -24,11 +24,11 @@ IDIOMA = sys.argv[2] if len(sys.argv) > 2 else 'es'       # en, es o pt: un banc
 # (3 casillas como mucho). Las mayúsculas van sin tilde (el espacio de tiles de más es justo).
 TXT = {
     'en': dict(titulo='TITLE:', autor='AUTHOR:', derechos='COPYRIGHT:', pista='TRACK', auto='Auto',
-               a_pista='track', a_avance='advance', a_pausa='pause', a_nuevo='restart', a_menu='back to menu', no='off'),
+               a_pista='track', a_avance='advance', a_pausa='pause', a_nuevo='restart', a_menu='back to menu', no='off', reloj_pausa='PAUSE'),
     'es': dict(titulo='TITULO:', autor='AUTOR:', derechos='DERECHOS:', pista='PISTA', auto='Auto',
-               a_pista='pista', a_avance='avance', a_pausa='pausa', a_nuevo='de nuevo', a_menu='volver al menú', no='no'),
+               a_pista='pista', a_avance='avance', a_pausa='pausa', a_nuevo='de nuevo', a_menu='volver al menú', no='no', reloj_pausa='PAUSA'),
     'pt': dict(titulo='TITULO:', autor='AUTOR:', derechos='DIREITOS:', pista='FAIXA', auto='Auto',
-               a_pista='faixa', a_avance='avanço', a_pausa='pausa', a_nuevo='de novo', a_menu='voltar ao menu', no='não'),
+               a_pista='faixa', a_avance='avanço', a_pausa='pausa', a_nuevo='de novo', a_menu='voltar ao menu', no='não', reloj_pausa='PAUSA'),
 }[IDIOMA]
 
 # códigos de la fuente del OS (fuente.glf: $20-$FF, Windows-1252; herramientas/fuente.py)
@@ -193,6 +193,9 @@ L += [f'T_CIFRA   = ${cod[("BW", "0")]:02X}             ; cifras 0-9 en el recua
       f'T_PLAY    = ${cod[("G", "play0")]:02X}             ; 4 tiles: ▶ (y luego los 4 de ❚❚)', f'T_PAUSA   = ${cod[("G", "pausa0")]:02X}',
       f'T_MIN_M   = ${min_[0]:02X}', f'T_MIN_I   = ${min_[1]:02X}', f'T_MIN_N   = ${min_[2]:02X}',
       f'T_NO_1    = ${no_[0]:02X}', f'T_NO_2    = ${no_[1]:02X}', f'T_NO_3    = ${no_[2]:02X}']
+# la palabra del reloj en pausa (5 letras, códigos de la fuente: como las cifras del reloj), por idioma
+assert len(TXT['reloj_pausa']) == 5
+L += [f'PAUSA_{i + 1}   = ${ord(ch):02X}' for i, ch in enumerate(TXT['reloj_pausa'])]
 L.append('.segment "FUENTE"')
 L.append('fuente: .incbin "fuente.glf", 0, 728          ; $20-$7A (` { | } ~ no: sitio)')
 for a in altas: L.append(f'        .incbin "fuente.glf", ${(a - 0x20) * 8:03X}, 8  ; ${a:02X}')

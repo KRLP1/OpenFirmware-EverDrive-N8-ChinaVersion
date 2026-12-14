@@ -412,15 +412,15 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         sta     PPUADDR
         lda     n_pausa
         beq     @hora
-        lda     #'P'                    ; «PAUSA» con inmediatos, no con una tabla: en el vblank la ventana $F000 ya no es el
-        sta     PPUDATA                 ; banco del reproductor y la tabla salía como basura (idea del PR #31, KRLP1)
-        lda     #'A'
+        lda     #PAUSA_1                ; la palabra del reloj en pausa («PAUSE»/«PAUSA», la del idioma del banco: pantalla.inc),
+        sta     PPUDATA                 ; con inmediatos, no con una tabla: en el vblank la ventana $F000 ya no es el banco del
+        lda     #PAUSA_2                ; reproductor y la tabla salía como basura (idea del PR #31, KRLP1)
         sta     PPUDATA
-        lda     #'U'
+        lda     #PAUSA_3
         sta     PPUDATA
-        lda     #'S'
+        lda     #PAUSA_4
         sta     PPUDATA
-        lda     #'A'
+        lda     #PAUSA_5
         sta     PPUDATA
         bne     @icono
 @hora:  lda     n_m
