@@ -20,7 +20,10 @@ module tb;
     .chr_wr(r_x4), .ciram_en(r_x5), .ciram_a10(r_x6), .irq(r_irq), .snd(r_snd));
   integer distintas = 0, muestras = 0, no_reposo = 0;
   reg comparar = 0;
+  // se mira medio ns después del flanco: el FDS cambia con M2 y, si su flanco cae justo en el de clk, el orden de
+  // los eventos del simulador daría una muestra distinta sin que el hardware lo sea
   always @(posedge clk) if (comparar) begin
+    #0.5;
     muestras = muestras + 1;
     if (snd != r_snd) distintas = distintas + 1;
     if (snd != 10'd512) no_reposo = no_reposo + 1;
@@ -31,7 +34,7 @@ module tb;
   // registro del VRC7 con las esperas del chip real (6 ciclos tras el índice, 42 tras el dato)
   task FM(input [7:0] r, input [7:0] d); begin W(16'h9010, r); idle(6); W(16'h9030, d); idle(42); end endtask
   task leer(input [15:0] a); begin cpu_a = a[14:0]; romsel_n = !a[15]; cpu_rw = 1; #5; end endtask
-  integer k, fallos = 0;
+  integer k, mudo_mal, fallos = 0;
   task ok(input c, input [8*48:1] msg); begin if (!c) begin fallos = fallos + 1; $display("FALLO %0s", msg); end else $display("bien  %0s", msg); end endtask
   initial begin
     ciclo(0,0,1); rst = 0;
@@ -58,6 +61,11 @@ module tb;
     for (k = 0; k < 6; k = k + 1) FM(8'h10 + k, 8'h80 + 16 * k);
     for (k = 0; k < 6; k = k + 1) FM(8'h20 + k, 8'h18 + (k & 1));
     idle(3000);
+    // $5804: la pausa calla la salida (reposo 512) sin tocar el chip: al quitarla sigue igual que el mapper 85
+    comparar = 0; W(16'h5804, 8'h01); idle(2); mudo_mal = 0;
+    for (k = 0; k < 600; k = k + 1) begin ciclo(16'h0000, 0, 1); if (snd != 10'd512) mudo_mal = mudo_mal + 1; end
+    ok(mudo_mal == 0, "pausa ($5804 = 1): reposo 512");
+    W(16'h5804, 8'h00); idle(2); comparar = 1;
     leer(16'h5838); ok(dout == 2'd3, "FM 0 volumen 0 (el mayor): nivel 3");
     leer(16'h5839); ok(dout == 2'd3, "FM 1 volumen 4: nivel 3");
     leer(16'h583A); ok(dout == 2'd2, "FM 2 volumen 8: nivel 2");

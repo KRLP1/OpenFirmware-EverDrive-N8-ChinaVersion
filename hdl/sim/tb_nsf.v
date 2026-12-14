@@ -29,6 +29,9 @@ module tb;
     // VRC6
     cfg = 8'h84; W(16'h9000, 8'h8F); W(16'h9001, 8'h40); W(16'h9002, 8'h80); medir(400);
     $display("      VRC6 pulso: %0d..%0d (esperado 15*8*339/256 = %0d)", mn, mx, 15*8*339/256); ok(mx == 15*8*339/256, "VRC6 suena con su ganancia");
+    // $5804: el silencio de la pausa (nsfplay.s) deja la salida en reposo sin tocar el chip
+    W(16'h5804, 8'h01); medir(400); ok(mx == 0 && mn == 0, "pausa ($5804 = 1): VRC6 en silencio");
+    W(16'h5804, 8'h00); medir(400); ok(mx == 15*8*339/256, "sin pausa: el VRC6 sigue igual");
     W(16'h9002, 8'h00); medir(50);
     // 5B: tono A, volumen 15
     cfg = 8'hC0; W(16'hC000, 8'h00); W(16'hE000, 8'h40); W(16'hC000, 8'h07); W(16'hE000, 8'h3E); W(16'hC000, 8'h08); W(16'hE000, 8'h0F);
@@ -38,6 +41,9 @@ module tb;
     cfg = 8'hA0; W(16'hF800, 8'h80); for (k = 0; k < 16; k = k + 1) W(16'h4800, k < 8 ? 8'hFF : 8'h00);
     W(16'hF800, 8'hF8); W(16'h4800, 8'h00); W(16'h4800, 8'h00); W(16'h4800, 8'h20); W(16'h4800, 8'h00); W(16'h4800, 8'hE0); W(16'h4800, 8'h00); W(16'h4800, 8'h00); W(16'h4800, 8'h0F);
     medir(3000); $display("      N163: %0d..%0d", mn, mx); ok(mx > 520 && mn < 504, "N163 suena alrededor de 512");
+    W(16'h5804, 8'h01); idle(4); medir(3000); ok(mx == 512 && mn == 512, "pausa: N163 quieto en su reposo (512)");
+    W(16'h5804, 8'h00); medir(3000); ok(mx > 520 && mn < 504, "sin pausa: el N163 sigue sonando");
+    W(16'h5804, 8'h01); rst = 1; ciclo(0,0,1); rst = 0; idle(4); medir(3000); ok(mx > 520, "el reset quita la pausa");
     // lectura del puerto N163
     W(16'hF800, 8'h00); ciclo(16'h4800, 0, 1); ok(doe == 8'hFF, "N163: $4800 se lee");
     // MMC5: pulso 1

@@ -200,7 +200,7 @@ n_resto:  .res 2                        ; lo que falta para llamar a PLAY (unida
 n_fr:     .res 1                        ; reloj: fotogramas, segundos, minutos
 n_s:      .res 1
 n_m:      .res 1
-n_vez:    .res 1                        ; `vivo` en 4 fotogramas (n_vez & 3): 0 reloj, botón y avance (y prepara las barras); 1-3 una fila de barras
+n_vez:    .res 1                        ; `vivo` en 4 fotogramas (n_vez & 3): 0 reloj, botón y avance; 1-3 una fila de barras (y prepara la siguiente)
 n_vivo:   .res 1
 n_vbank:  .res 1
 n_firma:  .res 1
@@ -254,6 +254,7 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         lda     n_pausa
         eor     #1
         sta     n_pausa
+        sta     $5804                   ; y los chips de expansión (el mapper: D0 = silencio, sin perder su estado)
         lsr
         lda     #$0F
         bcc     :+
@@ -278,10 +279,10 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
 @boton: ldx     #127
         stx     BANCOS + 7
         jmp     boton
-@reloj: lda     n_vez                   ; en 4 fotogramas: el texto (y prepara las barras) y una fila de barras en
+@reloj: lda     n_vez                   ; en 4 fotogramas: el texto y una fila de barras (y prepara la siguiente) en
         inc     n_vez                   ; cada uno de los otros tres: así cada vblank escribe como mucho unos 32
         and     #3                      ; bytes y no se pasa del vblank (con las tres filas a la vez, casi lo llenaba)
-        beq     @texto
+        beq     @tr
         tay                             ; ---- la fila Y (1-3) de las barras, ya preparadas en n_buf
         lda     n_bx0
         clc
@@ -309,7 +310,70 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         sta     PPUSCROLL
         sta     PPUSCROLL
         sta     PPUCTRL
-        rts
+        txa                             ; ---- fuera del vblank: la fila siguiente de n_buf (X = donde empieza)
+        tay
+        lda     n_vez                   ; (ya sumado) 2 o 3: la fila 2 o la 3; 0: tras la fila 3, los niveles y la 1
+        and     #3                      ; (una fila en cada fotograma de barras: las tres juntas, en el fotograma del
+        bne     @una                    ; texto, alargaban `vivo` hasta pasada la línea del sprite 0, y con 13 barras
+        lda     #1                      ; se perdía un fotograma: la música iba más lenta)
+        bne     @una
+@tr:    beq     @texto                  ; (Z = 1) el texto queda lejos para un salto relativo
+; A = 1, 2 o 3: prepara esa fila de las barras en n_buf desde Y (la 1, desde 0, con los niveles de este fotograma)
+@una:   sta     n_t1
+        cmp     #1
+        bne     :+
+        ldx     n_nb                    ; los niveles, para las tres filas
+        dex
+@lee:   ldy     n_breg,x
+        lda     NIVELES,y
+        sta     n_bl,x
+        dex
+        bpl     @lee
+        ldy     #0                      ; Y = posición en n_buf
+:       lda     #4                      ; n_t1 = 3 la fila de arriba (llena si el nivel es 3), 2, 1 la de abajo (llena
+        sec                             ; si es 1 o más)
+        sbc     n_t1
+        sta     n_t1
+        ldx     #0
+@bar:   lda     n_bl,x
+        cmp     n_t1
+        bcc     @vac
+        lda     n_bw                    ; llena: (ancho - 1) x LLENO y LLENOD
+        sta     n_t3
+        lda     n_t1                    ; (C = 1) la fila de arriba (n_t1 = 3): las rojas, LLENO + 4 y LLENOD + 4
+        adc     #0
+        and     #4
+        ora     #T_LLENO
+@ll:    dec     n_t3
+        beq     :+
+        sta     n_buf,y
+        iny
+        bne     @ll
+:       ora     #1                      ; LLENOD = LLENO + 1
+        sta     n_buf,y
+        iny
+        bne     @sep
+@vac:   lda     #T_VACIOI               ; vacía: VACIOI, (VACIOM), VACIOD
+        sta     n_buf,y
+        iny
+        lda     n_bw
+        cmp     #3
+        bcc     :+
+        lda     #T_VACIOM
+        sta     n_buf,y
+        iny
+:       lda     #T_VACIOD
+        sta     n_buf,y
+        iny
+@sep:   lda     n_bsep
+        beq     :+
+        lda     #' '
+        sta     n_buf,y
+        iny
+:       inx
+        cpx     n_nb
+        bne     @bar
+        rts                             ; (Y = donde empieza la fila siguiente)
 @texto: lda     #>OAM_PAG               ; la OAM otra vez desde OAM_PAG (513 ciclos: cabe en los fotogramas sin barras; OAMADDR ya
                                         ; es 0, la PPU lo pone al dibujar): un NSF que escribe en la OAM dejaba sprites basura (#17)
         sta     OAMDMA
@@ -319,17 +383,12 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         sta     PPUADDR
         lda     n_pausa
         beq     @hora
-        lda     #'P'
+        ldx     #4                      ; «PAUSA» (al revés en la tabla: X baja de 4 a 0)
+:       lda     pausa,x
         sta     PPUDATA
-        lda     #'A'
-        sta     PPUDATA
-        lda     #'U'
-        sta     PPUDATA
-        lda     #'S'
-        sta     PPUDATA
-        lda     #'A'
-        sta     PPUDATA
-        bne     @icono
+        dex
+        bpl     :-
+        bne     @icono                  ; (X = $FF)
 @hora:  lda     n_m
         ldx     #'0'
 @m10:   cmp     #10
@@ -353,14 +412,14 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         ora     #'0'
         sta     PPUDATA
 @icono:
-        lda     #>P_ICONO               ; el botón central: ▶ o ❚❚
+        lda     #>P_ICONO               ; el botón central enseña lo que hará: ❚❚ mientras suena, ▶ en pausa
         sta     PPUADDR
         lda     #<P_ICONO
         sta     PPUADDR
-        ldx     #T_PLAY
+        ldx     #T_PAUSA
         lda     n_pausa
         beq     :+
-        ldx     #T_PAUSA
+        ldx     #T_PLAY
 :       stx     PPUDATA
         inx
         stx     PPUDATA
@@ -451,58 +510,8 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         sta     PPUSCROLL
         sta     PPUSCROLL
         sta     PPUCTRL
-        ldx     n_nb                    ; ---- fuera del vblank: las barras del fotograma siguiente
-        dex
-@lee:   ldy     n_breg,x
-        lda     NIVELES,y
-        sta     n_bl,x
-        dex
-        bpl     @lee
-        ldy     #0                      ; Y = posición en n_buf
-        lda     #3                      ; fila de arriba: llena si el nivel es 3; la de abajo, si es 1 o más
-        sta     n_t1
-@fila:  ldx     #0
-@bar:   lda     n_bl,x
-        cmp     n_t1
-        bcc     @vac
-        lda     n_bw                    ; llena: (ancho - 1) x LLENO y LLENOD
-        sta     n_t3
-        lda     n_t1                    ; (C = 1) la fila de arriba (n_t1 = 3): las rojas, LLENO + 4 y LLENOD + 4
-        adc     #0
-        and     #4
-        ora     #T_LLENO
-@ll:    dec     n_t3
-        beq     :+
-        sta     n_buf,y
-        iny
-        bne     @ll
-:       ora     #1                      ; LLENOD = LLENO + 1
-        sta     n_buf,y
-        iny
-        bne     @sep
-@vac:   lda     #T_VACIOI               ; vacía: VACIOI, (VACIOM), VACIOD
-        sta     n_buf,y
-        iny
-        lda     n_bw
-        cmp     #3
-        bcc     :+
-        lda     #T_VACIOM
-        sta     n_buf,y
-        iny
-:       lda     #T_VACIOD
-        sta     n_buf,y
-        iny
-@sep:   lda     n_bsep
-        beq     :+
-        lda     #' '
-        sta     n_buf,y
-        iny
-:       inx
-        cpx     n_nb
-        bne     @bar
-        dec     n_t1
-        bne     @fila
         rts
+vivo_fila = @una                        ; para `empezar` (con el banco en $F000): A = la fila de n_buf, Y = donde empieza
 
 ; ---------------------------------------------------------------------------------------- reproductor
 .segment "CODE"
@@ -590,6 +599,12 @@ empezar:
         lda     #1
         sta     n_vivo
         jsr     pinta_pista
+        lda     #1                      ; las tres filas de las barras (luego `vivo` hace una en cada fotograma)
+        jsr     vivo_fila
+        lda     #2
+        jsr     vivo_fila
+        lda     #3
+        jsr     vivo_fila
         jsr     vivo                    ; reloj, canales y avance tal como empiezan
         lda     #>P_RELOJ               ; el reloj, «--:--» hasta que llegue el primer fotograma en vivo
         ldx     #<P_RELOJ
@@ -614,6 +629,7 @@ empezar:
         dex
         bpl     @apu
         sta     $4015
+        sta     $5804                   ; sin el silencio de la pausa (mapper_nsf.v)
         lda     #$0F
         sta     $4015
         lda     #$40
@@ -1271,6 +1287,7 @@ atributos:
 .segment "TEXTOS"
 guiones: .byte "--:--"
 .segment "RODATA"
+pausa:   .byte "ASUAP"
 bits:    .byte $01, $02, $04, $08, $10, $20
 ; Canales, en grupos: bit del chip en CAB_CHIP ($80: la consola), registro de nivel ($58xx) y dos letras del primero y
 ; cuántos son (los siguientes: registro y segunda letra + 1). Orden: la consola, VRC6, VRC7 (solo con el 108.RBF), FDS (109),

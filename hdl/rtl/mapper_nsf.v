@@ -23,6 +23,10 @@
 //                $5810-$5814 la consola: pulso 1, pulso 2, triángulo, ruido, DMC
 //                $5820-$5822 VRC6 (pulso 1, pulso 2, sierra), $5823-$5825 MMC5 (pulsos y PCM), $5826-$5828 5B (A B C)
 //                $5830-$5837 N163 (canales 0-7), $5838-$583D VRC7 (canales FM 0-5; solo el 108.RBF)
+//   $5804        (escritura) D0 = 1: silencio. La salida de los chips de expansión se queda en su nivel de reposo
+//                (`reposo`: 0, o 512 con el N163 o el VRC7) sin tocar su estado: el reproductor lo
+//                pone en la pausa (el $4015 solo calla la consola) y lo quita al seguir o al cambiar de pista, y la
+//                música sigue donde estaba. Vale en los tres RBF (107, 108 y 109). Se borra con el reset.
 // Mezcla: cada chip con la ganancia base de su juego (tabla de n8_top.v, paso 4) y se suman:
 //   nivel = VRC6 x 339 + 5B x 537 + MMC5 x 760 [+ 512 x 256 + (N163 - 240) x 341], / 256, recortado a 0-1023.
 // Con un solo chip suena igual que en su juego. El top lo saca con la fila 0 de ganancias (x1 en el paso 4).
@@ -83,6 +87,7 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
     reg [7:0] bk [0:7];
     reg [7:0] bk67 [0:1];                                                       // $5FF6/$5FF7 (solo con FDS)
     reg [7:0] mul_a = 8'hFF, mul_b = 8'hFF;
+    reg       mudo = 1'b0;                                                      // $5804 D0: silencio (la pausa)
     integer i;
     initial begin bk67[0] = 8'd0; bk67[1] = 8'd0; end
     initial begin for (i = 0; i < 8; i = i + 1) bk[i] = 8'd0; bk[3] = 8'hFF; bk[7] = 8'hFF; end
@@ -94,7 +99,9 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
             bk[3] <= 8'hFF; bk[7] <= 8'hFF;              // el reproductor (banco 127) en $B000 y $F000
             mul_a <= 8'hFF; mul_b <= 8'hFF;
             bk67[0] <= 8'd0; bk67[1] <= 8'd0;
+            mudo <= 1'b0;
         end else begin
+            if (lo_wr && cpu_a == 15'h5804) mudo <= cpu_d[0];
             if (lo_wr && cpu_a[14:3] == 12'hBFF) bk[cpu_a[2:0]] <= cpu_d;            // $5FF8-$5FFF
             if (FDS && lo_wr && cpu_a[14:1] == 14'h2FFB) bk67[cpu_a[0]] <= cpu_d;     // $5FF6/$5FF7
             if (e_mmc5 && lo_wr && cpu_a == 15'h5205) mul_a <= cpu_d;
@@ -298,7 +305,13 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
     wire signed [21:0] t_sum  = p_vrc6 + p_5b + p_mmc5 + p_n163;
     wire signed [13:0] t_niv  = t_sum >>> 8;
     always @(posedge clk) mix <= (t_niv < 0) ? 10'd0 : (t_niv > 14'sd1023) ? 10'd1023 : t_niv[9:0];
-    assign snd = FDS ? {s_fds, 4'b0000} : VRC7 ? s_fm : mix;
+    // el silencio de la pausa (dos registros: `mudo` cambia con M2): el nivel sin ningún canal sonando, para que
+    // no haya salto al seguir; el N163 en reposo (240) da 512 en la mezcla, como el VRC7 (512 + 0 / 16)
+    reg  [1:0] mudo_s = 2'b00;
+    always @(posedge clk) mudo_s <= {mudo_s[0], mudo};
+    wire [9:0] reposo = FDS ? 10'd0 : (VRC7 || e_n163) ? 10'd512 : 10'd0;
+    wire [9:0] salida = FDS ? {s_fds, 4'b0000} : VRC7 ? s_fm : mix;
+    assign snd = mudo_s[1] ? reposo : salida;
 
     // ---------------------------------------------------------------- lecturas
     wire        r_mul  = e_mmc5 && romsel_n && cpu_rw && (cpu_a == 15'h5205 || cpu_a == 15'h5206);
