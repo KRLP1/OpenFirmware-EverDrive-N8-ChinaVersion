@@ -13,7 +13,8 @@
 //
 // PRG: 64 KiB. $8000-$FFFF = primera mitad (32 KiB); la segunda solo se ve en el gancho «página». CHR: 8 KiB.
 // Escritura:  $5F10 modo del gancho (bit 0 conducir, bit 1 página, bit 2 esperar al mando; 0 = desarmar)
-//             $5F11/$5F12 vector de «conducir» (bajo/alto)   $5F13 combinación del mando   $5F20 bit 0 = modo 11
+//             $5F11/$5F12 vector de «conducir» (bajo/alto)   $5F13 combinación del mando
+//             $5F20 bit 0 = modo 11, bit 1 = modo 00 («espía de bus»: ¿deja ver el mando en la NES?)
 // Lectura ($5F00-$5F0F, la FPGA conduce: en $4200-$7FFF llega a la CPU):
 //   $5F00 mando espiado   $5F01 último byte crudo de $4016   $5F02 lecturas de $4016   $5F03 ganchos hechos
 //   $5F04 último $2000    $5F05 último $4003                 $5F06 escrituras de la APU
@@ -51,7 +52,8 @@ module mapper_prueba_ss (
     output wire        irq,
     output wire [7:0]  cpu_dout,
     output wire [7:0]  cpu_doe,
-    output wire        os_bus       // 1 = pedir al CPLD el modo 11
+    output wire        os_bus,      // 1 = pedir al CPLD el modo 11
+    output wire        os_bus00     // 1 = pedir al CPLD el modo 00
 );
 
     // ------------------------------------------------------------ decodificación (con /ROMSEL ya estable: M2 bajando)
@@ -64,18 +66,18 @@ module mapper_prueba_ss (
     reg [7:0] joy, crudo, n4016, ganchos, r2000, r4003, napu, combo, vec_lo, vec_hi;
     reg [7:0] sh;
     reg [3:0] nbit;
-    reg       strobe, armado, esperar, modo_cond, modo_pag, pide11;
+    reg       strobe, armado, esperar, modo_cond, modo_pag, pide11, pide00;
     initial begin
         joy = 0; crudo = 0; n4016 = 0; ganchos = 0; r2000 = 0; r4003 = 0; napu = 0; combo = 8'h14;
         vec_lo = 0; vec_hi = 0; sh = 0; nbit = 0; strobe = 0; armado = 0; esperar = 0;
-        modo_cond = 0; modo_pag = 0; pide11 = 0;
+        modo_cond = 0; modo_pag = 0; pide11 = 0; pide00 = 0;
     end
 
     always @(negedge m2) begin
         if (rst) begin
             joy <= 0; crudo <= 0; n4016 <= 0; ganchos <= 0; r2000 <= 0; r4003 <= 0; napu <= 0; combo <= 8'h14;
             vec_lo <= 0; vec_hi <= 0; sh <= 0; nbit <= 0; strobe <= 0; armado <= 0; esperar <= 0;
-            modo_cond <= 0; modo_pag <= 0; pide11 <= 0;
+            modo_cond <= 0; modo_pag <= 0; pide11 <= 0; pide00 <= 0;
         end else begin
             // 1. mando
             if (a_4016 && !cpu_rw) begin
@@ -113,7 +115,7 @@ module mapper_prueba_ss (
                 8'h11: vec_lo <= cpu_d;
                 8'h12: vec_hi <= cpu_d;
                 8'h13: combo  <= cpu_d;
-                8'h20: pide11 <= cpu_d[0];
+                8'h20: begin pide11 <= cpu_d[0]; pide00 <= cpu_d[1] && !cpu_d[0]; end
                 default: ;
             endcase
             // 2. gancho: se desarma tras leer $FFFB
@@ -163,6 +165,7 @@ module mapper_prueba_ss (
     assign ciram_a10  = cfg[0] ? ppu_a[10] : ppu_a[11];
     assign irq        = 1'b0;
     assign os_bus     = pide11;
+    assign os_bus00   = pide00;
 
     // ------------------------------------------------------------ lecturas que conduce la FPGA
     reg [7:0] dato;

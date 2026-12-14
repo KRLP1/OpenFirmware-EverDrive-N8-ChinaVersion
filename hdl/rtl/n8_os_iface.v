@@ -14,8 +14,9 @@
 //   RESET mantenido (LONG_IDLE: ~2,75 s en la Famicom, ~5,5 s en la NES) o con tres resets seguidos, separados menos de
 //   RAFAGA (5 s): la ráfaga que da el kit Lava RGB al mantener Select+A, o tres toques rápidos del botón. Un reset es un
 //   tramo entero: empieza cuando M2 se para RESET_MIN seguidos y acaba cuando vuelve a correr CORRE_MIN seguidos (los
-//   instantes en que la CPU corre con RESET pulsado no abren otro). El kit Lava con el firmware 2.3 (medido en la Famicom
-//   el 14-12-2026) da resets de ~2,2 s cada ~4,5 s; el antiguo, de ~0,7 s cada ~1,4 s.
+//   instantes en que la CPU corre con RESET pulsado no abren otro); una parada seguida de DOBLE (1 s) cuenta dos. El kit Lava
+//   con el firmware 2.3 (medido el 14-12-2026) da un reset cada ~4,6 s: en la Famicom M2 se para 2,18 s de una pieza (dos
+//   resets), en la NES solo ~6 ms al pulsar y ~6 ms al soltar (dos resets, a 2,42 s). Al menú: Select+A unos 5 s.
 // - En modo OS también genera el mapa de memoria que usa el menú para cargar la ROM.
 // Game Genie (reg 135) no implementado: las escrituras se ignoran.
 // Reg 137 (propio): paso del volumen del sonido de expansión, 0-8 (4 = calibrado); ver audio_dac.v. Vale 4 al
@@ -82,8 +83,12 @@ module n8_os_iface (
                                                    // la ráfaga (el Lava 2.3 deja ~2,3 s entre resets)
     parameter  [21:0] CORRE_MIN = 22'd2500000;     // 50 ms: M2 oscilando tanto seguido = el juego corre (el reset largo vuelve
                                                    // a contar); menos es un roce del botón o del CIC con RESET pulsado
-    parameter  [27:0] RESET_MIN = 28'd1000000;     // 20 ms: un reset solo cuenta para la ráfaga si M2 se para al menos esto
-                                                   // (el botón RESET rebota: paradas de M2 de microsegundos a pocos ms)
+    parameter  [27:0] RESET_MIN = 28'd150000;      // 3 ms: un reset solo cuenta para la ráfaga si M2 se para al menos esto seguido
+                                                   // (los rebotes del botón, de microsegundos, quedan dentro del mismo reset). En la
+                                                   // NES el kit Lava 2.3 solo para M2 ~6 ms al pulsar y ~6 ms al soltar el reset
+                                                   // (medido el 14-12-2026): con 20 ms no contaba ninguno
+    parameter  [27:0] DOBLE     = 28'd50000000;    // 1 s: una parada seguida tan larga cuenta como dos resets (pulsar y soltar),
+                                                   // igual que en la NES: en la Famicom el Lava 2.3 para M2 2,18 s de una pieza
 
     assign os_mode = (mapper_id == 8'hFF) && (mapper_hi == 4'd0);
 
@@ -104,6 +109,7 @@ module n8_os_iface (
     reg [27:0] idle;
     reg [27:0] hueco;       // ciclos de clk desde que acabó el último reset (se queda en RAFAGA)
     reg        en_reset;    // dentro de un reset (desde RESET_MIN parado hasta CORRE_MIN corriendo)
+    reg        doble;       // en este reset ya se contó la parada larga (DOBLE)
     reg [1:0]  n_res;       // resets seguidos de la ráfaga
     reg        rafaga;      // el tercero: al menú
     reg [27:0] parado;      // ciclos con M2 parado desde la última vez que corrió CORRE_MIN seguidos (el reset largo)
@@ -133,6 +139,7 @@ module n8_os_iface (
         idle       = 28'd0;
         hueco      = RAFAGA;
         en_reset   = 1'b0;
+        doble      = 1'b0;
         n_res      = 2'd0;
         rafaga     = 1'b0;
         parado     = 28'd0;
@@ -196,8 +203,17 @@ module n8_os_iface (
         end else begin
             if (idle != LONG_IDLE) idle <= idle + 28'd1;
             if (idle >= SHORT_IDLE) mem_off <= 1'b1;
+            if (idle == DOBLE && en_reset && !doble) begin   // parada larga: cuenta otra vez (como el soltar en la NES)
+                doble <= 1'b1;
+                if (n_res == 2'd2) begin
+                    rafaga <= 1'b1;
+                    n_res  <= 2'd0;
+                end else
+                    n_res <= n_res + 2'd1;
+            end
             if (idle == RESET_MIN && !en_reset) begin    // empieza un reset de verdad (no un rebote): ¿sigue a otro de hace menos de RAFAGA?
                 en_reset <= 1'b1;
+                doble    <= 1'b0;
                 if (hueco != RAFAGA && n_res == 2'd2) begin
                     rafaga <= 1'b1;
                     n_res  <= 2'd0;

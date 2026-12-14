@@ -8,7 +8,7 @@ module tb_prueba_ss_direct;
  reg [7:0] cfg=0; reg rst=0,clk=0;
  reg [7:0] map_id=239; reg bios_off=1;
  wire [18:10] prg_a,chr_a;
- wire prg_rom_en,prg_ram_en,prg_wr,chr_en,chr_wr,ciram_en,ciram_a10,irq,os_bus;
+ wire prg_rom_en,prg_ram_en,prg_wr,chr_en,chr_wr,ciram_en,ciram_a10,irq,os_bus,os_bus00;
  wire [7:0] cpu_dout,cpu_doe;
  mapper_prueba_ss dut(.*);
  always #10 clk = ~clk;
@@ -77,6 +77,7 @@ module tb_prueba_ss_direct;
   wr(16'h5F10,8'h01); wr(16'h5F10,8'h00); addr(16'hFFFA); m2=1; #1; check(cpu_doe==0,"desarmado con 0"); m2=0;
   // 3. modo 11
   check(!os_bus,"modo 01"); wr(16'h5F20,1); check(os_bus,"pide 11"); wr(16'h5F20,0); check(!os_bus,"vuelve a 01");
+  wr(16'h5F20,2); check(os_bus00 && !os_bus,"pide 00"); wr(16'h5F20,3); check(os_bus && !os_bus00,"11 manda sobre 00"); wr(16'h5F20,0); check(!os_bus00,"vuelve a 01 (00)");
   // no conduce en escrituras ni fuera de $5F00-$5F0F
   addr(16'h5F00); cpu_rw=0; m2=1; #1; check(cpu_doe==0,"no conduce al escribir"); m2=0; cpu_rw=1;
   addr(16'h5F10); m2=1; #1; check(cpu_doe==0,"$5F10 no se lee"); m2=0;

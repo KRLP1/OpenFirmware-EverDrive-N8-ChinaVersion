@@ -52,7 +52,9 @@ cpu_joy: .res 1
 t:      .res 2
 p:      .res 2
 ult:    .res 1
-ent:    .res 1                  ; tramos: la entrada del registro de M2
+ent:    .res 1
+sel_ant: .res 1                 ; Select en el fotograma anterior (prueba del modo 00)
+c00:    .res 1                  ; lo que lee la CPU en la prueba del modo 00                  ; tramos: la entrada del registro de M2
 
 ; Valores en pantalla (índice = fila de la tabla `pos`)
 V_JOY = 0
@@ -79,7 +81,10 @@ V_FIRMA_A = 20
 V_FIRMA_B = 21
 V_NMI = 22
 V_8000_DESP = 23
-NV = 24
+V_00F = 24
+V_00C = 25
+V_00R = 26
+NV = 27
 
         .segment "BSS"
 vis:    .res NV
@@ -218,6 +223,16 @@ reset:  sei
         sta     vis+V_ALT3
         lda     nmi_n
         sta     vis+V_NMI
+        lda     cpu_joy                 ; Select recién pulsado: prueba del modo 00
+        and     #$20
+        tax                             ; X = Select ahora
+        lda     sel_ant                 ; A = Select antes
+        stx     sel_ant
+        cmp     #0
+        bne     @bucle                  ; ya estaba pulsado
+        cpx     #0
+        beq     @bucle                  ; no está pulsado
+        jsr     prueba00
         jmp     @bucle
 
 ; Espera 3 fotogramas.
@@ -228,6 +243,45 @@ esperar3:
 :       cmp     nmi_n
         bne     :-
         rts
+
+; Prueba del modo 00 del CPLD («espía de bus»): con el NMI apagado, desde la RAM ($0300), el CPLD en 00, la CPU lee el
+; mando (strobe y 8 lecturas) y la ROM ($8000), y vuelve al 01. Luego: lo que espió la FPGA ($5F00), lo que leyó la CPU y
+; la ROM. Se ve en la fila 18.
+prueba00:
+        lda     #0
+        sta     PPUCTRL
+        ldx     #r00_fin - r00_ini - 1
+:       lda     r00_ini,x
+        sta     $0300,x
+        dex
+        bpl     :-
+        jsr     $0300
+        lda     S_JOY
+        sta     vis+V_00F
+        lda     c00
+        sta     vis+V_00C
+        lda     #$80
+        sta     PPUCTRL
+        rts
+r00_ini:
+        lda     #2
+        sta     S_PIDE11
+        lda     #1
+        sta     JOY1
+        lda     #0
+        sta     JOY1
+        ldx     #8
+@l:     lda     JOY1
+        lsr
+        rol     c00
+        dex
+        bne     @l
+        lda     $8000
+        sta     vis+V_00R
+        lda     #0
+        sta     S_PIDE11
+        rts
+r00_fin:
 
 ; Rutina que se copia a $0300: pide el modo 11, lee la ROM, un registro de la FPGA y el estado del CPLD, y vuelve
 ; al modo 01. Sin direcciones propias dentro (solo absolutas fuera de ella), así funciona en cualquier sitio.
@@ -486,6 +540,9 @@ textos:
         .byte   17, 2, "SD ERR", 0
         .byte   17, 11, "R1", 0
         .byte   17, 17, "FIRMA", 0
+        .byte   18, 2, "MODO 00: JOY", 0
+        .byte   18, 17, "/", 0
+        .byte   18, 21, "8000", 0
         .byte   19, 2, "MODO 01 8000", 0
         .byte   20, 2, "NMI", 0
         .byte   21, 2, "M2: P=PARADO C=CORRE X0,164MS", 0
@@ -497,11 +554,11 @@ posiciones:
 pos_lo: .lobytes POS(4,13), POS(4,23), POS(5,13), POS(5,23), POS(6,13), POS(6,23), POS(7,13), POS(7,23)
         .lobytes POS(9,19), POS(10,19), POS(11,19), POS(12,19)
         .lobytes POS(14,18), POS(14,22), POS(15,18), POS(15,22), POS(16,7), POS(16,16), POS(17,9), POS(17,14)
-        .lobytes POS(17,23), POS(17,25), POS(20,7), POS(19,16)
+        .lobytes POS(17,23), POS(17,25), POS(20,7), POS(19,16), POS(18,15), POS(18,18), POS(18,26)
 pos_hi: .hibytes POS(4,13), POS(4,23), POS(5,13), POS(5,23), POS(6,13), POS(6,23), POS(7,13), POS(7,23)
         .hibytes POS(9,19), POS(10,19), POS(11,19), POS(12,19)
         .hibytes POS(14,18), POS(14,22), POS(15,18), POS(15,22), POS(16,7), POS(16,16), POS(17,9), POS(17,14)
-        .hibytes POS(17,23), POS(17,25), POS(20,7), POS(19,16)
+        .hibytes POS(17,23), POS(17,25), POS(20,7), POS(19,16), POS(18,15), POS(18,18), POS(18,26)
 
         .segment "VECTORS"
         .word   nmi, reset, irq
