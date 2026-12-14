@@ -21,7 +21,7 @@ module tb_reset_largo;
         .map_reset(map_reset), .prg_a(prg_a), .prg_rom_en(prg_rom_en), .prg_ram_en(prg_ram_en), .prg_wr(prg_wr),
         .chr_a(chr_a), .chr_en(chr_en), .chr_wr(chr_wr), .ciram_en(ciram_en), .ciram_a10(ciram_a10));
     defparam dut.LONG_IDLE = 28'd4000;
-    defparam dut.RAFAGA    = 27'd2000;
+    defparam dut.RAFAGA    = 28'd2000;
     defparam dut.RESET_MIN = 28'd200;
     defparam dut.CORRE_MIN = 22'd500;              // 10 us: M2 corriendo menos que esto con RESET pulsado es un roce              // 4 us: las paradas más cortas son rebotes del botón
 
@@ -54,6 +54,11 @@ module tb_reset_largo;
             for (i = 0; i < 3; i = i + 1) begin m2 = 0; #3000; correr(2); end
             reset(10_000);
         end
+    endtask
+    // un reset del kit Lava 2.3 a escala: 60 us con M2 corriendo 1 us cada 15 us
+    task lava23;
+        integer i;
+        begin for (i = 0; i < 4; i = i + 1) begin m2 = 0; #15_000; correr(2); end correr(2); end
     endtask
     // arranca un juego (mapper 0) con el reg 136 = largo
     task jugar(input largo);
@@ -129,6 +134,23 @@ module tb_reset_largo;
         reset(10_000); correr(30);
         reset(10_000); correr(30);
         check(!os_mode, "lanzar justo tras volver al menú: dos resets no son ráfaga (el del menú no cuenta)");
+
+        correr(30); reset(90_000);                      // (al menú)
+        // ---- kit Lava 2.3: resets largos (60 us < LONG_IDLE) con roces dentro (M2 corre 1 us cada 15 us, como el CIC de
+        //      la NES), separados 30 us (> CORRE_MIN, < RAFAGA): cada uno cuenta una sola vez y tres vuelven al menú
+        jugar(1);
+        lava23;
+        check(!os_mode, "Lava 2.3: un reset largo con roces es un solo reset (sigue el juego)");
+        correr(54);                                     // ~30 us
+        lava23;
+        check(!os_mode, "Lava 2.3: el segundo tampoco sale");
+        correr(54);
+        lava23;
+        check(os_mode, "Lava 2.3: el tercero vuelve al menú");
+        // y con 50 us entre ellos (> RAFAGA) no es ráfaga
+        jugar(1);
+        lava23; correr(90); lava23; correr(90); lava23;
+        check(!os_mode, "Lava 2.3 con más de RAFAGA entre resets: sigue el juego");
 
         if (fails == 0) $display("tb_reset_largo: TODO BIEN");
         else $display("tb_reset_largo: %0d FALLOS", fails);

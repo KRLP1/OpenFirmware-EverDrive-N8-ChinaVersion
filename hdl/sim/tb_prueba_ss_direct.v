@@ -11,7 +11,8 @@ module tb_prueba_ss_direct;
  wire prg_rom_en,prg_ram_en,prg_wr,chr_en,chr_wr,ciram_en,ciram_a10,irq,os_bus;
  wire [7:0] cpu_dout,cpu_doe;
  mapper_prueba_ss dut(.*);
- integer checks=0,i;
+ always #10 clk = ~clk;
+ integer checks=0,i,k0;
  task check; input condition; input [511:0] label;
  begin checks=checks+1; if(condition!==1'b1) begin
   $display("FAIL %0s check=%0d prg=%h dout=%h doe=%h",label,checks,prg_a,cpu_dout,cpu_doe); $fatal(1);
@@ -81,6 +82,18 @@ module tb_prueba_ss_direct;
   addr(16'h5F10); m2=1; #1; check(cpu_doe==0,"$5F10 no se lee"); m2=0;
   // reset del OS
   wr(16'h5F20,1); rst=1; tick; rst=0; check(!os_bus,"reset");
+  // registro de M2: corre, se para 400 us (2 unidades de 163,84 us) y vuelve a correr
+  for(i=0;i<20;i=i+1) tick;
+  leer(16'h5F09,v); k0=v;
+  m2=0; #400000;
+  for(i=0;i<400;i=i+1) begin m2=1; #279; m2=0; #279; end   // ~220 us corriendo (1 unidad)
+  m2=0; #50000;                                             // otra parada para cerrar el tramo corriendo
+  for(i=0;i<5;i=i+1) begin m2=1; #279; m2=0; #279; end
+  leer(16'h5F09,v); check(v==((k0+4)&127),"registro: 4 tramos nuevos (corre, para, corre, para)");
+  addr(16'h5E00 + ((k0+1)&127)*2); m2=1; #40; check(cpu_doe==8'hFF && cpu_dout==8'h02,"tramo parado 400 us = 2 unidades (bajo)"); m2=0;
+  addr(16'h5E01 + ((k0+1)&127)*2); m2=1; #40; check(cpu_dout==8'h80,"tramo parado: bit 15"); m2=0;
+  addr(16'h5E00 + ((k0+2)&127)*2); m2=1; #40; check(cpu_dout==8'h01,"tramo corriendo ~220 us = 1 unidad"); m2=0;
+  addr(16'h5E01 + ((k0+2)&127)*2); m2=1; #40; check(cpu_dout==8'h00,"tramo corriendo: bit 15 a 0"); m2=0;
   $display("PASS prueba_ss (%0d comprobaciones)",checks);
   $finish;
  end

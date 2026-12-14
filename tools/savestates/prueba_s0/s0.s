@@ -28,6 +28,8 @@ S_4003    = $5F05
 S_NAPU    = $5F06
 S_EST     = $5F07
 S_A5      = $5F08
+S_WP      = $5F09               ; posición de escritura del registro de M2
+S_LOG     = $5E00               ; registro de M2: 128 entradas de 16 bits
 S_MODO    = $5F10               ; escrituras
 S_VLO     = $5F11
 S_VHI     = $5F12
@@ -50,6 +52,7 @@ cpu_joy: .res 1
 t:      .res 2
 p:      .res 2
 ult:    .res 1
+ent:    .res 1                  ; tramos: la entrada del registro de M2
 
 ; Valores en pantalla (índice = fila de la tabla `pos`)
 V_JOY = 0
@@ -373,11 +376,62 @@ pantalla:
         beq     @t
         sta     PPUDATA
         jmp     @c
-@fin:   lda     #0
+@fin:   jsr     tramos
+        lda     #0
         sta     PPUSCROLL
         sta     PPUSCROLL
         lda     #$0A
         sta     PPUMASK
+        rts
+
+; Los últimos 24 tramos del registro de M2 (el más viejo primero), 4 por fila en las filas 22-27: «P0123» = parado,
+; «C0123» = corriendo, en hexadecimal y en unidades de 163,84 us. Con la PPU apagada (al arrancar: tras un reset se ve
+; el reset que acaba de pasar).
+tramos: lda     #21
+        sta     p
+        lda     S_WP
+        sec
+        sbc     #24
+        and     #$7F
+        sta     ent                     ; entrada a enseñar
+        ldy     #0                      ; cuántas van
+@ent:   tya
+        and     #3
+        bne     @misma
+        inc     p                       ; fila nueva
+        lda     #2
+        sta     p+1
+        tya
+        pha
+        jsr     cursor
+        pla
+        tay
+@misma: lda     ent
+        asl
+        tax                             ; X = byte bajo de la dirección ($5E00 + 2 x entrada)
+        lda     S_LOG+1,x
+        bmi     @par
+        pha
+        lda     #'C'
+        bne     @let
+@par:   pha
+        lda     #'P'
+@let:   sta     PPUDATA
+        pla
+        and     #$7F
+        jsr     hex
+        lda     S_LOG,x
+        jsr     hex
+        lda     #' '
+        sta     PPUDATA
+        lda     ent
+        clc
+        adc     #1
+        and     #$7F
+        sta     ent
+        iny
+        cpy     #24
+        bne     @ent
         rts
 
 ; t = t + 1 (el puntero de los textos).
@@ -434,6 +488,7 @@ textos:
         .byte   17, 17, "FIRMA", 0
         .byte   19, 2, "MODO 01 8000", 0
         .byte   20, 2, "NMI", 0
+        .byte   21, 2, "M2: P=PARADO C=CORRE X0,164MS", 0
         .byte   $FF
 
 ; posición de cada valor (índice V_*)

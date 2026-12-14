@@ -18,6 +18,11 @@
 //   $5F00 mando espiado   $5F01 último byte crudo de $4016   $5F02 lecturas de $4016   $5F03 ganchos hechos
 //   $5F04 último $2000    $5F05 último $4003                 $5F06 escrituras de la APU
 //   $5F07 bit 0 bios_off, bit 1 modo 11 pedido, bit 2 gancho armado, bit 3 esperando al mando   $5F08 = $A5
+//   $5F09 posición de escritura del registro de M2 (0-127)
+// Registro de M2 (para medir los resets, p. ej. del kit Lava): cada tramo de M2 parado (sin flancos 128 ciclos de clk
+// o más) o corriendo, al acabar, deja una entrada de 16 bits: bit 15 = 1 parado, bits 14-0 = duración en unidades de
+// 8192 ciclos de clk (163,84 us; satura en 32767 = 5,4 s). 128 entradas en anillo, que el reset de la consola no borra.
+// Lectura en $5E00-$5EFF: entrada = A7-A1, A0 = 0 byte bajo, 1 byte alto.
 
 module mapper_prueba_ss (
     input  wire [14:0] cpu_a,
@@ -119,6 +124,31 @@ module mapper_prueba_ss (
         end
     end
 
+    // ------------------------------------------------------------ registro de M2 (dominio de clk)
+    reg [2:0]  m2s = 3'd0;
+    reg [7:0]  r_idle = 8'd0;
+    reg        r_st = 1'b0;            // estado del tramo en curso: 1 = parado
+    reg [27:0] r_dur = 28'd0;
+    reg [6:0]  r_wp = 7'd0;
+    reg [15:0] r_mem [0:127];
+    reg [15:0] r_q = 16'd0;
+    wire       r_parado = r_idle[7];
+    wire [14:0] r_uds = (r_dur[27:13] == 15'h7FFF || r_dur[27]) ? 15'h7FFF : r_dur[27:13];
+    always @(posedge clk) begin
+        m2s <= {m2s[1:0], m2};
+        if (m2s[2] != m2s[1]) r_idle <= 8'd0;
+        else if (!r_idle[7]) r_idle <= r_idle + 8'd1;
+        if (r_parado != r_st) begin
+            r_mem[r_wp] <= {r_st, r_uds};
+            r_wp  <= r_wp + 7'd1;
+            r_st  <= r_parado;
+            r_dur <= 28'd0;
+        end else if (r_dur != 28'hFFFFFFF)
+            r_dur <= r_dur + 28'd1;
+        r_q <= r_mem[cpu_a[7:1]];
+    end
+    wire lee_log = cpu_rw && romsel_n && cpu_a[14:8] == 7'h5E;
+
     // ------------------------------------------------------------ memoria (NROM de 32 KiB + gancho «página»)
     wire pagina = armado && modo_pag && a_vec;
     assign prg_a      = romsel_n ? {6'd0, cpu_a[12:10]} : {3'd0, pagina, cpu_a[14:10]};
@@ -146,11 +176,12 @@ module mapper_prueba_ss (
         4'h6: dato = napu;
         4'h7: dato = {4'd0, esperar, armado, pide11, bios_off};
         4'h8: dato = 8'hA5;
+        4'h9: dato = {1'b0, r_wp};
         default: dato = 8'h00;
     endcase
     wire lee_reg  = cpu_rw && romsel_n && cpu_a[14:4] == 11'h5F0;
     wire conducir = cpu_rw && armado && modo_cond && a_vec;
-    assign cpu_dout = conducir ? (cpu_a[0] ? vec_hi : vec_lo) : dato;
-    assign cpu_doe  = (lee_reg || conducir) ? 8'hFF : 8'h00;
+    assign cpu_dout = conducir ? (cpu_a[0] ? vec_hi : vec_lo) : lee_log ? (cpu_a[0] ? r_q[15:8] : r_q[7:0]) : dato;
+    assign cpu_doe  = (lee_reg || conducir || lee_log) ? 8'hFF : 8'h00;
 
 endmodule

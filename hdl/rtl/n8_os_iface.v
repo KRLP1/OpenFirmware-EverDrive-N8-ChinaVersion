@@ -11,8 +11,11 @@
 // - Vigilancia de M2: si M2 deja de oscilar se apagan las memorias y, pasado el umbral,
 //   se vuelve al modo OS (reset de la consola => menú). Reg 136 (CART_CFG) bit 0 = 1 (opción «RESET corto reinicia el
 //   juego» del OS propio): un RESET corto solo reinicia el juego (como el cartucho original) y se vuelve al menú con
-//   RESET mantenido unos 3 s (LONG_IDLE) o con tres resets seguidos, separados menos de RAFAGA (2 s): la ráfaga que da el
-//   kit Lava RGB al mantener Select+A, o tres toques rápidos del botón.
+//   RESET mantenido (LONG_IDLE: ~2,75 s en la Famicom, ~5,5 s en la NES) o con tres resets seguidos, separados menos de
+//   RAFAGA (5 s): la ráfaga que da el kit Lava RGB al mantener Select+A, o tres toques rápidos del botón. Un reset es un
+//   tramo entero: empieza cuando M2 se para RESET_MIN seguidos y acaba cuando vuelve a correr CORRE_MIN seguidos (los
+//   instantes en que la CPU corre con RESET pulsado no abren otro). El kit Lava con el firmware 2.3 (medido en la Famicom
+//   el 14-12-2026) da resets de ~2,2 s cada ~4,5 s; el antiguo, de ~0,7 s cada ~1,4 s.
 // - En modo OS también genera el mapa de memoria que usa el menú para cargar la ROM.
 // Game Genie (reg 135) no implementado: las escrituras se ignoran.
 // Reg 137 (propio): paso del volumen del sonido de expansión, 0-8 (4 = calibrado); ver audio_dac.v. Vale 4 al
@@ -71,10 +74,12 @@ module n8_os_iface (
     localparam R_FILA_INFO = 8'd143;   // fila de tiles del fondo que se sirve desde el banco chr_bank + 1 (color 3)   // fila de tiles del fondo que se sirve desde el banco de los sprites
 
     localparam SHORT_IDLE = 28'd128;          // ciclos de clk sin M2: hay reset (memorias apagadas)
-    parameter  [27:0] LONG_IDLE = 28'd75000000;    // reset largo (al menú): 1,5 s de M2 parado a 50 MHz, que en la NES son
-                                                   // unos 3 s de RESET pulsado (medido el 10-12-2026: con 150 000 000 hacían
-                                                   // falta 6 s; con el botón pulsado M2 solo está parado la mitad del tiempo)
-    parameter  [26:0] RAFAGA    = 27'd100000000;   // 2 s: un reset que empieza antes de esto cuenta en la ráfaga
+    parameter  [27:0] LONG_IDLE = 28'd137500000;   // reset largo (al menú): 2,75 s de M2 parado a 50 MHz, que en la NES son
+                                                   // unos 5,5 s de RESET pulsado (con el botón pulsado M2 solo está parado la
+                                                   // mitad del tiempo, medido el 10-12-2026). Más que un reset del kit Lava 2.3
+                                                   // (2,2 s): en la Famicom M2 se para entero y uno solo ya iba al menú
+    parameter  [27:0] RAFAGA    = 28'd250000000;   // 5 s: un reset que empieza antes de esto tras acabar el anterior cuenta en
+                                                   // la ráfaga (el Lava 2.3 deja ~2,3 s entre resets)
     parameter  [21:0] CORRE_MIN = 22'd2500000;     // 50 ms: M2 oscilando tanto seguido = el juego corre (el reset largo vuelve
                                                    // a contar); menos es un roce del botón o del CIC con RESET pulsado
     parameter  [27:0] RESET_MIN = 28'd1000000;     // 20 ms: un reset solo cuenta para la ráfaga si M2 se para al menos esto
@@ -97,7 +102,8 @@ module n8_os_iface (
     reg [3:0]  m2_hist;
     reg [2:0]  tog_sync;
     reg [27:0] idle;
-    reg [26:0] hueco;       // ciclos de clk desde que acabó el último reset (se queda en RAFAGA)
+    reg [27:0] hueco;       // ciclos de clk desde que acabó el último reset (se queda en RAFAGA)
+    reg        en_reset;    // dentro de un reset (desde RESET_MIN parado hasta CORRE_MIN corriendo)
     reg [1:0]  n_res;       // resets seguidos de la ráfaga
     reg        rafaga;      // el tercero: al menú
     reg [27:0] parado;      // ciclos con M2 parado desde la última vez que corrió CORRE_MIN seguidos (el reset largo)
@@ -126,6 +132,7 @@ module n8_os_iface (
         tog_sync   = 3'd0;
         idle       = 28'd0;
         hueco      = RAFAGA;
+        en_reset   = 1'b0;
         n_res      = 2'd0;
         rafaga     = 1'b0;
         parado     = 28'd0;
@@ -189,7 +196,8 @@ module n8_os_iface (
         end else begin
             if (idle != LONG_IDLE) idle <= idle + 28'd1;
             if (idle >= SHORT_IDLE) mem_off <= 1'b1;
-            if (idle == RESET_MIN) begin                 // un reset de verdad (no un rebote): ¿sigue a otro de hace menos de RAFAGA?
+            if (idle == RESET_MIN && !en_reset) begin    // empieza un reset de verdad (no un rebote): ¿sigue a otro de hace menos de RAFAGA?
+                en_reset <= 1'b1;
                 if (hueco != RAFAGA && n_res == 2'd2) begin
                     rafaga <= 1'b1;
                     n_res  <= 2'd0;
@@ -198,11 +206,12 @@ module n8_os_iface (
             end
             map_reset <= long_reset ? ((parado == LONG_IDLE && idle >= SHORT_IDLE) || rafaga) : (idle >= SHORT_IDLE);
         end
-        // el hueco entre resets: a cero al acabar uno (M2 vuelve tras RESET_MIN; un rebote no lo toca), y cuenta mientras M2 oscila
-        if (tog_sync[2] != tog_sync[1] && idle >= RESET_MIN)
-            hueco <= 27'd0;
-        else if (idle < SHORT_IDLE && hueco != RAFAGA)
-            hueco <= hueco + 27'd1;
+        // el hueco entre resets: a cero al acabar uno (M2 vuelve a correr CORRE_MIN seguidos), y cuenta fuera de los resets
+        if (en_reset && idle < SHORT_IDLE && corre == CORRE_MIN) begin
+            en_reset <= 1'b0;
+            hueco    <= 28'd0;
+        end else if (!en_reset && idle < SHORT_IDLE && hueco != RAFAGA)
+            hueco <= hueco + 28'd1;
         if (os_mode) n_res <= 2'd0;                  // en el menú no se cuenta: la ráfaga es solo de resets en el juego
         // el reset largo: el tiempo con M2 parado se acumula aunque M2 vuelva un momento (con RESET mantenido, el contacto
         // o el CIC dejan correr a la CPU unos instantes); solo vuelve a cero cuando M2 oscila CORRE_MIN seguidos
