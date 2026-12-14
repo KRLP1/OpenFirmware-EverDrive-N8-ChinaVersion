@@ -54,7 +54,8 @@ p:      .res 2
 ult:    .res 1
 ent:    .res 1
 sel_ant: .res 1                 ; Select en el fotograma anterior (prueba del modo 00)
-c00:    .res 1                  ; lo que lee la CPU en la prueba del modo 00                  ; tramos: la entrada del registro de M2
+c00:    .res 1
+todo:   .res 1                  ; 1 = el NMI repinta también los valores fijos (filas 14-19)                  ; lo que lee la CPU en la prueba del modo 00                  ; tramos: la entrada del registro de M2
 
 ; Valores en pantalla (índice = fila de la tabla `pos`)
 V_JOY = 0
@@ -170,6 +171,8 @@ reset:  sei
         lda     $8000                   ; de vuelta en el modo 01
         sta     vis+V_8000_DESP
         ; ---- NMI encendido
+        lda     #1
+        sta     todo
         lda     #$80
         sta     PPUCTRL
         ; ---- 2a. gancho «conducir»
@@ -260,6 +263,8 @@ prueba00:
         sta     vis+V_00F
         lda     c00
         sta     vis+V_00C
+        lda     #1
+        sta     todo
         lda     #$80
         sta     PPUCTRL
         rts
@@ -321,16 +326,24 @@ nmi:    pha
         tya
         pha
         ; valores en pantalla
-        ldx     #0
-@v:     lda     pos_hi,x
+        ldx     #0                      ; cada fotograma, los que cambian (0-11 y el NMI); los fijos, solo con `todo`
+@v:     cpx     #V_8000_11
+        bcc     @pon
+        cpx     #V_NMI
+        beq     @pon
+        lda     todo
+        beq     @sig
+@pon:   lda     pos_hi,x
         sta     PPUADDR
         lda     pos_lo,x
         sta     PPUADDR
         lda     vis,x
         jsr     hex
-        inx
+@sig:   inx
         cpx     #NV
         bne     @v
+        lda     #0
+        sta     todo
         lda     #0
         sta     PPUSCROLL
         sta     PPUSCROLL
