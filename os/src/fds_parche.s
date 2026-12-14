@@ -21,8 +21,8 @@
 ;   $E445  comprobar la cabecera del disco (CheckDiskHeader, entrada pública: la llaman la BIOS y algunos juegos,
 ;          p. ej. Doki Doki Panic) -> buscar_cara, que elige la cara cuyo ID coincide con el que pide el juego, hace
 ;          lo que había en $E445 (JSR $E6E3) y sigue en $E448: cambio de cara automático. Busca desde la cara
-;          que está puesta: si el juego pide un ID que tienen varias caras (14 discos de la colección, casi todos de
-;          Hacker International, con el ID a cero), se queda la que haya elegido el jugador con el botón.
+;          que está puesta; si el ID lo tienen varias caras (14 discos de la colección, casi todos de Hacker
+;          International) y llama LoadFiles, elige la que tiene los archivos que pide el juego (#18).
 ;   $EA09  final de ReadPads ($E9EB, la lectura de los mandos a la que llaman todas las rutinas de mandos de la
 ;          BIOS)                  -> mandos    (si ve B + Select, se lo dice a la FPGA ($4217), que lleva la cuenta
 ;          del cambio de cara a mano: ver hdl/rtl/mapper_fds.v. La FPGA también espía $4016, para los juegos que
@@ -52,6 +52,8 @@ CARAS     = $5FFF               ; lo escribe el OS
 ID_BIOS   = $00                 ; puntero al ID que pide el juego (lo deja la BIOS antes de $E445)
 MOTOR     = $E6E3               ; lo primero que hace $E445 (la BIOS)
 COMPROBAR = $E448               ; el resto de $E445
+LISTA     = $02                 ; LoadFiles: puntero a la lista de IDs de archivo que hay que cargar (hasta $FF)
+VUELTA_CARGA = $E21C            ; LoadFiles llama a $E21A, que empieza con JSR $E445: esta es su vuelta en la pila
 
         .segment "PARCHE"
 cabecera:
@@ -211,16 +213,33 @@ saltar: txa
 
 ; ------------------------------------------------------------------ buscar_cara (en lugar de $E445)
 ; Busca, empezando por la cara puesta y dando la vuelta, la primera cuyo ID (bytes 15-24 del bloque 1) coincide con
-; los 10 bytes que pide el juego en (ID_BIOS),y ($FF = cualquiera, como en la BIOS). Si ninguna coincide, deja la
-; cara que había: la BIOS dará su error de disco equivocado, como en la consola.
+; los 10 bytes que pide el juego en (ID_BIOS),y ($FF = cualquiera, como en la BIOS). Si la llama LoadFiles (vuelta a
+; $E21C: la subrutina de $E21A empieza con JSR $E445), además tiene que tener alguno de los archivos que pide el juego
+; (la lista en (LISTA), hasta $FF): los discos de Hacker International / Super Pig llevan el mismo ID en las dos caras
+; y el juego no puede ver el «disco sacado» ($4032 no llega a la CPU en el N8 de NES), así que sin esto se quedaba en
+; la cara A y daba error al pedir la B (#18). Si ninguna cara con el ID tiene esos archivos, vale la primera con el ID;
+; si ninguna coincide, deja la cara que había: la BIOS dará su error de disco equivocado, como en la consola.
+; Pila: carga (1 = LoadFiles), la cara de antes y la primera con el ID ($FF = ninguna).
 buscar_cara:
         lda     #1
         sta     VENT_ON
         lda     CARAS                       ; caras que faltan por mirar
         sta     APOYO
         sta     N_CARAS                     ; (y para el cambio de cara a mano)
+        tsx                                 ; ¿la llama LoadFiles? (vuelta = $E21C)
+        lda     #0
+        ldy     $0102,x
+        cpy     #>VUELTA_CARGA
+        bne     :+
+        ldy     $0101,x
+        cpy     #<VUELTA_CARGA
+        bne     :+
+        lda     #1
+:       pha                                 ; carga
         lda     CARA
         pha                                 ; la de antes
+        lda     #$FF
+        pha                                 ; la primera con el ID
 @cara:  lda     #0
         sta     CAB_LO
         sta     CAB_HI
@@ -233,8 +252,15 @@ buscar_cara:
 @igual: iny
         cpy     #10
         bne     @byte
-        pla                                 ; esta vale
-        jmp     sigue
+        tsx                                 ; el ID coincide
+        lda     $0103,x
+        beq     @vale                       ; no es LoadFiles: esta vale
+        lda     $0101,x
+        bpl     :+
+        lda     CARA                        ; la primera con el ID
+        sta     $0101,x
+:       jsr     tiene
+        bcs     @vale
 @otra:  lda     APOYO
         sec
         sbc     #1
@@ -247,11 +273,120 @@ buscar_cara:
         ldx     #0
 :       stx     CARA
         jmp     @cara
+@vale:  pla                                 ; esta: fuera la primera, la de antes y carga
+        pla
+        pla
+        jmp     cero
 @ninguna:
-        pla                                 ; ninguna: la de antes
+        pla                                 ; la primera con el ID, si la hay
+        bmi     @antes
         sta     CARA
+        pla
+        pla
+        jmp     cero
+@antes: pla                                 ; ninguna: la de antes
+        sta     CARA
+        pla
+cero:   lda     #0                          ; la cabeza al principio de la cara (tiene la ha movido)
+        sta     CAB_LO
+        sta     CAB_HI
 sigue:  jsr     MOTOR                       ; las instrucciones de $E445 que tapa el enganche
         jmp     COMPROBAR
+
+; ------------------------------------------------------------------ tiene (para buscar_cara)
+; Acarreo = 1 si la cara puesta tiene algún archivo cuyo ID está en la lista de LoadFiles ((LISTA), hasta $FF, como mucho
+; 20). Recorre la cara: bloque 2 en 56 (nº de archivos en 57) y los archivos desde 58: bloque 3 (16 bytes: ID en +2,
+; tamaño en +13/+14) y bloque 4 (1 + tamaño); el .fds no lleva CRC. Usa A, X, Y, la cabeza y la pila; APOYO guarda la
+; base del marco mientras tanto (y vuelve a valer lo que valía): $0101,base = posición baja, +1 alta, +2 archivos.
+tiene:  lda     APOYO
+        pha
+        ldx     #57
+        ldy     #0
+        jsr     leer                        ; nº de archivos
+        pha
+        lda     #0
+        pha
+        lda     #58
+        pha
+        tsx
+        stx     APOYO
+@arch:  ldx     APOYO
+        lda     $0103,x
+        beq     @no
+        lda     #2
+        jsr     leer_off                    ; ID del archivo
+        ldy     #0
+@l:     pha
+        lda     (LISTA),y
+        cmp     #$FF
+        beq     @fl
+        pla
+        cmp     (LISTA),y
+        beq     @si
+        iny
+        cpy     #20
+        bne     @l
+        beq     @sig
+@fl:    pla
+@sig:   lda     #14
+        jsr     leer_off                    ; tamaño alto
+        pha
+        lda     #13
+        jsr     leer_off                    ; tamaño bajo
+        ldx     APOYO
+        clc
+        adc     $0101,x                     ; posición + tamaño
+        sta     $0101,x
+        pla
+        adc     $0102,x
+        sta     $0102,x
+        lda     $0101,x                     ; + 17 (bloque 3 y la marca del bloque 4)
+        clc
+        adc     #17
+        sta     $0101,x
+        bcc     :+
+        inc     $0102,x
+:       dec     $0103,x
+        jmp     @arch
+@si:    sec
+        bcs     @sal
+@no:    clc
+@sal:   pla                                 ; posición y archivos (PLA no toca el acarreo)
+        pla
+        pla
+        pla
+        sta     APOYO
+        rts
+
+; A = desplazamiento: A = el byte de la cara en la posición del marco (APOYO) + A. Usa X e Y.
+leer_off:
+        ldx     APOYO
+        clc
+        adc     $0101,x
+        pha
+        lda     $0102,x
+        adc     #0
+        tay
+        pla
+        tax
+; X, Y = posición (baja, alta) en la cara puesta: A = el byte (la cabeza queda ahí; la ventana es su KB).
+leer:   stx     CAB_LO
+        sty     CAB_HI
+        tya
+        and     #$03
+        beq     @p0
+        cmp     #$01
+        beq     @p1
+        cmp     #$02
+        beq     @p2
+        lda     VENTANA + $300,x
+        rts
+@p2:    lda     VENTANA + $200,x
+        rts
+@p1:    lda     VENTANA + $100,x
+        rts
+@p0:    lda     VENTANA,x
+        rts
 
 ; ------------------------------------------------------------------ mandos (en el final de ReadPads, $EA09)
 ; Lo que había: DEX, BNE al bucle y RTS. Al acabar, si B + Select están pulsados (en el mando 1 o en el de

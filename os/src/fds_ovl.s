@@ -115,8 +115,13 @@ fds_cargar:
 @p2:    lda     parche+256,y
         sta     (o_p),y
         iny
-        cpy     #<(PARCHE_TAM - 256)
         bne     @p2
+        inc     o_p+1
+@p3:    lda     parche+512,y
+        sta     (o_p),y
+        iny
+        cpy     #<(PARCHE_TAM - 512)
+        bne     @p3
         lda     #<$DFFF
         sta     o_pos
         lda     #>$DFFF
@@ -1139,4 +1144,4 @@ OPS_N = * - ops
 ; El bloque del parche (os/src/fds_parche.s, corre en $5000): se copia tal cual a 0x7D000.
 parche:     .incbin "fds_parche.bin"
 PARCHE_TAM = * - parche
-        .assert PARCHE_TAM > 256 && PARCHE_TAM < 512, error, "el bloque del parche debe medir entre 257 y 511 bytes"
+        .assert PARCHE_TAM > 512 && PARCHE_TAM < 768, error, "el bloque del parche debe medir entre 513 y 767 bytes"
