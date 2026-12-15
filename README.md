@@ -13,11 +13,12 @@ here: **our own OS** (menu in English, Spanish and Portuguese, battery saves, Fa
 **199 mappers** in Verilog. Clean-room implementation, validated against the Mesen2 emulator with synthetic-ROM
 fuzzing, simulation testbenches and real games on the console.
 
-> 🧪 **Latest version: v1.3.0-beta (14 Dec 2026).** **Save states (beta)**: Down+Start saves and Up+Start loads the game
-> state, for mappers 0, 2, 3 and 7 (new option «Save states»; tested on a real NES and Famicom). Also: the Lava RGB 2.3
-> controller reset, natural sort of numbers, Creatom, Mario Adventure 256K+160K, Stunt Car Racer, FDS disks with repeated
-> IDs and NSF player fixes (SCano92, KRLP1). `OS.BIN` grows to 56 KiB: copy the whole `EDFC` folder again. Download it
-> from [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); details in
+> 🧪 **Latest version: v1.3.0-beta2 (15 Dec 2026).** **Save states (beta 2)**: an in-game menu (Up+Select) with 4 slots
+> and «back to the OS menu», Down+Start / Up+Start for the current slot, short messages, **MMC1 and MMC3** besides mappers
+> 0, 2, 3 and 7, and the buttons can be chosen in Options (tested on a real NES and Famicom). Also fixed: occasional freezes
+> with DPCM games on a NES and a wrong backdrop colour after saving on some consoles. All game RBF files change: copy the
+> whole `EDFC` folder again. Download it from
+> [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); details in
 > [CHANGELOG.md](CHANGELOG.md).
 >
 > 🚀 **v1.2.1 (11 Dec 2026), minor revision.** The **NSF player** plays at the speed the file asks
@@ -564,11 +565,11 @@ sus dos versiones: **Famicom y NES**. Todo lo que el cartucho lee de la microSD 
 Verilog. Implementación clean room, validada contra el emulador Mesen2 con fuzz de ROMs sintéticas, bancos de
 simulación y juegos reales en la consola.
 
-> 🧪 **Última versión: v1.3.0-beta (14-12-2026).** **Save states (beta)**: Abajo+Start guarda y Arriba+Start carga el
-> estado del juego, en los mappers 0, 2, 3 y 7 (opción nueva «Save states»; probado en una NES y una Famicom reales).
-> Además: el reset por mando del kit Lava RGB 2.3, orden natural de los números, Creatom, Mario Adventure 256K+160K, Stunt
-> Car Racer, discos FDS con IDs repetidos y arreglos del reproductor NSF (SCano92, KRLP1). `OS.BIN` pasa a 56 KiB: copia
-> de nuevo la carpeta `EDFC` entera. Descárgala en
+> 🧪 **Última versión: v1.3.0-beta2 (15-12-2026).** **Save states (beta 2)**: menú dentro del juego (Arriba+Select) con 4
+> ranuras y «volver al menú del OS», Abajo+Start / Arriba+Start para la ranura actual, mensajes cortos, **MMC1 y MMC3**
+> además de los mappers 0, 2, 3 y 7, y botones a elegir en Opciones (probado en una NES y una Famicom reales). Además se
+> arreglan los cuelgues ocasionales con juegos con DPCM en una NES y un color de fondo mal tras guardar en algunas
+> consolas. Cambian todos los RBF de juegos: copia de nuevo la carpeta `EDFC` entera. Descárgala en
 > [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); el detalle en
 > [CHANGELOG.md](CHANGELOG.md).
 >
