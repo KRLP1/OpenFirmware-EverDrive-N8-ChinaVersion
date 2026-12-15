@@ -172,6 +172,8 @@ class Maquina:
         self.oam_dir = 0
         self.ppu_buf = 0
         self.ss_reiniciar()
+        self.ss_combos = [0x14, 0x18, 0x28]   # $43F9-$43FB: guardar, cargar, menú (de fábrica al configurar la FPGA)
+        self.al_os = 0                 # veces que el modo SS pidió volver al menú del OS (para las pruebas)
         self.m4k = bytearray(512)
 
     # ---------------------------------------------------------------- save states (ss_motor.v)
@@ -185,8 +187,55 @@ class Maquina:
         self.ss_r2000 = self.ss_r2001 = self.ss_t = self.ss_x = 0
         self.ss_w = False
         self.map_ultimo = 0            # el registro del mapper (0, 2, 3 y 7: el último byte escrito en $8000-$FFFF)
+        self.ss_ctl = 0                # $43F7 (fase 2): bit 0 = vista de la fuente (CHR del banco 127), bit 7 = al menú del OS
+        self.mapper_reiniciar()
         self.ganchos = 0               # NMI con gancho (para las pruebas)
         self.entradas = 0              # entradas en el modo SS (para las pruebas)
+
+    def mapper_reiniciar(self):
+        # MMC1: control, CHR 0, CHR 1, PRG, serie, cuenta. MMC3: R0-R7, $8000, $A000, $A001, latch, IRQ activa.
+        self.mmc1 = [0x0C, 0, 0, 0, 0, 0]
+        self.mmc3 = [0, 2, 4, 5, 6, 7, 0, 1, 0, 0, 0, 0, 0]
+        self.map_escrituras = []       # las escrituras del juego en $8000-$FFFF (dirección, dato)
+
+    def mapper_escribir(self, a, v):
+        self.map_ultimo = v
+        self.map_escrituras.append((a, v))
+        if self.mapper in (1, 155):
+            r = self.mmc1
+            if v & 0x80:
+                r[4] = r[5] = 0
+                r[0] |= 0x0C
+            elif r[5] == 4:
+                r[(a >> 13) & 3] = ((v & 1) << 4) | (r[4] >> 1)
+                r[4] = r[5] = 0
+            else:
+                r[4] = ((v & 1) << 4) | (r[4] >> 1)
+                r[5] += 1
+        elif self.mapper == 4:
+            r = self.mmc3
+            k = ((a >> 12) & 6) | (a & 1)
+            if k == 0:
+                r[8] = v
+            elif k == 1:
+                r[r[8] & 7] = v & (0x3F if (r[8] & 7) >= 6 else 0xFF)
+            elif k == 2:
+                r[9] = v & 3
+            elif k == 3:
+                r[10] = v & 0xC0
+            elif k == 4:
+                r[11] = v
+            elif k in (6, 7):
+                r[12] = k & 1
+
+    def mapper_exportar(self):
+        if self.mapper in (2, 3, 7, 180, 185):
+            return [self.map_ultimo] + [0] * 15
+        if self.mapper in (1, 155):
+            return self.mmc1 + [0] * 10
+        if self.mapper == 4:
+            return [x & 0xFF for x in self.mmc3] + [0] * 3
+        return [0] * 16
 
     def ss_on(self):
         return self.mapper != 0xFF and bool(self.fpga.get(144, 0) & 1)
@@ -202,17 +251,32 @@ class Maquina:
         i = a & 0x1FF
         if i == 0x1F8:
             return self.ss_accion
+        if 0x1D8 <= i < 0x1E0:
+            return self.mapper_exportar()[8 + (i & 7)]
         if 0x1E0 <= i < 0x1F0:
             r = i & 0xF
+            if r >= 8:
+                return self.mapper_exportar()[r & 7]
             return [self.ss_t & 0xFF, self.ss_t >> 8, (0x80 if self.ss_w else 0) | self.ss_x, self.ss_r2000, self.ss_r2001,
                     (self.fpga.get(144, 0) & 1) << 4 | int(self.ss_armado()) << 3 | self.ss_est << 1 | int(self.ss_os),
-                    0x01, 0xA5, self.map_ultimo if self.mapper in (2, 3, 7, 180, 185) else 0,
-                    0, 0, 0, 0, 0, 0, 0][r]
+                    0x02, 0xA5][r]
         return self.m4k[i]
 
     def ss_escribir(self, a, v):
         i = a & 0x1FF
         self.m4k[i] = v
+        if 0x1F9 <= i <= 0x1FB:
+            self.ss_combos[i - 0x1F9] = v
+        if self.ss_os and i == 0x1F7:
+            self.ss_ctl = v
+            if v & 0x80:                                     # al menú del OS: el modo OS (como el RESET largo)
+                self.al_os += 1
+                self.mapper = 0xFF
+                self.fpga[142] = 0xFF
+                self.fpga[143] = 0xFF
+                self.fpga.pop(144, None)
+                self.ss_reiniciar()
+                return
         if self.ss_est == 2 or self.ss_os:
             if i == 0x1F4:
                 nuevo = ((self.ss_sh << 1) | (v & 1) | ((v >> 1) & 1)) & 0xFF
@@ -222,7 +286,8 @@ class Maquina:
                     self.ss_nb = 0
                     accion = 0
                     if nuevo == self.ss_pad_ant and not self.ss_igual:
-                        accion = 1 if nuevo == 0x14 else 2 if nuevo == 0x18 else 0
+                        accion = (1 if nuevo == self.ss_combos[0] else 2 if nuevo == self.ss_combos[1] else
+                                  3 if nuevo == self.ss_combos[2] else 0)
                     self.ss_igual = nuevo == self.ss_pad_ant
                     self.ss_pad_ant = nuevo
                     self.ss_accion = accion
@@ -231,6 +296,7 @@ class Maquina:
                 self.entradas += 1
             elif i == 0x1F6:
                 self.ss_os = False
+                self.ss_ctl = 0
 
     # ---------------------------------------------------------------- mapa de memoria
     def bios_off(self):
@@ -396,7 +462,7 @@ class Maquina:
             return
         if a >= 0x8000:
             if self.mapper != 0xFF and not self.ss_os and not self.configurando:
-                self.map_ultimo = v                          # el registro del mapper
+                self.mapper_escribir(a, v)                   # el registro del mapper (en el modo SS no ve nada)
             if self.bios_off() and (self.configurando or (self.mapper != 0xFF and not self.ss_os)):
                 pass                                         # sin FPGA o en un juego: no es la RAM del OS
             elif self.bios_off():
@@ -410,6 +476,8 @@ class Maquina:
 
     def _chr_dir(self, a):
         if self.ss_on():
+            if self.ss_os and self.ss_ctl & 1:
+                return 0x7F000 | (a & 0xFFF)                 # modo SS, vista de la fuente: el banco 127
             return a & 0x1FFF                                # el juego (CHR-RAM o CHR del banco 0)
         b = self.fpga[130] & 0x7F
         if not (a & 0x1000):
@@ -506,6 +574,7 @@ class Maquina:
                 self.log.append(('FPGA', self.sel, v, self.cpu.pc))
                 if self.sel == 131:
                     self.mapper = v
+                    self.mapper_reiniciar()
         elif p == 2:
             if v != self.m4402:
                 self.log.append(('4402', v, self.cpu.pc))
@@ -515,6 +584,7 @@ class Maquina:
                 self.mapper = 0xFF
                 self.m4k = bytearray(512)
                 self.ss_reiniciar()
+                self.ss_combos = [0x14, 0x18, 0x28]
                 self.eeprom = bytearray(0x180) if self.RBF_EEPROM and self.RBF_EEPROM(self.fpga_cfgs[-1]) else None
                 self.log.append(('FPGA_CONFIG', len(self.fpga_cfgs[-1]), self.cpu.pc))
             self.m4402 = v

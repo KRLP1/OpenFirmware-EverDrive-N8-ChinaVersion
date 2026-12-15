@@ -1,7 +1,7 @@
 # Save states en el N8 China: viabilidad y diseño (issue #9)
 
-Estado: **fase 1 hecha y probada en la NES y en la Famicom** (2026-12-14; ver «Fase 1: lo implementado»). Fase 0 hecha
-(2026-12-14).
+Estado: **fase 2 implementada y probada en los bancos** (2026-12-15; ver «Fase 2: lo implementado»; falta la consola). Fase 1
+hecha y probada en la NES y en la Famicom (2026-12-14). Fase 0 hecha (2026-12-14).
 
 **Decisión del usuario (2026-12-11):**
 - Motor **en todos los RBF** (opción A2). Si un RBF pasa del **85 %** del EP2C5, se reparten sus mappers en otro RBF
@@ -351,3 +351,39 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
 - Si un juego cambia el banco 127 de la CHR (solo con CHR de 512 KiB: excluidos) el menú saldría sin letras.
 - La zona de trabajo y la ranura de overlay 4 (4 KiB): si no caben el menú y la preparación, la preparación pasa a la
   ranura 5 (libre).
+
+## Fase 2: lo implementado (15-12-2026)
+
+### FPGA
+- `ss_motor.v` (versión **2**): combinaciones en registros (`$43F9`-`$43FB`, de fábrica `$14`/`$18`/`$28`; no vuelven a
+  fábrica con el reset, sí al configurar la FPGA), acción 3 = menú, control `$43F7` (bit 0 vista de la fuente, bit 7 al menú
+  del OS; a 0 al salir del modo SS) y 16 bytes del mapper (`$43E8-$43EF` y `$43D8-$43DF`).
+- `n8_top.v`: `map_rw = cpu_rw | ss_os` en todos los mappers (no ven las escrituras del modo SS); CHR lineal de 8 KiB en el
+  modo SS (escribible solo con CHR-RAM) y el banco 127 con la vista; sin máscara CHR en el modo SS; MMC1 y MMC3 instanciados
+  a mano con su `sst`; el MMC3 con `pausa = ss_os` (su filtro de A12 no ve nada en el modo SS).
+- `n8_os_iface.v`: `ss_al_os` hace lo mismo que `map_reset` en los registros (modo OS, gancho a 0) sin parar M2.
+- MMC1: control, CHR 0, CHR 1, PRG, serie, cuenta. MMC3 (mapper 4): R0-R7, `$8000`, `$A000`, `$A001`, latch, IRQ activa,
+  contador.
+- Ocupación (Quartus, 15-12): 100 **80 %**, 101 66 %, 102 68 %, 103 35 %, 104 56 %, 105 72 %, 106 79 %, 254 73 %; tiempos
+  bien (el 106, +1,06 ns de setup, como en la fase 1).
+
+### OS
+- `ss.s` (overlay 4) prepara al lanzar (mappers 0, 1, 2, 3, 4, 7 y 155; sin 4 pantallas ni CHR de 512 KiB): el `.sst`, el
+  número de ranuras que caben (`SS_REG` +17: 4, o 2 con clústeres de 64 KiB), la ranura actual (+16, la 1 en cada
+  lanzamiento) y las combinaciones de N8OP +19..+22; encadena el overlay 5.
+- `ss_res.s` (overlay 5, nuevo; la ranura 5 estaba libre): `instalar` copia el residente y los textos del idioma del menú
+  (`herramientas/ss_textos.py`: el bloque de idioma del OS está lleno) a `$D580`, el sondeo a la M4K y activa el gancho.
+  El residente captura siempre en la zona A (bancos 9-11), guarda A en la ranura, carga la ranura en la zona B (bancos 5-7)
+  y restaura entero A o B; el programa de salida es una lista de escrituras `lda #v / sta $dir` que monta en la M4K solo
+  al restaurar B (MMC1: 1 + 20 + los bits del serie; MMC3: 22; 2/3/7: 1).
+- Mensajes (~0,7 s, pantalla negra): «Guardado en la ranura N», «Cargada la ranura N», «Nada en la ranura N», «Error de la
+  SD», «Guardado solo en memoria», «Cargado de memoria», «Nada guardado».
+- Menú (Arriba+Select): título, «Guardar en la ranura N», «Cargar la ranura N», «Volver al juego», «Volver al menú del OS»,
+  el estado de cada ranura (lee su sector 0) y la ayuda; ▲▼ eligen, ◀▶ cambian la ranura, A hace, B o Start vuelven.
+- Bloque versión 2 (un `.sst` de la versión 1 se ve vacío).
+
+### Pruebas
+- `tb_ss_motor` (fase 2: MMC1 con el serie a medias, CHR lineal y vista, MMC3 de 16 bytes y su pausa, volver al menú del OS,
+  combinaciones), `make -C hdl sim` entero.
+- `probar_ss.py`: lo de la fase 1 más MMC1, MMC3, mensajes, menú (ranura 3, vacía, B, volver al menú del OS), un bloque de
+  la versión 1 y las combinaciones de N8OP.

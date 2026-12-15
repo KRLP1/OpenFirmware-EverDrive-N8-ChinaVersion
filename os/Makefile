@@ -1,7 +1,7 @@
 # Makefile del OS propio (etapa 1). Salida: build/OS.BIN (56 KiB: 24 de overlays y 32 de imagen) y build/LANG.BIN (español y portugués, para EDFC/).
 # Necesita cc65 (ca65, ld65) y Python 3.
 B := build
-OBJS := $(B)/arranque.o $(B)/principal.o $(B)/sd.o $(B)/fat.o $(B)/lanzar.o $(B)/partida.o $(B)/orden.o $(B)/nsf.o $(B)/nsf_ovl.o $(B)/banco.o $(B)/fds.o $(B)/fds_ovl.o $(B)/opciones.o $(B)/eeprom.o $(B)/idioma.o $(B)/overlay.o $(B)/gg.o $(B)/ss.o
+OBJS := $(B)/arranque.o $(B)/principal.o $(B)/sd.o $(B)/fat.o $(B)/lanzar.o $(B)/partida.o $(B)/orden.o $(B)/nsf.o $(B)/nsf_ovl.o $(B)/banco.o $(B)/fds.o $(B)/fds_ovl.o $(B)/opciones.o $(B)/eeprom.o $(B)/idioma.o $(B)/overlay.o $(B)/gg.o $(B)/ss.o $(B)/ss_res.o
 
 all: $(B)/OS.BIN $(B)/fds_parche.bin $(B)/LANG.BIN $(B)/NSFPLAY.BIN
 
@@ -32,6 +32,13 @@ $(B)/%.o: src/%.s src/os.inc $(B)/version.inc src/fds_tablas.inc $(B)/fuente.glf
 	ca65 -I src -I $(B) --bin-include-dir $(B) -o $@ $<
 
 $(B)/idioma.o: $(B)/idioma_en.bin
+
+# Los textos de los save states dentro del juego (el bloque de idioma está lleno): ss_textos.py.
+$(B)/ss_textos.inc: herramientas/ss_textos.py herramientas/fuente.py | $(B)
+	python3 -I herramientas/ss_textos.py $@
+
+$(B)/ss.o $(B)/ss_res.o: src/ss.inc
+$(B)/ss_res.o: $(B)/ss_textos.inc
 
 # Bloque del parche FDS (corre en $5000): lo incluye fds.s y lo usa tools/fds/probar_parche.py.
 $(B)/fds_parche.bin: src/fds_parche.s fds_parche.cfg | $(B)

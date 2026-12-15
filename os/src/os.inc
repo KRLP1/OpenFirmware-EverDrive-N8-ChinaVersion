@@ -109,7 +109,7 @@ OVL_OPC   = 1                   ; opciones.s: tabla = opc_pantalla
 OVL_EEP   = 2                   ; eeprom.s: tabla = eep_cargar, eep_volcar, eep_aviso
 OVL_GG    = 3                   ; gg.s: tabla = gg_aplicar (trucos Game Genie al lanzar un .nes), gg_pantalla (Start), gg_aviso (A)
 OVL_SS    = 4                   ; ss.s: tabla = ss_preparar (save states, al lanzar un .nes: gg.s lo encadena)
-                                ; (la ranura 5 está libre)
+OVL_SS2   = 5                   ; ss_res.s: tabla = instalar (el residente de los save states; ss.s lo encadena)
 OVL_FUENTE = $7C00              ; en la ranura 2 (EEPROM), tras su código: los 128 glifos de $80-$FF de la fuente (1024 bytes)
 ; códigos de ovl_cargar (el mensaje L_SD los enseña como «SD read error: xx», en fat_error)
 OVL_E_NOHAY = $F1               ; no está EDFC/OS.BIN, no mide 48 KiB o no está contiguo en la tarjeta
@@ -120,4 +120,19 @@ OVL_E_SD    = $F3               ; error de lectura de la tarjeta
 .macro ovl_cabecera id
         .byte   "N8OV", id, 0, 0, 0, 0
         .res    7
+.endmacro
+
+; Save states (fase 2): las combinaciones que se pueden elegir en Opciones (opciones.s) para guardar, cargar y abrir el menú
+; dentro del juego (ss.s las escribe en el motor al lanzar: $43F9-$43FB). Cada una, el byte del mando (A B Select Start Arriba
+; Abajo Izquierda Derecha, bit 7-0). Sin Select sola ni Select+A (kit Lava) ni Select+Start (resets de los juegos).
+; N8OP +19, +20, +21 = índices de guardar, cargar y menú (0-8, distintos); +22 = su suma + $A5. Si no cuadra, de fábrica.
+SS_COMBOS   = 9
+SS_C_GUARDAR = 0                ; de fábrica: Abajo+Start
+SS_C_CARGAR  = 1                ;             Arriba+Start
+SS_C_MENU    = 5                ;             Arriba+Select
+OPC_SS_TECLAS = $6120 + 19      ; N8OP +19..+22
+.macro ss_combos_tabla
+        .byte   $14, $18, $12, $11      ; Abajo, Arriba, Izquierda, Derecha + Start
+        .byte   $24, $28, $22, $21      ; Abajo, Arriba, Izquierda, Derecha + Select
+        .byte   $60                     ; Select + B
 .endmacro

@@ -1,0 +1,1364 @@
+; ss_res.s — save states (docs/save-states-diseno.md), parte 2 de 2: instalar al lanzar y el código residente que corre en
+; mitad del juego. GPL-3.0-or-later, código propio.
+;
+; Overlay 5 (segmentos SSOVL2 y, para copiar, SSRES): ss.s (overlay 4) lo encadena al acabar de preparar. `instalar`:
+;   1. copia el código residente (SSRES) a la zona de trabajo de la imagen del OS ($D580; la rehace el menú al volver): así
+;      puede cambiar el banco de la ventana $6000 mientras corre; y detrás los textos del idioma del menú (ss_textos.py);
+;   2. invalida la copia sin archivo de la zona B (es de otro lanzamiento);
+;   3. escribe el sondeo y el principio del programa de salida en la M4K de la FPGA ($4200, $4300), comprueba que llegaron,
+;      mira si la FPGA ve el dato de la APU y activa el gancho (reg 144 = 1).
+;
+; En el juego, en cada NMI, el sondeo (en la M4K) lee el mando; con una de las tres combinaciones (segundo fotograma seguido)
+; entra en el modo SS (mapa del OS, CPLD en 11, el mapper del juego no ve las escrituras, CHR y nametables lineales) y salta a
+; ss_entrada. Con la pantalla apagada:
+;   - captura el estado de ahora en la zona A (bancos 9-11; sin usar la RAM de la consola hasta tenerla copiada): RAM, OAM,
+;     registros (A X Y S, PPU, paleta, APU espiada, 16 bytes del mapper), nametables, CHR-RAM y la PRG-RAM del juego;
+;   - acción 1 (guardar): escribe A en la ranura actual del .sst (sin archivo: la copia a la zona B, «solo en memoria»);
+;   - acción 2 (cargar): lee la ranura actual a la zona B y la comprueba (firma, versión, juego); sin archivo, B si es de este
+;     lanzamiento;
+;   - acción 3 (menú): el menú dentro del juego (texto con la fuente del OS: la FPGA la sirve del banco 127 con $43F7 bit 0):
+;     guardar en la ranura N, cargar la ranura N, volver al juego, volver al menú del OS (FPGA al modo OS y el vector RESET);
+;   - un mensaje de una línea ~0,7 s y restaura entero: la zona B si se cargó (con las escrituras del mapper en el programa de
+;     salida) o la A (el mapper no se toca: no vio nada). Al final, sin usar ya la RAM, espera el VBlank, escribe $2000, el
+;     scroll y $2001, pone S y salta al programa de salida de la M4K: sale del modo SS, las escrituras del mapper, A, X, Y y
+;     jmp ($FFFA): el NMI del juego, que acaba con el RTI al punto guardado.
+;
+; Bloque (= sectores 0-47 de la ranura en el archivo; en la PRG-RAM, banco base + sector / 16; base 9 = A, 5 = B):
+;   base   $6000 cabecera (sector 0): +0 "N8ST", +4 versión (2), +5 mapper, +6 byte 8 NES 2.0, +7 cfg (reg 134), +8 CHR de
+;                8 KiB (0 = CHR-RAM), +9 PRG de 16 KiB, +10 sesión, +11 1 = la APU espiada vale, +16 A, +17 X, +18 Y, +19 S,
+;                +20/+21 t de la PPU, +22 w (bit 7) y x, +23 $2000, +24 $2001, +32 paleta (32), +64 APU $4000-$401F (32,
+;                espiada), +96 registros del mapper (16)
+;          $6100 OAM (256)   $6200 RAM de la consola (2 KiB)   $6A00 nametables (2 KiB, las dos páginas de la CIRAM)
+;   base+1 CHR-RAM (8 KiB)   base+2 PRG-RAM del juego (8 KiB, la del banco 0)
+
+        .setcpu "6502"
+        .include "os.inc"
+        .include "ss.inc"
+
+        .import sd_iniciar, sd_leer_sector, sd_escribir_sector
+        .importzp sd_lba, sd_ptr, pp
+        .import idioma_cargado
+        .import __SSRES_LOAD__, __SSRES_RUN__, __SSRES_SIZE__
+
+HDR       = $6000
+H_REGS    = HDR + 16            ; A, X, Y, S, t, w|x, $2000, $2001 (16), paleta (32), APU (32), mapper (16)
+REGS_TAM  = 96
+OAMB      = $6100
+RAMB      = $6200
+NTB       = $6A00
+VAL       = $7E00               ; banco 9 (sector 15 de A, sin uso): el sector 0 de una ranura, para comprobarlo
+ESPERA    = 42                  ; fotogramas con el mensaje (~0,7 s)
+NT0       = $2000
+F_TITULO  = NT0 + 4 * 32 + 3
+F_OPC     = NT0 + 8 * 32 + 3    ; las cuatro opciones, cada dos filas (el cursor en la columna 3, el texto en la 5)
+F_RANURAS = NT0 + 18 * 32 + 5   ; el estado de las ranuras, una por fila
+F_AVISO   = NT0 + 23 * 32 + 3   ; sin archivo
+F_AYUDA   = NT0 + 26 * 32 + 2
+F_MENSAJE = NT0 + 14 * 32 + 2
+CURSOR    = $81                 ; ▶ (fuente.py)
+P_ARRIBA  = $08                 ; el mando (A B Select Start Arriba Abajo Izquierda Derecha, bit 7-0)
+P_ABAJO   = $04
+P_IZQ     = $02
+P_DER     = $01
+P_A       = $80
+P_B       = $40
+P_START   = $10
+
+.macro banco b                  ; la ventana $6000 en el banco b (y REG_SEL otra vez en el dato SPI)
+        lda     #REG_RAM
+        sta     REG_SEL
+        lda     #b
+        sta     REG_DAT
+        lda     #0
+        sta     REG_SEL
+.endmacro
+
+.macro banco_a                  ; la ventana $6000 en el banco A (registro)
+        ldy     #REG_RAM
+        sty     REG_SEL
+        sta     REG_DAT
+        ldy     #0
+        sty     REG_SEL
+.endmacro
+
+; ================================================================================================ al lanzar (banco 8, $7000)
+        .segment "SSOVL2"
+        ovl_cabecera OVL_SS2
+        jmp     instalar                ; $7010
+
+        .include "ss_textos.inc"
+
+instalar:
+        ; el código residente a la zona de trabajo
+        lda     #<__SSRES_LOAD__
+        sta     pp
+        lda     #>__SSRES_LOAD__
+        sta     pp+1
+        lda     #<__SSRES_RUN__
+        sta     sd_ptr
+        lda     #>__SSRES_RUN__
+        sta     sd_ptr+1
+        ldx     #>(__SSRES_SIZE__ + 255)
+        ldy     #0
+@c:     lda     (pp),y
+        sta     (sd_ptr),y
+        iny
+        bne     @c
+        inc     pp+1
+        inc     sd_ptr+1
+        dex
+        bne     @c
+        ; los textos del idioma del menú (0 inglés, 1 español, 2 portugués; otro valor, inglés)
+        ldx     idioma_cargado
+        cpx     #3
+        bcc     :+
+        ldx     #0
+:       lda     txt_lo,x
+        sta     pp
+        lda     txt_hi,x
+        sta     pp+1
+        ldy     #0
+@t:     lda     (pp),y
+        sta     textos,y
+        iny
+        bne     @t
+        inc     pp+1
+@t2:    lda     (pp),y
+        sta     textos+256,y
+        iny
+        cpy     #SS_TXT_MAX - 256
+        bcc     @t2
+        ; la copia de la zona B no vale (es de otro lanzamiento): desde el residente (el overlay corre en el banco 8)
+        jsr     r_invalidar
+        ; el sondeo y el principio de la salida a la M4K
+        ldx     #sondeo_fin - sondeo_ini - 1
+@s:     lda     sondeo_ini,x
+        sta     SS_SONDEO,x
+        dex
+        bpl     @s
+        ldx     #2
+@o:     lda     salida_ini,x
+        sta     SS_SALIDA,x
+        dex
+        bpl     @o
+        ldx     #sondeo_fin - sondeo_ini - 1   ; ¿llegó?
+@v:     lda     SS_SONDEO,x
+        cmp     sondeo_ini,x
+        bne     @mal
+        dex
+        bpl     @v
+        lda     #0                      ; ¿la FPGA ve el dato de la APU? ($4009 no se usa: no suena)
+        sta     SS_REG+15
+        lda     #$A5
+        sta     $4009
+        cmp     SS_APU + 9
+        bne     :+
+        inc     SS_REG+15
+:       lda     #144                    ; el gancho, activo
+        sta     REG_SEL
+        lda     #1
+        sta     REG_DAT
+        lda     #0
+        sta     REG_SEL
+@mal:   rts
+
+txt_lo: .byte   <ss_txt_en, <ss_txt_es, <ss_txt_pt
+txt_hi: .byte   >ss_txt_en, >ss_txt_es, >ss_txt_pt
+
+; ---- el sondeo ($4200) y el principio del programa de salida ($4300), que se copian a la M4K (ss_motor.v)
+sondeo_ini:
+        .org    SS_SONDEO
+        sta     SS_A                    ; (A del juego; X e Y no se tocan si no hay acción)
+        lda     #1
+        sta     MANDO1                  ; strobe
+        lsr
+        sta     MANDO1
+        .repeat 8
+        lda     MANDO1                  ; cada lectura del mando a la FPGA, que arma el byte (bits 0 y 1)
+        sta     SS_PAD
+        .endrepeat
+        lda     SS_ACCION               ; 0 nada, 1 guardar, 2 cargar, 3 menú
+        bne     @entra
+        lda     SS_A
+        jmp     ($FFFA)                 ; el NMI del juego (esta vez sin gancho)
+@entra: stx     SS_X
+        sty     SS_Y
+        sta     SS_ENTRA                ; modo SS: mapa del OS, CPLD en 11
+        jmp     ss_entrada
+        .reloc
+sondeo_fin:
+
+salida_ini:
+        .org    SS_SALIDA
+        sta     SS_SALE                 ; fuera del modo SS: el mapa del juego (la M4K sigue hasta el jmp); detrás, SS_LISTA
+        .reloc
+
+; ================================================================================================ residente ($D580)
+        .segment "SSRES"
+
+r_invalidar:
+        banco   B_B
+        lda     #0
+        sta     HDR
+        banco   8
+        rts
+
+; ---- entrada desde el sondeo: modo SS, la pila del juego con el NMI dentro, X e Y en la M4K, A en $43F0
+ss_entrada:
+        tsx
+        stx     SS_S
+        lda     #0
+        sta     PPUCTRL                 ; sin NMI
+        sta     PPUMASK                 ; pantalla apagada
+        bit     PPUSTATUS               ; w = 0: el juego puede estar a mitad de un par $2005/$2006 (Battletoads); si no, la
+                                        ; primera escritura de $2006 haría de segunda y todo se leería corrido (el espía
+                                        ; guardó w y la salida lo repone)
+        lda     #REG_RAM                ; (sin RAM: solo A y X) la OAM y la RAM a la zona A
+        sta     REG_SEL
+        lda     #B_A
+        sta     REG_DAT
+        ldx     #0
+@oam:   stx     $2003
+        lda     $2004
+        sta     OAMB,x
+        inx
+        bne     @oam
+@ram:   lda     a:$0000,x
+        sta     RAMB,x
+        lda     $0100,x
+        sta     RAMB+$100,x
+        lda     $0200,x
+        sta     RAMB+$200,x
+        lda     $0300,x
+        sta     RAMB+$300,x
+        lda     $0400,x
+        sta     RAMB+$400,x
+        lda     $0500,x
+        sta     RAMB+$500,x
+        lda     $0600,x
+        sta     RAMB+$600,x
+        lda     $0700,x
+        sta     RAMB+$700,x
+        inx
+        bne     @ram
+        lda     #0
+        sta     REG_SEL
+        ldx     #$FF                    ; desde aquí la RAM de la consola es nuestra
+        txs
+        jsr     leer_reg
+        jsr     capturar
+        lda     SS_ACCION
+        cmp     #2
+        beq     @cargar
+        bcs     @menu
+        jsr     guardar
+        jmp     mensaje_a
+@cargar:
+        jsr     cargar
+        jmp     mensaje_x
+@menu:  jmp     menu
+
+; ---- la captura: el estado de ahora en la zona A (la OAM y la RAM ya están)
+capturar:
+        banco   B_A
+        lda     #0                      ; la cabecera, sin firma hasta el final
+        ldx     #15
+@c:     sta     HDR,x
+        dex
+        bpl     @c
+        lda     #VERSION
+        sta     HDR+4
+        ldx     #5
+@m:     lda     r_reg+9,x               ; mapper, byte 8, cfg, CHR, PRG, sesión
+        sta     HDR+5,x
+        dex
+        bpl     @m
+        lda     r_reg+15                ; ¿la APU espiada vale?
+        sta     HDR+11
+        ldx     #3                      ; A, X, Y, S
+@cpu:   lda     SS_A,x
+        sta     H_REGS,x
+        dex
+        bpl     @cpu
+        ldx     #4                      ; t, w|x, $2000, $2001
+@ppu:   lda     SS_PPU,x
+        sta     H_REGS+4,x
+        dex
+        bpl     @ppu
+        ldx     #31
+@apu:   lda     SS_APU,x                ; (sus ocho últimos, $43D8-$43DF, son los bytes 8-15 del mapper: no importa)
+        sta     H_REGS+48,x
+        dex
+        bpl     @apu
+        ldx     #7
+@map:   lda     SS_MAP,x
+        sta     H_REGS+80,x
+        lda     SS_MAP2,x
+        sta     H_REGS+88,x
+        dex
+        bpl     @map
+        lda     #$3F
+        sta     PPUADDR
+        lda     #$00
+        sta     PPUADDR
+        ldx     #0
+@pal:   lda     PPUDATA                 ; (la paleta se lee sin el búfer de $2007)
+        sta     H_REGS+16,x
+        inx
+        cpx     #32
+        bne     @pal
+        ; la PRG-RAM del juego: banco 0 -> A + 2
+        lda     #B_A + 2
+        sta     cp_db
+        lda     #$60
+        sta     cp_dp
+        lda     #0
+        ldx     #$60
+        ldy     #32
+        jsr     copiar
+        ; las nametables (las dos páginas: el modo SS las ve lineales en $2000-$27FF) y la CHR-RAM (lineal)
+        banco   B_A
+        lda     #$20
+        ldx     #>NTB
+        ldy     #8
+        jsr     vram_leer
+        lda     r_reg+12                ; CHR de 8 KiB = 0: CHR-RAM
+        bne     @sin_chr
+        banco   B_A + 1
+        lda     #$00
+        ldx     #$60
+        ldy     #32
+        jsr     vram_leer
+@sin_chr:
+        banco   B_A
+        ldx     #3
+@f:     lda     firma_bloque,x
+        sta     HDR,x
+        dex
+        bpl     @f
+        rts
+
+; ---- guardar la zona A en la ranura actual (r_reg+16). Deja el mensaje en msg/msg_n.
+guardar:
+        lda     r_reg+16
+        sta     msg_n
+        lda     r_reg+4                 ; ¿hay archivo?
+        beq     @solo_ram
+        lda     #B_A
+        sta     area
+        jsr     sd_iniciar
+        bcs     @err
+        ldx     #0
+@e:     stx     s_i
+        jsr     sector_ptr
+        jsr     sd_escribir_sector
+        bcs     @err
+        ldx     s_i
+        inx
+        cpx     #SECTORES
+        bne     @e
+        lda     #ST_GUARDADO
+        bne     @msg
+@err:   lda     #ST_ERROR_SD
+        ldx     #$FF
+        stx     msg_n
+        bne     @msg
+@solo_ram:                              ; la zona A a la B: 24 KiB
+        lda     #B_A
+        sta     cp_sb2
+        lda     #B_B
+        sta     cp_db
+@b:     lda     #$60
+        sta     cp_dp
+        lda     cp_sb2
+        ldx     #$60
+        ldy     #32
+        jsr     copiar
+        inc     cp_sb2
+        inc     cp_db
+        lda     cp_db
+        cmp     #B_B + 3
+        bne     @b
+        lda     #$FF
+        sta     msg_n
+        lda     #ST_SOLO_RAM
+@msg:   sta     msg
+        rts
+
+; ---- cargar la ranura actual a la zona B. Deja el mensaje y area = la zona que se restaura (B si se cargó; si no, A).
+cargar:
+        lda     r_reg+16
+        sta     msg_n
+        lda     #B_A
+        sta     area_rest
+        lda     r_reg+4
+        beq     @sin_archivo
+        jsr     sd_iniciar
+        bcs     @err
+        lda     #B_B
+        sta     area
+        ldx     #0                      ; el sector 0: ¿un bloque de este juego?
+        jsr     sector_ptr
+        jsr     sd_leer_sector
+        bcs     @err
+        lda     #B_B
+        jsr     bloque_vale
+        bcs     @vacia
+        ldx     #1
+@l:     stx     s_i
+        jsr     sector_ptr
+        jsr     sd_leer_sector
+        bcs     @err
+        ldx     s_i
+        inx
+        cpx     #SECTORES
+        bne     @l
+        lda     #ST_CARGADO
+@bien:  ldx     #B_B
+        stx     area_rest
+        sta     msg
+        rts
+@vacia: lda     #ST_NADA
+        sta     msg
+        rts
+@err:   banco   B_B                     ; a medias: B no vale
+        lda     #0
+        sta     HDR
+        lda     #$FF
+        sta     msg_n
+        lda     #ST_ERROR_SD
+        sta     msg
+        rts
+@sin_archivo:                           ; la copia de la zona B: de este juego y de esta sesión
+        lda     #$FF
+        sta     msg_n
+        lda     #B_B
+        jsr     bloque_vale
+        bcs     @nada
+        banco   B_B
+        lda     HDR+10
+        cmp     r_reg+14
+        bne     @nada
+        lda     #ST_DE_RAM
+        bne     @bien
+@nada:  lda     #ST_NADA_RAM
+        sta     msg
+        rts
+
+; A = banco de una cabecera en $6000 (VAL con A = $80 + 9: en $7E00 del banco 9). Acarreo = 0 si es un bloque de la versión 2
+; de este juego (firma, mapper, byte 8, cfg, CHR y PRG). Deja la ventana en ese banco.
+bloque_vale:
+        ldx     #>HDR
+        cmp     #$80
+        bcc     :+
+        and     #$7F
+        ldx     #>VAL
+:       stx     pp+1
+        banco_a
+        lda     #0
+        sta     pp
+        ldy     #3
+@f:     lda     (pp),y
+        cmp     firma_bloque,y
+        bne     @no
+        dey
+        bpl     @f
+        ldy     #4
+        lda     (pp),y
+        cmp     #VERSION
+        bne     @no
+        ldy     #5
+@m:     lda     (pp),y
+        cmp     r_reg+4,y               ; (+5..+9 = r_reg+9..+13: mapper, byte 8, cfg, CHR, PRG)
+        bne     @no
+        iny
+        cpy     #10
+        bne     @m
+        clc
+        rts
+@no:    sec
+        rts
+
+; SS_REG (banco 8) a r_reg y la ventana en el banco 8.
+leer_reg:
+        banco   8
+        ldx     #SS_REG_TAM - 1
+@c:     lda     SS_REG,x
+        sta     r_reg,x
+        dex
+        bpl     @c
+        rts
+
+; Sector X del bloque de la ranura r_reg+16 en la zona `area`: sd_lba = primer sector del archivo + ranura x 48 + X, la ventana
+; en area + X / 16 y sd_ptr = $6000 + (X mod 16) x 512.
+sector_ptr:
+        stx     s_x
+        lda     r_reg+16
+        asl
+        asl
+        asl
+        asl                             ; ranura x 16
+        sta     s_t
+        asl                             ; x 32
+        adc     s_t                     ; x 48 (acarreo = 0: como mucho 3 x 48 = 144)
+        adc     s_x
+        sta     s_t                     ; (hasta 144 + 47 = 191: un byte)
+        clc
+        adc     r_reg+5
+        sta     sd_lba
+        lda     r_reg+6
+        adc     #0
+        sta     sd_lba+1
+        lda     r_reg+7
+        adc     #0
+        sta     sd_lba+2
+        lda     r_reg+8
+        adc     #0
+        sta     sd_lba+3
+        lda     s_x
+        lsr
+        lsr
+        lsr
+        lsr
+        clc
+        adc     area
+        banco_a
+        sty     sd_ptr                  ; (Y = 0)
+        lda     s_x
+        and     #$0F
+        asl
+        adc     #$60                    ; (acarreo = 0)
+        sta     sd_ptr+1
+        rts
+
+; Copia Y páginas del banco A desde la página X al banco cp_db desde la página cp_dp (por el búfer de la imagen).
+copiar:
+        sta     cp_sb
+        stx     cp_sp
+        sty     cp_n
+@p:     lda     #REG_RAM
+        sta     REG_SEL
+        lda     cp_sb
+        sta     REG_DAT
+        lda     cp_sp
+        sta     @lee+2
+        ldx     #0
+@lee:   lda     $6000,x
+        sta     bufer,x
+        inx
+        bne     @lee
+        lda     cp_db
+        sta     REG_DAT
+        lda     cp_dp
+        sta     @dst+2
+@esc:   lda     bufer,x
+@dst:   sta     $6000,x
+        inx
+        bne     @esc
+        lda     #0
+        sta     REG_SEL
+        inc     cp_sp
+        inc     cp_dp
+        dec     cp_n
+        bne     @p
+        rts
+
+; De la PPU (desde la dirección A x 256) a la ventana (página X), Y páginas. La pantalla está apagada.
+vram_leer:
+        stx     @st+2
+        sta     PPUADDR
+        lda     #0
+        sta     PPUADDR
+        lda     PPUDATA                 ; (la primera lectura es la del búfer)
+        ldx     #0
+@esc:   lda     PPUDATA
+@st:    sta     $6000,x
+        inx
+        bne     @esc
+        inc     @st+2
+        dey
+        bne     @esc
+        rts
+
+; De la ventana (página X) a la PPU (desde la dirección A x 256), Y páginas.
+vram_escribir:
+        stx     @lee+2
+        sta     PPUADDR
+        lda     #0
+        sta     PPUADDR
+        ldx     #0
+@lee:   lda     $6000,x
+        sta     PPUDATA
+        inx
+        bne     @lee
+        inc     @lee+2
+        dey
+        bne     @lee
+        rts
+
+; ================================================================ texto (con la vista de la fuente)
+; La pantalla en negro con texto: nametable 0 en blanco (tile $20, atributos 0), paleta negro/blanco. Pantalla apagada.
+pantalla_limpia:
+        lda     #>NT0
+        sta     PPUADDR
+        lda     #<NT0
+        sta     PPUADDR
+        lda     #' '
+        ldx     #0
+        ldy     #4
+@n:     sta     PPUDATA                 ; 1024 bytes: los atributos ($23C0-$23FF) se ponen luego a 0
+        inx
+        bne     @n
+        dey
+        bne     @n
+        lda     #$23
+        sta     PPUADDR
+        lda     #$C0
+        sta     PPUADDR
+        lda     #0
+        ldx     #64
+@a:     sta     PPUDATA
+        dex
+        bne     @a
+        lda     #$3F
+        sta     PPUADDR
+        lda     #$00
+        sta     PPUADDR
+        ldx     #8
+@p:     lda     #$0F                    ; cada paleta: negro, blanco, gris, gris
+        sta     PPUDATA
+        lda     #$30
+        sta     PPUDATA
+        lda     #$10
+        sta     PPUDATA
+        sta     PPUDATA
+        dex
+        bne     @p
+        rts
+
+; Dirección de la PPU: A = alto, X = bajo.
+ppu_en:
+        sta     PPUADDR
+        stx     PPUADDR
+        rts
+
+; Escribe el texto A (ST_*) donde esté la PPU.
+texto:
+        tax
+        lda     textos,x
+        clc
+        adc     #<textos
+        sta     pp
+        lda     textos+1,x
+        adc     #>textos
+        sta     pp+1
+        ldy     #0
+@c:     lda     (pp),y
+        beq     @f
+        sta     PPUDATA
+        iny
+        bne     @c
+@f:     rts
+
+; El texto A y, si msg_n < 4, la cifra msg_n + 1 detrás.
+texto_n:
+        jsr     texto
+        lda     msg_n
+        cmp     #4
+        bcs     :+
+        adc     #'1'
+        sta     PPUDATA
+:       rts
+
+; Encender la pantalla con la vista de la fuente (scroll a 0, nametable 0, fondo sí, sprites no) y apagarla.
+encender:
+        lda     #1
+        sta     SS_CTL
+        bit     PPUSTATUS
+:       bit     PPUSTATUS               ; en el VBlank
+        bpl     :-
+        lda     #0
+        sta     PPUCTRL
+        sta     PPUADDR
+        sta     PPUADDR
+        sta     PPUSCROLL
+        sta     PPUSCROLL
+        lda     #$0A
+        sta     PPUMASK
+        rts
+apagar:
+        bit     PPUSTATUS
+:       bit     PPUSTATUS
+        bpl     :-
+        lda     #0
+        sta     PPUMASK
+        sta     SS_CTL
+        rts
+
+; Un fotograma: espera el VBlank (la bandera de $2002).
+fotograma:
+:       bit     PPUSTATUS
+        bpl     :-
+        rts
+
+; ---- el mensaje (msg, msg_n) ~0,7 s y la restauración: mensaje_a restaura la zona A; mensaje_x, la de area_rest.
+mensaje_a:
+        lda     #B_A
+        sta     area_rest
+mensaje_x:
+        jsr     pantalla_limpia
+        lda     #>F_MENSAJE
+        ldx     #<F_MENSAJE
+        jsr     ppu_en
+        lda     msg
+        jsr     texto_n
+        jsr     encender
+        ldx     #ESPERA
+@e:     jsr     fotograma
+        dex
+        bne     @e
+        jsr     apagar
+        jmp     restaurar
+
+; ================================================================ el menú dentro del juego
+menu:
+        lda     #0
+        sta     m_sel
+        jsr     ocupadas
+        jsr     pantalla_limpia
+        lda     #>F_TITULO
+        ldx     #<F_TITULO
+        jsr     ppu_en
+        lda     #ST_TITULO
+        jsr     texto
+        ldx     #0                      ; las cuatro opciones
+@o:     stx     m_i
+        lda     opc_lo,x                ; (el texto en la columna 5: dos más que el cursor)
+        clc
+        adc     #2
+        tay
+        lda     opc_hi,x
+        adc     #0
+        sta     PPUADDR
+        sty     PPUADDR
+        lda     opc_txt,x
+        jsr     texto
+        ldx     m_i
+        inx
+        cpx     #4
+        bne     @o
+        jsr     cifras
+        lda     #0                      ; el estado de las ranuras
+        sta     m_i
+@r:     lda     m_i
+        cmp     r_reg+17
+        bcs     @r_fin
+        asl
+        asl
+        asl
+        asl
+        asl                             ; x 32: una fila
+        adc     #<F_RANURAS
+        tax
+        lda     #>F_RANURAS
+        adc     #0
+        jsr     ppu_en
+        lda     #ST_RANURA
+        jsr     texto
+        lda     m_i
+        clc
+        adc     #'1'
+        sta     PPUDATA
+        ldx     m_i
+        lda     m_ocup,x
+        beq     :+
+        lda     #ST_OCUPADA
+        bne     :++
+:       lda     #ST_VACIA
+:       jsr     texto
+        inc     m_i
+        bne     @r
+@r_fin: lda     r_reg+4
+        bne     :+
+        lda     #>F_AVISO
+        ldx     #<F_AVISO
+        jsr     ppu_en
+        lda     #ST_SIN_SD
+        jsr     texto
+:       lda     #>F_AYUDA
+        ldx     #<F_AYUDA
+        jsr     ppu_en
+        lda     #ST_AYUDA
+        jsr     texto
+        jsr     cursores
+        jsr     leer_mando              ; lo que se mantiene al entrar no cuenta como pulsado
+        sta     m_antes
+        jsr     encender
+@bucle: jsr     fotograma
+        jsr     cursores                ; (en el VBlank: unas pocas escrituras)
+        jsr     cifras
+        lda     #0
+        sta     PPUADDR
+        sta     PPUADDR
+        sta     PPUSCROLL
+        sta     PPUSCROLL
+        jsr     leer_mando
+        tax
+        eor     m_antes
+        stx     m_antes
+        and     m_antes                 ; lo pulsado de nuevo
+        beq     @bucle
+        sta     m_nuevo
+        and     #P_ARRIBA
+        beq     :+
+        dec     m_sel
+:       lda     m_nuevo
+        and     #P_ABAJO
+        beq     :+
+        inc     m_sel
+:       lda     m_sel
+        and     #3
+        sta     m_sel
+        lda     m_nuevo
+        and     #P_IZQ
+        beq     :+
+        dec     r_reg+16
+        bpl     :+
+        ldx     r_reg+17
+        dex
+        stx     r_reg+16
+:       lda     m_nuevo
+        and     #P_DER
+        beq     :+
+        inc     r_reg+16
+        lda     r_reg+16
+        cmp     r_reg+17
+        bcc     :+
+        lda     #0
+        sta     r_reg+16
+:       lda     m_nuevo
+        and     #P_B | P_START
+        bne     @juego
+        lda     m_nuevo
+        and     #P_A
+        beq     @bucle
+        lda     m_sel
+        beq     @guardar
+        cmp     #2
+        beq     @juego
+        bcs     @al_os
+        jsr     apagar                  ; cargar
+        jsr     poner_ranura
+        jsr     cargar
+        jmp     mensaje_x
+@guardar:
+        jsr     apagar
+        jsr     poner_ranura
+        jsr     guardar
+        jmp     mensaje_a
+@juego: jsr     apagar
+        jsr     poner_ranura
+        lda     #B_A
+        sta     area_rest
+        jmp     restaurar
+@al_os: jsr     apagar
+        jsr     poner_ranura
+        lda     #$80                    ; la FPGA vuelve al modo OS (como el RESET largo): el OS entra por su RESET
+        sta     SS_CTL                  ; (VUELTA: guarda la partida de la PRG-RAM, que no se ha tocado)
+        jmp     ($FFFC)
+
+opc_txt: .byte  ST_GUARDAR, ST_CARGAR, ST_JUEGO, ST_MENU_OS
+opc_lo:  .byte  <(F_OPC), <(F_OPC + 64), <(F_OPC + 128), <(F_OPC + 192)
+opc_hi:  .byte  >(F_OPC), >(F_OPC + 64), >(F_OPC + 128), >(F_OPC + 192)
+
+; La ranura actual a SS_REG+16 (banco 8: la siguen las teclas rápidas hasta el próximo lanzamiento).
+poner_ranura:
+        banco   8
+        lda     r_reg+16
+        sta     SS_REG+16
+        rts
+
+; El cursor (▶ o espacio) delante de cada opción.
+cursores:
+        ldx     #0
+@c:     stx     m_i
+        lda     opc_hi,x
+        pha
+        lda     opc_lo,x
+        tax
+        pla
+        jsr     ppu_en
+        ldx     m_i
+        lda     #' '
+        cpx     m_sel
+        bne     :+
+        lda     #CURSOR
+:       sta     PPUDATA
+        inx
+        cpx     #4
+        bne     @c
+        rts
+
+; La cifra de la ranura actual al final de «Guardar en la ranura N» y «Cargar la ranura N».
+cifras:
+        ldx     #0
+@c:     stx     m_i
+        lda     opc_txt,x
+        tax
+        lda     textos,x                ; el final del texto: su desplazamiento + su largo
+        clc
+        adc     #<textos
+        sta     pp
+        lda     textos+1,x
+        adc     #>textos
+        sta     pp+1
+        ldy     #0
+:       lda     (pp),y
+        beq     :+
+        iny
+        bne     :-
+:       tya
+        clc
+        adc     #2                      ; (el texto empieza en la columna 5)
+        ldx     m_i
+        adc     opc_lo,x
+        tay
+        lda     opc_hi,x
+        adc     #0
+        sta     PPUADDR
+        sty     PPUADDR
+        lda     r_reg+16
+        clc
+        adc     #'1'
+        sta     PPUDATA
+        ldx     m_i
+        inx
+        cpx     #2
+        bne     @c
+        rts
+
+; Las ranuras ocupadas (m_ocup, 1 = un bloque de este juego): lee el sector 0 de cada una a VAL (banco 9, $7E00). Sin archivo,
+; una «ranura» (la copia de la zona B, si es de esta sesión).
+ocupadas:
+        ldx     #3
+        lda     #0
+:       sta     m_ocup,x
+        dex
+        bpl     :-
+        lda     r_reg+4
+        bne     @sd
+        lda     #B_B
+        jsr     bloque_vale
+        bcs     @fin
+        banco   B_B
+        lda     HDR+10
+        cmp     r_reg+14
+        bne     @fin
+        inc     m_ocup
+@fin:   rts
+@sd:    jsr     sd_iniciar
+        bcs     @fin
+        lda     r_reg+16
+        pha
+        lda     #0
+        sta     m_i
+@r:     lda     m_i
+        cmp     r_reg+17
+        bcs     @r_fin
+        sta     r_reg+16
+        lda     #B_A
+        sta     area
+        ldx     #0
+        jsr     sector_ptr
+        lda     #<VAL
+        sta     sd_ptr
+        lda     #>VAL
+        sta     sd_ptr+1
+        banco   B_A
+        jsr     sd_leer_sector
+        bcs     :+
+        lda     #$80 + B_A
+        jsr     bloque_vale
+        bcs     :+
+        ldx     m_i
+        inc     m_ocup,x
+:       inc     m_i
+        bne     @r
+@r_fin: pla
+        sta     r_reg+16
+        rts
+
+; El mando 1 en A (A B Select Start Arriba Abajo Izquierda Derecha, bit 7-0; bits 0 y 1 de cada lectura: también el mando
+; de expansión de la Famicom).
+leer_mando:
+        lda     #1
+        sta     MANDO1
+        lsr
+        sta     MANDO1
+        ldx     #8
+@b:     lda     MANDO1
+        and     #3
+        cmp     #1                      ; acarreo = el botón
+        rol     m_pad
+        dex
+        bne     @b
+        lda     m_pad
+        rts
+
+; ================================================================ restaurar
+; Restaura entera la zona area_rest (A: el estado de ahora; B: lo cargado, con las escrituras del mapper): nametables,
+; CHR-RAM, PRG-RAM, paleta, OAM, APU, RAM y lo demás; al final, el programa de salida.
+restaurar:
+        lda     area_rest
+        banco_a
+        ldy     #REGS_TAM - 1
+@o:     lda     H_REGS,y
+        sta     obj,y
+        dey
+        bpl     @o
+        lda     HDR+11
+        sta     apu_ok
+        lda     area_rest
+        banco_a
+        lda     #$20
+        ldx     #>NTB
+        ldy     #8
+        jsr     vram_escribir
+        lda     r_reg+12
+        bne     :+
+        lda     area_rest
+        clc
+        adc     #1
+        banco_a
+        lda     #$00
+        ldx     #$60
+        ldy     #32
+        jsr     vram_escribir
+:       lda     #0                      ; la PRG-RAM: area + 2 -> banco 0
+        sta     cp_db
+        lda     #$60
+        sta     cp_dp
+        lda     area_rest
+        clc
+        adc     #2
+        ldx     #$60
+        ldy     #32
+        jsr     copiar
+        lda     area_rest
+        banco_a
+        ; la paleta
+        lda     #$3F
+        sta     PPUADDR
+        lda     #$00
+        sta     PPUADDR
+        ldx     #0
+@pal:   lda     obj+16,x
+        sta     PPUDATA
+        inx
+        cpx     #32
+        bne     @pal
+        lda     #0                      ; (la PPU fuera de la paleta)
+        sta     PPUADDR
+        sta     PPUADDR
+        ; la OAM
+        lda     #0
+        sta     $2003
+        tax
+@oam:   lda     OAMB,x
+        sta     $2004
+        inx
+        bne     @oam
+        ; la APU: $4015, $4000-$4013 (sin $4014, el DMA de la OAM) y $4017; solo si lo espiado vale (en la NES no)
+        lda     apu_ok
+        beq     @sin_apu
+        lda     obj+48+$15
+        sta     APU_EST
+        ldx     #0
+@apu:   lda     obj+48,x
+        sta     $4000,x
+        inx
+        cpx     #$14
+        bne     @apu
+        lda     obj+48+$17
+        sta     APU_CONT
+@sin_apu:
+        jsr     programa_salida
+        ; el scroll: t, x y w como estaban
+        lda     obj+5                   ; $2006 = t alto (bits 13-8)
+        and     #$3F
+        sta     sc_6a
+        lda     obj+4                   ; $2006 = t bajo
+        sta     sc_6b
+        lda     obj+4                   ; $2005 = t[4:0] << 3 | x
+        asl
+        asl
+        asl
+        sta     sc_5a
+        lda     obj+6
+        and     #$07
+        ora     sc_5a
+        sta     sc_5a
+        lda     obj+5                   ; $2005 = t[9:5] << 3 | t[14:12]: t[9:8] (alto 1-0) y t[7:5] (bajo 7-5)
+        and     #$03
+        sta     sc_5b
+        lda     obj+4
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        asl     sc_5b
+        asl     sc_5b
+        asl     sc_5b
+        ora     sc_5b                   ; t[9:5]
+        asl
+        asl
+        asl
+        sta     sc_5b
+        lda     obj+5
+        lsr
+        lsr
+        lsr
+        lsr
+        and     #$07                    ; t[14:12]
+        ora     sc_5b
+        sta     sc_5b
+        ; la RAM de la consola (desde aquí, nada en la RAM: ni jsr). La ventana ya está en area_rest.
+        ldx     #0
+@r0:    lda     RAMB,x
+        sta     a:$0000,x
+        lda     RAMB+$100,x
+        sta     $0100,x
+        lda     RAMB+$200,x
+        sta     $0200,x
+        lda     RAMB+$300,x
+        sta     $0300,x
+        lda     RAMB+$400,x
+        sta     $0400,x
+        lda     RAMB+$500,x
+        sta     $0500,x
+        lda     RAMB+$600,x
+        sta     $0600,x
+        lda     RAMB+$700,x
+        sta     $0700,x
+        inx
+        bne     @r0
+        ; el VBlank y los registros de la PPU
+@v1:    bit     PPUSTATUS               ; (la lectura pone w a 0 y la bandera de VBlank a 0: el NMI que se enciende no salta ya)
+        bpl     @v1
+        lda     obj+7
+        sta     PPUCTRL
+        lda     sc_6a
+        sta     PPUADDR
+        lda     sc_6b
+        sta     PPUADDR
+        lda     sc_5a
+        sta     PPUSCROLL
+        lda     sc_5b
+        sta     PPUSCROLL
+        lda     obj+6                   ; w = 1: otra primera escritura de $2005 con lo mismo
+        bpl     :+
+        lda     sc_5a
+        sta     PPUSCROLL
+:       lda     obj+8
+        sta     PPUMASK
+        ldx     obj+3
+        txs
+        jmp     SS_SALIDA
+
+; El programa de salida en la M4K desde SS_LISTA: las escrituras del mapper (solo al restaurar la zona B: con la A el mapper no
+; ha visto nada) y el final (Y, X, A y jmp ($FFFA)). Escribe A, X e Y en $43F0-$43F2.
+programa_salida:
+        lda     #<SS_LISTA
+        sta     pp
+        lda     #>SS_LISTA
+        sta     pp+1
+        lda     area_rest
+        cmp     #B_B
+        beq     :+
+        jmp     @fin
+:       lda     r_reg+9
+        cmp     #1
+        beq     @j1
+        cmp     #155
+        bne     :+
+@j1:    jmp     @mmc1
+:       cmp     #4
+        bne     :+
+        jmp     @mmc3
+:       cmp     #0
+        bne     :+
+        jmp     @fin
+:
+        lda     #$80                    ; 2, 3, 7 (y 180, 185): un byte en $8000
+        sta     e_hi
+        lda     #0
+        sta     e_lo
+        lda     obj+80
+        jsr     escritura
+        jmp     @fin
+@mmc1:  lda     #$80                    ; reinicia el serie
+        sta     e_hi
+        lda     #0
+        sta     e_lo
+        lda     #$80
+        jsr     escritura
+        ldx     #0                      ; control, CHR 0, CHR 1, PRG: cinco bits a $8000, $A000, $C000, $E000
+@m1:    stx     m_i
+        lda     mmc1_dir,x
+        sta     e_hi
+        lda     obj+80,x
+        sta     m_pad
+        ldy     #5
+@m1b:   sty     m_nuevo
+        lda     m_pad
+        and     #1
+        jsr     escritura
+        lsr     m_pad
+        ldy     m_nuevo
+        dey
+        bne     @m1b
+        ldx     m_i
+        inx
+        cpx     #4
+        bne     @m1
+        lda     #$80                    ; los bits que ya tenía el serie: en shift[4 : 5 - cuenta], el primero el más bajo
+        sta     e_hi
+        lda     obj+80+5
+        and     #7
+        beq     @m1x
+        cmp     #5
+        bcs     @m1x
+        sta     m_nuevo                 ; cuenta
+        lda     obj+80+4
+        ldx     #5                      ; desplazar a la derecha 5 - cuenta
+@d:     cpx     m_nuevo
+        beq     @d2
+        lsr
+        dex
+        bne     @d
+@d2:    sta     m_pad
+@m1c:   lda     m_pad
+        and     #1
+        jsr     escritura
+        lsr     m_pad
+        dec     m_nuevo
+        bne     @m1c
+@m1x:   jmp     @fin
+@mmc3:  ldx     #0                      ; R0-R7: $8000 = (lo que había) & $E0 | i, $8001 = Ri
+@m3:    stx     m_i
+        lda     #$80
+        sta     e_hi
+        lda     #0
+        sta     e_lo
+        lda     obj+88
+        and     #$E0
+        ora     m_i
+        jsr     escritura
+        inc     e_lo
+        ldx     m_i
+        lda     obj+80,x
+        jsr     escritura
+        ldx     m_i
+        inx
+        cpx     #8
+        bne     @m3
+        ldx     #0                      ; $8000, $A000, $A001, $C000 (latch), $C001 (recarga), $E000/$E001
+@m3b:   stx     m_i
+        lda     mmc3_hi,x
+        sta     e_hi
+        lda     mmc3_lo,x
+        sta     e_lo
+        ldy     mmc3_src,x
+        lda     obj+80,y
+        jsr     escritura
+        ldx     m_i
+        inx
+        cpx     #5
+        bne     @m3b
+        lda     #$E0
+        sta     e_hi
+        lda     obj+92
+        and     #1
+        sta     e_lo
+        jsr     escritura
+@fin:   ldy     #0                      ; el final
+@t:     lda     salida_fin,y
+        sta     (pp),y
+        iny
+        cpy     #salida_fin_n
+        bne     @t
+        ldx     #2
+@axy:   lda     obj,x
+        sta     SS_A,x
+        dex
+        bpl     @axy
+        rts
+
+mmc1_dir: .byte $80, $A0, $C0, $E0
+mmc3_hi:  .byte $80, $A0, $A0, $C0, $C0
+mmc3_lo:  .byte $00, $00, $01, $00, $01
+mmc3_src: .byte 8, 9, 10, 11, 11
+
+; «lda #A / sta e_hi:e_lo» en (pp), que avanza.
+escritura:
+        ldy     #1
+        sta     (pp),y
+        dey
+        lda     #$A9                    ; lda #
+        sta     (pp),y
+        ldy     #2
+        lda     #$8D                    ; sta abs
+        sta     (pp),y
+        iny
+        lda     e_lo
+        sta     (pp),y
+        iny
+        lda     e_hi
+        sta     (pp),y
+        lda     pp
+        clc
+        adc     #5
+        sta     pp
+        rts
+
+salida_fin:
+        ldy     SS_Y
+        ldx     SS_X
+        lda     SS_A
+        jmp     ($FFFA)
+salida_fin_n = * - salida_fin
+
+firma_bloque: .byte "N8ST"
+
+        .segment "SSBSS"
+obj:        .res REGS_TAM       ; lo que se restaura
+r_reg:      .res SS_REG_TAM     ; SS_REG
+bufer:      .res 256            ; copiar
+textos:     .res SS_TXT_MAX     ; los del idioma del menú (instalar)
+msg:        .res 1              ; el mensaje (ST_*) y su ranura (0-3; $FF = sin cifra)
+msg_n:      .res 1
+area:       .res 1              ; la zona de sector_ptr (B_A o B_B)
+area_rest:  .res 1              ; la que se restaura
+apu_ok:     .res 1
+s_i:        .res 1
+s_x:        .res 1
+s_t:        .res 1
+cp_sb:      .res 1
+cp_sb2:     .res 1
+cp_sp:      .res 1
+cp_db:      .res 1
+cp_dp:      .res 1
+cp_n:       .res 1
+sc_6a:      .res 1
+sc_6b:      .res 1
+sc_5a:      .res 1
+sc_5b:      .res 1
+e_lo:       .res 1
+e_hi:       .res 1
+m_sel:      .res 1              ; menú: la opción elegida (0-3)
+m_i:        .res 1
+m_pad:      .res 1
+m_antes:    .res 1
+m_nuevo:    .res 1
+m_ocup:     .res 4
