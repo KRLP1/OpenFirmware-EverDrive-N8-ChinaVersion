@@ -1,7 +1,7 @@
 # Save states en el N8 China: viabilidad y diseño (issue #9)
 
-Estado: **fase 2 implementada y probada en los bancos** (2026-12-15; ver «Fase 2: lo implementado»; falta la consola). Fase 1
-hecha y probada en la NES y en la Famicom (2026-12-14). Fase 0 hecha (2026-12-14).
+Estado: **fase 2 hecha y probada en la NES y en la Famicom** (2026-12-15; ver «Fase 2: lo implementado»). Fase 1 hecha y
+probada (2026-12-14). Fase 0 hecha (2026-12-14).
 
 **Decisión del usuario (2026-12-11):**
 - Motor **en todos los RBF** (opción A2). Si un RBF pasa del **85 %** del EP2C5, se reparten sus mappers en otro RBF
@@ -364,8 +364,12 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
 - `n8_os_iface.v`: `ss_al_os` hace lo mismo que `map_reset` en los registros (modo OS, gancho a 0) sin parar M2.
 - MMC1: control, CHR 0, CHR 1, PRG, serie, cuenta. MMC3 (mapper 4): R0-R7, `$8000`, `$A000`, `$A001`, latch, IRQ activa,
   contador.
-- Ocupación (Quartus, 15-12): 100 **80 %**, 101 66 %, 102 68 %, 103 35 %, 104 56 %, 105 72 %, 106 79 %, 254 73 %; tiempos
-  bien (el 106, +1,06 ns de setup, como en la fase 1).
+- **DMA del DMC** (encontrado en la consola con SMB3, que se colgaba de vez en cuando en la NES): con muestras DPCM la DMA
+  puede caer en la lectura del vector del NMI; la CPU repite la lectura de `$FFFA`/`$FFFB` y en medio lee la muestra. VECTOR
+  ya no exige la secuencia exacta: sirve el vector cuantas veces se lea y pasa a SONDEO con el primer acceso a la M4K (una
+  escritura u 8 lecturas de otra cosa: no era el NMI).
+- Ocupación (Quartus, 15-12, con todo): 100 **80 %**, 101 65 %, 102 68 %, 103 35 %, 104 56 %, 105 72 %, 106 **80 %**,
+  254 73 %; tiempos bien (el 106, +1,19 ns de setup).
 
 ### OS
 - `ss.s` (overlay 4) prepara al lanzar (mappers 0, 1, 2, 3, 4, 7 y 155; sin 4 pantallas ni CHR de 512 KiB): el `.sst`, el
@@ -381,9 +385,34 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
 - Menú (Arriba+Select): título, «Guardar en la ranura N», «Cargar la ranura N», «Volver al juego», «Volver al menú del OS»,
   el estado de cada ranura (lee su sector 0) y la ayuda; ▲▼ eligen, ◀▶ cambian la ranura, A hace, B o Start vuelven.
 - Bloque versión 2 (un `.sst` de la versión 1 se ve vacío).
+- **Silencio** mientras dura el modo SS (`$4015 = 0` al entrar; al salir, el `$4015` espiado en la Famicom o `$0F` en la NES):
+  sin él, la última nota del juego se quedaba sonando con el menú o el mensaje (lo notó el usuario).
+- **Colores del tema del OS** (opc_bits bits 2-3, `temas` de principal.s): fondo y texto del tema, la opción elegida con el
+  color de la fila elegida y el título con el de la línea de información (paletas 1 y 2 por atributos). Lo pidió el usuario.
+- **Opciones**: A sobre «Save states» abre una página (como la de Volumen) con Guardar, Cargar y Menú; ◀▶ recorren
+  `ss_combos_tabla` (9 combinaciones; sin Select sola, Select+A ni Select+Start) saltándose las de las otras filas. N8OP
+  +19..+22.
 
 ### Pruebas
 - `tb_ss_motor` (fase 2: MMC1 con el serie a medias, CHR lineal y vista, MMC3 de 16 bytes y su pausa, volver al menú del OS,
   combinaciones), `make -C hdl sim` entero.
-- `probar_ss.py`: lo de la fase 1 más MMC1, MMC3, mensajes, menú (ranura 3, vacía, B, volver al menú del OS), un bloque de
-  la versión 1 y las combinaciones de N8OP.
+- `probar_ss.py` (73): lo de la fase 1 más MMC1, MMC3, mensajes, menú (ranura 3, vacía, B, volver al menú del OS), un
+  bloque de la versión 1, las combinaciones de N8OP, el silencio de la APU y los colores del tema. `probar_os.py` (798): la
+  página de Save states de Opciones.
+- **Consola (15-12-2026)**, con el Nano y la capturadora:
+  - Famicom: Mega Man 2 (MMC1) guarda y carga con las teclas y con el menú (ranura 3) y «Volver al menú del OS»; Mega Man 3
+    (MMC3) guarda en las ranuras 2 y 4 y carga la 2; el menú también sirve para salir de SMB3, que no lee el puerto de
+    expansión (donde va el Nano).
+  - NES: SMB3 (MMC3 con la barra de estado por IRQ y DPCM): guardar, cargar y menú, 20 seguidos sin colgarse tras el arreglo
+    de la DMA; Mega Man 2 (MMC1) carga en la NES una ranura guardada en la Famicom; silencio en el menú y la música vuelve;
+    tema azul en el menú; la página de Opciones con Select+B, Izquierda+Start e Izquierda+Select, que funcionan en el juego
+    (y la combinación vieja ya no). Las teclas se dejaron otra vez de fábrica.
+
+### Quedan / límites conocidos
+- Con clústeres de 64 KiB el `.sst` tiene 2 ranuras.
+- El contador de IRQ del MMC3 no se puede escribir: al cargar arranca con el latch (como mucho un fotograma raro).
+- La ranura elegida en el menú vale hasta el siguiente lanzamiento.
+- Las lecturas de `$4016` que repite la DMA del DMC pueden correr el byte del mando en el sondeo: no dispara nada (hacen
+  falta dos fotogramas iguales con la combinación exacta), pero puede hacer falta pulsar otra vez.
+- Fase 3: el resto de mappers del 100.RBF (VRC2/4, FME-7, Namco 108...) y medir el efecto de los 95 ciclos en juegos con el
+  NMI justo.
