@@ -242,13 +242,13 @@ Menú dentro del juego (ranuras 1-4, volver al menú), combinaciones elegibles (
 registros y repetir sus escrituras: el programa de salida de la M4K admite más), mensajes en vez de colores, y medir en la
 consola el efecto de los 95 ciclos en juegos con el NMI justo. Plan: «Plan de la fase 2», abajo.
 
-## Plan de la fase 2 (14-12-2026, PENDIENTE DE APROBACIÓN)
+## Plan de la fase 2 (14-12-2026, aprobado por el usuario: menú con Arriba+Select, mensajes de ~0,7 s)
 Objetivo: menú dentro del juego con las ranuras 1-4, combinaciones elegibles en Opciones, mensajes de texto en lugar de
 colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES y en la Famicom.
 
 ### 1. Uso (lo que ve el jugador)
 - **Tres combinaciones** (de fábrica): **Abajo+Start** guarda en la ranura actual, **Arriba+Start** carga de la ranura
-  actual, **Abajo+Select** abre el menú. Todas se cambian en Opciones (abajo). Disparan igual que en la fase 1 (segundo
+  actual, **Arriba+Select** abre el menú. Todas se cambian en Opciones (abajo). Disparan igual que en la fase 1 (segundo
   fotograma seguido con la combinación exacta; mantenerla no repite).
 - **Menú dentro del juego** (pantalla negra con texto, en el idioma del OS):
   ```
@@ -269,7 +269,7 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
 ### 2. FPGA
 **`ss_motor.v`**
 - **Combinaciones en registros**: tres bytes que el OS escribe al lanzar en `$43F9` (guardar), `$43FA` (cargar) y `$43FB`
-  (menú) (también en el modo OS; valen `$14`/`$18`/`$24` al configurar). Acción en `$43F8`: 1 guardar, 2 cargar, 3 menú.
+  (menú) (también en el modo OS; valen `$14`/`$18`/`$28` al configurar). Acción en `$43F8`: 1 guardar, 2 cargar, 3 menú.
 - **Registro de control `$43F7`** (solo en el modo SS): bit 0 = **vista de la fuente** (la PPU lee los patrones del banco
   127 de la CHR, donde el menú del OS deja su fuente de color 1, en `$0000` y en `$1000`, sin escribir); bit 7 = **al menú
   del OS** (pide a `n8_os_iface` el mismo reset del mapper que el RESET largo: modo OS sin parar M2; el OS entra luego por
