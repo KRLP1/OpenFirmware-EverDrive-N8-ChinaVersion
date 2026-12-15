@@ -548,6 +548,9 @@ ss_entrada:
         lda     #0
         sta     PPUCTRL                 ; sin NMI
         sta     PPUMASK                 ; pantalla apagada
+        bit     PPUSTATUS               ; w = 0: el juego puede estar a mitad de un par $2005/$2006 (Battletoads); si no, la
+                                        ; primera escritura de $2006 haría de segunda y todo se leería corrido (el espía
+                                        ; guardó w y la salida lo repone)
         lda     #REG_RAM                ; (sin RAM: solo A y X)
         sta     REG_SEL
         lda     #8

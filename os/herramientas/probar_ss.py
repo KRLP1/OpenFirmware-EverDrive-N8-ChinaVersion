@@ -68,7 +68,7 @@ def ensamblar(prog, org):
     return out, dirs
 
 # Reset: PRG-RAM $6000 = $11, CHR-RAM $0000 = $22, nametables $2000 = $33 y $2400 = $44, paleta $3F01 = $16, OAM 0 = $55,
-# APU $4003 = $5A, scroll, pantalla y NMI. Bucle: inc $10. NMI: lee el mando en $11 (strobe y 8 lecturas), inc $12 y $6001 = $12.
+# APU $4003 = $5A, scroll, pantalla y NMI, y un $2005 suelto (w = 1 en cada NMI). Bucle: inc $10. NMI: lee el mando en $11 (strobe y 8 lecturas), inc $12 y $6001 = $12.
 PROG = [
     'reset:', 0x78, 0xD8, 0xA2, 0xFF, 0x9A, 0xA9, 0x00, 0x8D, 0x00, 0x20, 0x8D, 0x01, 0x20,
     0xA9, 0x11, 0x8D, 0x00, 0x60,
@@ -80,6 +80,7 @@ PROG = [
     0xA9, 0x5A, 0x8D, 0x03, 0x40, 0xA9, 0x40, 0x8D, 0x17, 0x40,
     0xA9, 0x00, 0x8D, 0x05, 0x20, 0xA9, 0x08, 0x8D, 0x05, 0x20,
     0xA9, 0x1E, 0x8D, 0x01, 0x20, 0xA9, 0x81, 0x8D, 0x00, 0x20,
+    0xA9, 0x00, 0x8D, 0x05, 0x20,            # una escritura de $2005 suelta: el NMI llega con w = 1 (como Battletoads)
     'bucle:', 0xE6, 0x10, 0x4C, '<bucle', '>bucle',
     'nmi:', 0x48, 0x8A, 0x48,
     0xA9, 0x01, 0x8D, 0x16, 0x40, 0xA9, 0x00, 0x8D, 0x16, 0x40, 0xA2, 0x08,
@@ -247,8 +248,8 @@ comprobar(sst[0xA00] == 0x33 and sst[0xA00 + 0x400] == 0x44 and sst[0x2000] == 0
           'guardar: nametables (las dos páginas), CHR-RAM y PRG-RAM en el bloque')
 comprobar(cab[32 + 1] == 0x16 and sst[0x100] == 0x55 and cab[64 + 3] == 0x5A and cab[64 + 0x17] == 0x40,
           'guardar: paleta, OAM y APU espiada ($4003, $4017) en el bloque')
-comprobar(cab[23] == 0x81 and cab[24] == 0x1E and cab[20] == 0x20 and cab[21] == 0x04 and cab[22] == 0,
-          f'guardar: $2000, $2001 y el scroll espiados (t = $0420, x = 0, w = 0) ({cab[16:26].hex()})')
+comprobar(cab[23] == 0x81 and cab[24] == 0x1E and cab[20] == 0x20 and cab[21] == 0x04 and cab[22] == 0x80,
+          f'guardar: $2000, $2001 y el scroll espiados (t = $0420, x = 0, w = 1) ({cab[16:26].hex()})')
 comprobar(bloque_ram(m)[:0x6000] == sst[:0x6000], 'guardar: la copia de la PRG-RAM (bancos 9-11) es la del archivo')
 comprobar(m.ss_os is False and m.ss_est == 0 and m.ppu_ctrl == 0x81 and m.ppu_mask == 0x1E and m.cpu.pc >= 0xC000,
           f'guardar: de vuelta en el juego, con $2000/$2001 como estaban (pc {m.cpu.pc:04X})')
@@ -269,8 +270,8 @@ comprobar(m.pal[1] == 0x16 and m.oam[0] == 0x55 and m.ram[0x300] == ram_antes[0x
           'cargar: paleta, OAM y RAM de la consola como al guardar')
 comprobar(m.ram[0x12] == (g12 + 1) & 0xFF,
           f'cargar: el NMI del juego sigue desde el punto guardado (contador {m.ram[0x12]:02X} = el guardado + 1)')
-comprobar(m.ppu_ctrl == 0x81 and m.ppu_mask == 0x1E and not m.ss_os and m.cpu.pc >= 0xC000,
-          'cargar: de vuelta en el juego con $2000/$2001 del bloque')
+comprobar(m.ppu_ctrl == 0x81 and m.ppu_mask == 0x1E and not m.ss_os and m.cpu.pc >= 0xC000 and m.ppu_latch == 1,
+          'cargar: de vuelta en el juego con $2000/$2001 del bloque y w = 1 como estaba')
 fotogramas(m, 3)
 comprobar(m.ram[0x12] == (g12 + 3) & 0xFF and m.ram[0x11] == 0, f'cargar: el juego sigue corriendo ({m.ram[0x12]:02X})')
 

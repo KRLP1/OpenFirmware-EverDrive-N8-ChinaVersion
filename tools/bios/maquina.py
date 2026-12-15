@@ -347,6 +347,8 @@ class Maquina:
             elif r == 4:
                 self.oam[self.oam_dir] = v
                 self.oam_dir = (self.oam_dir + 1) & 0xFF
+            elif r == 5:
+                self.ppu_latch ^= 1                          # $2005 y $2006 comparten el conmutador w (como la PPU)
             elif r == 6:
                 if self.ppu_latch == 0:
                     self.ppu_addr = (self.ppu_addr & 0xFF) | ((v & 0x3F) << 8)
