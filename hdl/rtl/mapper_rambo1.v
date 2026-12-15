@@ -21,6 +21,8 @@
 // que es la referencia del banco de pruebas. Todas las salidas son activo-alto.
 
 module mapper_rambo1 (
+    input  wire        pausa,      // save states: modo SS (el OS lee la VRAM): contadores de IRQ quietos
+    output wire [127:0] sst,       // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (tools/bios/ss_mapas.py)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -124,7 +126,7 @@ module mapper_rambo1 (
     // ------------------------------------------------ IRQ (dominio clk)
     wire a12_clk, m2_fall;
     a12_filter #(.LOW_M2(11), .W(4)) flt (
-        .clk(clk), .m2(m2), .a12(ppu_a[12]), .a12_clk(a12_clk), .m2_fall(m2_fall));
+        .clk(clk), .m2(m2), .a12(ppu_a[12] && !pausa), .a12_clk(a12_clk), .m2_fall(m2_fall));
 
     reg [2:0] c001_s = 3'd0;
     reg [1:0] en_s = 2'd0, cyc_s = 2'd0;
@@ -150,7 +152,7 @@ module mapper_rambo1 (
                 t_rel  = 1'b1;
                 mode_q <= cyc_s[1];
             end
-            if (m2_fall) begin
+            if (m2_fall && !pausa) begin
                 if (t_delay != 2'd0) begin
                     t_delay = t_delay - 2'd1;
                     if (t_delay == 2'd0) t_pend = 1'b1;
@@ -178,5 +180,8 @@ module mapper_rambo1 (
         end
     end
     assign irq = pending;
+
+    assign sst = {6'd0, irq_en, cyc_mode, irq_latch, 7'd0, mir_h, sel, sel[7:5], 5'd0, 2'd0, r15, r9, r8, 2'd0, r7, 2'd0, r6,
+                  r5, r4, r3, r2, r1, r0};
 
 endmodule

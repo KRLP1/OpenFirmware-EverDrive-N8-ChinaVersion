@@ -33,6 +33,8 @@
 // que es la referencia del banco de pruebas. Todas las salidas son activo-alto.
 
 module mapper_bandaifcg (
+    input  wire        pausa,      // save states: modo SS (el OS lee la VRAM): contadores de IRQ quietos
+    output wire [127:0] sst,       // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (tools/bios/ss_mapas.py)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -119,7 +121,7 @@ module mapper_bandaifcg (
                     default: chr[cpu_a[2:0]] <= cpu_d;
                 endcase
             end
-            if (t_en) begin
+            if (t_en && !pausa) begin
                 if (t_cnt == 16'd0) t_pend = 1'b1;
                 t_cnt = t_cnt - 16'd1;
             end
@@ -173,5 +175,8 @@ module mapper_bandaifcg (
     wire sel_os = win_os && cpu_rw;
     assign cpu_doe  = (sel_os && m2) ? 8'hFF : rd6 ? 8'h18 : 8'h00;   // D4 EEPROM, D3 = 0
     assign cpu_dout = sel_os ? (!cpu_a[8] ? e_q : cpu_a[7] ? 8'hA5 : x_q) : {3'b000, sda_out, 4'b0000};
+
+    assign sst = {2'd0, sram_en, 5'd0, rl, cnt, 7'd0, irq_en, 6'd0, mir, 4'd0, prg,
+                  chr[7], chr[6], chr[5], chr[4], chr[3], chr[2], chr[1], chr[0]};
 
 endmodule

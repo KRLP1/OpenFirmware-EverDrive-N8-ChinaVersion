@@ -16,6 +16,10 @@
 // Las entradas wr_* son decodificaciones combinacionales del ciclo actual (válidas en la bajada).
 
 module vrc_irq (
+    output wire [7:0] ex_reload,   // save states: la recarga, {modo ciclo, activa, activa tras reconocer} y el contador
+    output wire [2:0] ex_ctl,
+    output wire [7:0] ex_cnt,
+    input  wire       pausa,       // save states: modo SS: el contador no cuenta
     input  wire       m2,
     input  wire       rst,
     input  wire       wr_lat_lo,   // nibble bajo de la recarga (VRC4)
@@ -53,7 +57,7 @@ module vrc_irq (
             // 2) pulso del contador (inicio del ciclo siguiente). Un solo sumador (optimizado el 2026-11-05):
             //    presc - 3 y, si llega a <= 0 (o en modo ciclo), + 341 a la vez: presc + 338. Misma
             //    aritmética de 11 bits que antes.
-            if (t_en) begin
+            if (t_en && !pausa) begin
                 if (t_cycle || t_presc <= 11'sd3) begin
                     if (t_cnt == 8'hFF) begin t_cnt = reload; t_pend = 1'b1; end
                     else t_cnt = t_cnt + 8'd1;
@@ -66,5 +70,9 @@ module vrc_irq (
     end
 
     assign irq = pend;
+    // save states: lo que exporta el mapper (VRC4)
+    assign ex_reload = reload;
+    assign ex_ctl = {cycle, en, en_ack};
+    assign ex_cnt = cnt;
 
 endmodule

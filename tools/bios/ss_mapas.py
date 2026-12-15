@@ -16,10 +16,13 @@ Una tabla es una lista de entradas:
   ('si', i, mascara)   si (byte i & mascara) == 0, se salta la entrada siguiente.
 Codificación para el OS (3 bytes por entrada): escribir = dir alta, dir baja, origen ($00-$0F byte, $10-$1F nibble alto,
 $40-$7F constante, $80-$8F byte | dir baja); condición = $00, máscara, byte.
-`especial`: lo que el residente hace además, después de la tabla: 0 nada, 1 MMC1 (el serie), 2 MMC3 (R0-R7 y lo demás).
+`especial`: lo que el residente hace además, después de la tabla: 0 nada, 1 MMC1 (el serie), 2 MMC3 (R0-R7 y lo demás);
+3 MMC2/MMC4: al restaurar (también tras guardar) lee por $2007 $0FD8/$0FE8 y $1FD8/$1FE8 para dejar los latches como
+estaban (los mueven las lecturas de la PPU del modo SS).
+`sin_comparar`: bytes exportados que cambian solos (contadores de IRQ): ni el banco ni las pruebas los comparan.
 """
 
-ESP_NADA, ESP_MMC1, ESP_MMC3 = 0, 1, 2
+ESP_NADA, ESP_MMC1, ESP_MMC3, ESP_MMC2 = 0, 1, 2, 3
 
 
 def _rom(a):
@@ -34,6 +37,7 @@ class Mapa:
     """Un mapper: estado, escrituras de la CPU (dirección de 16 bits) y exportación (16 bytes; None = no se compara)."""
     numeros = ()
     especial = ESP_NADA
+    sin_comparar = ()
 
     def __init__(self, mapper, cfg=0, sub=0):
         self.m, self.cfg, self.sub = mapper, cfg, sub
@@ -51,6 +55,9 @@ class Mapa:
     def exportar(self):
         b = list(self.bytes())
         return b + [0] * (16 - len(b))
+
+    def ppu_leer(self, a):
+        """Una lectura de la PPU (solo la ven los latches del MMC2/MMC4)."""
 
     @staticmethod
     def tabla(mapper):
@@ -139,6 +146,7 @@ class MMC3(Mapa):
     13 contador (informativo), 14 el registro de fuera (37, 47, 115, 189), 15 CHR A18 del 115."""
     numeros = (4, 118, 37, 47, 115, 189)
     especial = ESP_MMC3
+    sin_comparar = (13,)
 
     def reiniciar(self):
         self.r = [0, 2, 4, 5, 6, 7, 0, 1, 0, 0, 0, 0, 0]
@@ -174,7 +182,7 @@ class MMC3(Mapa):
             r[12] = k & 1
 
     def bytes(self):
-        return [x & 0xFF for x in self.r] + [None, self.ext, self.ext_chr]
+        return [x & 0xFF for x in self.r] + [0, self.ext, self.ext_chr]
 
     @staticmethod
     def tabla(mapper):
@@ -459,9 +467,374 @@ class Taito33(Mapa):
         return t
 
 
+# ----------------------------------------------------------------------------------------------- fase 3b
+class MMC2(Mapa):
+    """9 (MMC2) y 10 (MMC4): PRG, CHR FD/FE izquierda y derecha, espejo y los latches (bit 0 izquierdo, bit 1 derecho)."""
+    numeros = (9, 10)
+    especial = ESP_MMC2
+
+    def reiniciar(self):
+        self.r = [0] * 5
+        self.mir = 0 if self.cfg & 1 else 1
+        self.ll = self.lr = 1
+
+    def escribir(self, a, v):
+        if _rom(a):
+            p = (a >> 12) & 7
+            if p == 2:
+                self.r[0] = v & 15
+            elif 3 <= p <= 6:
+                self.r[p - 2] = v & 31
+            elif p == 7:
+                self.mir = v & 1
+
+    def ppu_leer(self, a):
+        a &= 0x3FFF
+        if (a == 0x0FD8) if self.m == 9 else (a >> 3 == 0x1FB):
+            self.ll = 0
+        if (a == 0x0FE8) if self.m == 9 else (a >> 3 == 0x1FD):
+            self.ll = 1
+        if a >> 3 == 0x3FB:
+            self.lr = 0
+        if a >> 3 == 0x3FD:
+            self.lr = 1
+
+    def bytes(self):
+        return self.r + [self.mir, self.lr << 1 | self.ll]
+
+    @staticmethod
+    def tabla(mapper):
+        return [('w', 0xA000 + 0x1000 * i, ('b', i)) for i in range(6)]
+
+
+VRC_LINEAS = {21: (0x42, 0x84), 22: (0x02, 0x01), 23: (0x05, 0x0A), 25: (0x0A, 0x05)}   # (A0, A1) de cada mapper
+
+
+class VRC24(Mapa):
+    """21, 22, 23, 25. 0 PRG 0, 1 PRG 1, 2 modo PRG (D1), 3 espejo, 4-11 CHR (nibble alto | bajo), 12 recarga, 13 control
+    ({ciclo, activa, activa tras reconocer}), 14 contador. La tabla escribe en las dos líneas de cada variante a la vez
+    (sirve con submapper 0, que mira las dos, y con los otros)."""
+    numeros = (21, 22, 23, 25)
+    sin_comparar = (14,)
+
+    def reiniciar(self):
+        self.p0 = self.p1 = self.mode = 0
+        self.mir = 0 if self.cfg & 1 else 1
+        self.lo, self.hi = [0] * 8, [0] * 8
+        self.reload = self.cnt = self.en = self.en_ack = self.cyc = 0
+
+    def lineas(self, a):
+        m, sm = self.m, self.sub
+        b = lambda n: (a >> n) & 1
+        if m == 21:
+            return ((b(1) | b(6)) if sm == 0 else b(6) if sm == 2 else b(1),
+                    (b(2) | b(7)) if sm == 0 else b(7) if sm == 2 else b(2))
+        if m == 23:
+            return ((b(0) | b(2)) if sm == 0 else b(2) if sm == 2 else b(0),
+                    (b(1) | b(3)) if sm == 0 else b(3) if sm == 2 else b(1))
+        if m == 25:
+            return ((b(1) | b(3)) if sm == 0 else b(3) if sm == 2 else b(1),
+                    (b(0) | b(2)) if sm == 0 else b(2) if sm == 2 else b(0))
+        return b(1), b(0)
+
+    def escribir(self, a, v):
+        if not _rom(a):
+            return
+        m, sm = self.m, self.sub
+        vrc2x = sm != 0 and m in (23, 25) and sm == 3
+        prg_mode = not vrc2x and ((m in (21, 25)) if sm == 0 else (m in (21, 23, 25)))
+        irq = m != 22 and not vrc2x
+        a0, a1 = self.lineas(a)
+        p = (a >> 12) & 7
+        if p == 0:
+            self.p0 = v & 31
+        elif p == 1:
+            if not a1 or not prg_mode:
+                self.mir = (v & 1) if (m == 22 or vrc2x) else v & 3
+            else:
+                self.mode = (v >> 1) & 1
+        elif p == 2:
+            self.p1 = v & 31
+        elif p == 7:
+            if irq:
+                k = a1 << 1 | a0
+                if k == 0:
+                    self.reload = (self.reload & 0xF0) | (v & 15)
+                elif k == 1:
+                    self.reload = (self.reload & 15) | (v & 15) << 4
+                elif k == 2:
+                    self.en_ack, self.en, self.cyc = v & 1, (v >> 1) & 1, (v >> 2) & 1
+                    if v & 2:
+                        self.cnt = self.reload
+                else:
+                    self.en = self.en_ack
+        else:
+            i = ((p + 1) & 3) << 1 | a1
+            if a0:
+                self.hi[i] = v & 15
+            else:
+                self.lo[i] = v & 15
+
+    def bytes(self):
+        return ([self.p0, self.p1, self.mode << 1, self.mir] + [self.hi[i] << 4 | self.lo[i] for i in range(8)] +
+                [self.reload, self.cyc << 2 | self.en << 1 | self.en_ack, self.cnt])
+
+    @staticmethod
+    def tabla(mapper):
+        l0, l1 = VRC_LINEAS[mapper]
+        t = [('w', 0x8000, ('b', 0)), ('w', 0x9000 | l1, ('b', 2)), ('w', 0x9000, ('b', 3)), ('w', 0xA000, ('b', 1))]
+        for i in range(8):
+            d = 0xB000 + 0x1000 * (i >> 1) + (l1 if i & 1 else 0)
+            t += [('w', d, ('b', 4 + i)), ('w', d | l0, ('n', 4 + i))]
+        if mapper != 22:
+            t += [('w', 0xF000, ('b', 12)), ('w', 0xF000 | l0, ('n', 12)), ('w', 0xF000 | l1, ('b', 13))]
+        return t
+
+
+class SS88006(Mapa):
+    """18. 0-2 PRG, 3-10 CHR, 11-12 recarga, 13-14 contador, 15 {espejo (bits 5-4), tamaño (bits 3-1), IRQ activa}.
+    Contador exacto: se escribe como recarga, $F000 lo carga y luego la recarga de verdad."""
+    numeros = (18,)
+    sin_comparar = (13, 14)
+
+    def reiniciar(self):
+        self.prg = [0] * 3
+        self.chr = [0] * 8
+        self.rl = [0] * 4
+        self.cnt = self.size = self.en = 0
+        self.mir = 1 if self.cfg & 1 else 0
+
+    def escribir(self, a, v):
+        if not _rom(a):
+            return
+        pg, a10, n = (a >> 12) & 7, a & 3, v & 15
+        def nib(x, hi):
+            return (x & 0x0F) | n << 4 if hi else (x & 0xF0) | n
+        if pg == 0:
+            i = a10 >> 1
+            self.prg[i] = nib(self.prg[i], a10 & 1)
+        elif pg == 1:
+            if not a10 & 2:
+                self.prg[2] = nib(self.prg[2], a10 & 1)
+        elif pg == 6:
+            self.rl[a10] = n
+        elif pg == 7:
+            if a10 == 0:
+                self.cnt = self.rl[3] << 12 | self.rl[2] << 8 | self.rl[1] << 4 | self.rl[0]
+            elif a10 == 1:
+                self.en = v & 1
+                self.size = 3 if v & 8 else 2 if v & 4 else 1 if v & 2 else 0
+            elif a10 == 2:
+                self.mir = v & 3
+        else:
+            i = ((pg - 2) << 1) | (a10 >> 1)
+            self.chr[i] = nib(self.chr[i], a10 & 1)
+
+    def bytes(self):
+        ctl = self.mir << 4 | (1 << self.size if self.size else 0) | self.en
+        return self.prg + self.chr + [self.rl[1] << 4 | self.rl[0], self.rl[3] << 4 | self.rl[2],
+                                      self.cnt & 0xFF, self.cnt >> 8, ctl]
+
+    @staticmethod
+    def tabla(mapper):
+        t = []
+        for i, d in enumerate((0x8000, 0x8002, 0x9000)):
+            t += [('w', d, ('b', i)), ('w', d + 1, ('n', i))]
+        for i in range(8):
+            d = 0xA000 + 0x1000 * (i >> 1) + 2 * (i & 1)
+            t += [('w', d, ('b', 3 + i)), ('w', d + 1, ('n', 3 + i))]
+        t += [('w', 0xE000, ('b', 13)), ('w', 0xE001, ('n', 13)), ('w', 0xE002, ('b', 14)), ('w', 0xE003, ('n', 14)),
+              ('w', 0xF000, ('k', 0)),
+              ('w', 0xE000, ('b', 11)), ('w', 0xE001, ('n', 11)), ('w', 0xE002, ('b', 12)), ('w', 0xE003, ('n', 12)),
+              ('w', 0xF001, ('b', 15)), ('w', 0xF002, ('n', 15))]
+        return t
+
+
+class FME7(Mapa):
+    """69. 0-7 CHR, 8 $6000, 9-11 PRG, 12 {comando, espejo}, 13 {contador activo, IRQ activa}, 14-15 contador (exacto)."""
+    numeros = (69,)
+    sin_comparar = (14, 15)
+
+    def reiniciar(self):
+        self.cmd = 0
+        self.r = [0] * 12            # 0-7 CHR, 8 $6000, 9-11 PRG
+        self.mir = 0 if self.cfg & 1 else 1
+        self.ien = self.cen = self.cnt = 0
+
+    def escribir(self, a, v):
+        if 0x8000 <= a < 0xA000:
+            self.cmd = v & 15
+        elif 0xA000 <= a < 0xC000:
+            c = self.cmd
+            if c < 9:
+                self.r[c] = v
+            elif c < 12:
+                self.r[c] = v & 0x3F
+            elif c == 12:
+                self.mir = v & 3
+            elif c == 13:
+                self.ien, self.cen = v & 1, v >> 7
+            elif c == 14:
+                self.cnt = (self.cnt & 0xFF00) | v
+            else:
+                self.cnt = (self.cnt & 0xFF) | v << 8
+
+    def bytes(self):
+        return self.r + [self.cmd << 4 | self.mir, self.cen << 7 | self.ien, self.cnt & 0xFF, self.cnt >> 8]
+
+    @staticmethod
+    def tabla(mapper):
+        t = []
+        for c in list(range(13)) + [14, 15, 13]:
+            t += [('w', 0x8000, ('k', c)), ('w', 0xA000, ('b', c))]
+        return t + [('w', 0x8000, ('n', 12))]
+
+
+class Namco210(Mapa):
+    """210 (175 y 340). 0-7 CHR, 8 {es 175, RAM escribible}, 9 $E000, 10 $E000 con el espejo del 340 si ya se usó, 11-12
+    PRG 1-2."""
+    numeros = (210,)
+
+    def reiniciar(self):
+        self.chr = [0] * 8
+        self.p = [0] * 3
+        self.is175 = self.is340 = self.we = self.mir = 0
+
+    def escribir(self, a, v):
+        if not _rom(a):
+            return
+        if a < 0xC000:
+            self.chr[(a >> 11) & 7] = v
+            return
+        k = (a >> 11) & 7
+        if k == 0:
+            self.is175, self.we = 1, v & 1
+        elif k == 4:
+            self.p[0], self.mir = v & 0x3F, v >> 6
+            if self.mir:
+                self.is340 = 1
+        elif k == 5:
+            self.p[1] = v & 0x3F
+        elif k == 6:
+            self.p[2] = v & 0x3F
+
+    def bytes(self):
+        m2 = 1 if self.is340 and self.mir == 0 else self.mir
+        return self.chr + [self.is175 << 7 | self.we, self.mir << 6 | self.p[0], m2 << 6 | self.p[0], self.p[1], self.p[2]]
+
+    @staticmethod
+    def tabla(mapper):
+        return ([('w', 0x8000 + 0x800 * i, ('b', i)) for i in range(8)] +
+                [('si', 8, 0x80), ('w', 0xC000, ('b', 8)), ('w', 0xE000, ('b', 10)), ('w', 0xE000, ('b', 9)),
+                 ('w', 0xE800, ('b', 11)), ('w', 0xF000, ('b', 12))])
+
+
+class BandaiFCG(Mapa):
+    """16 y 153 (103.RBF). 0-7 CHR, 8 PRG, 9 espejo, 10 IRQ activa, 11-12 contador, 13-14 recarga, 15 SRAM del 153 (D5).
+    Todo por $8000 (LZ93D50): el contador se escribe como recarga y $800A lo carga (exacto también en los FCG-1/2)."""
+    numeros = (16, 153)
+    sin_comparar = (11, 12)
+
+    def reiniciar(self):
+        self.chr = [0] * 8
+        self.prg = self.en = self.cnt = self.rl = 0
+        self.mir = 0 if self.cfg & 1 else 1
+        self.sram = 1
+
+    def escribir(self, a, v):
+        if not (_rom(a) or (self.m == 16 and _w6000(a))):
+            return
+        fcg = a < 0x8000
+        k = a & 15
+        if k < 8:
+            self.chr[k] = v
+        elif k == 8:
+            self.prg = v & 15
+        elif k == 9:
+            self.mir = v & 3
+        elif k == 10:
+            self.en = v & 1
+            if not fcg:
+                self.cnt = self.rl
+        elif k == 11:
+            if fcg:
+                self.cnt = (self.cnt & 0xFF00) | v
+            else:
+                self.rl = (self.rl & 0xFF00) | v
+        elif k == 12:
+            if fcg:
+                self.cnt = (self.cnt & 0xFF) | v << 8
+            else:
+                self.rl = (self.rl & 0xFF) | v << 8
+        elif k == 13 and self.m == 153:
+            self.sram = (v >> 5) & 1
+
+    def bytes(self):
+        return self.chr + [self.prg, self.mir, self.en, self.cnt & 0xFF, self.cnt >> 8, self.rl & 0xFF, self.rl >> 8,
+                           self.sram << 5]
+
+    @staticmethod
+    def tabla(mapper):
+        t = [('w', 0x8000 + i, ('b', i)) for i in range(10)]
+        t += [('w', 0x800B, ('b', 11)), ('w', 0x800C, ('b', 12)), ('w', 0x800A, ('b', 10)),
+              ('w', 0x800B, ('b', 13)), ('w', 0x800C, ('b', 14))]
+        if mapper == 153:
+            t.append(('w', 0x800D, ('b', 15)))
+        return t
+
+
+class RAMBO1(Mapa):
+    """64 y 158 (101.RBF). 0-9 R0-R9, 10 R15, 11 $8000 con los bits de modo (7-5), 12 $8000, 13 espejo, 14 latch,
+    15 {IRQ activa, modo ciclo}."""
+    numeros = (64, 158)
+
+    def reiniciar(self):
+        self.r = [0] * 11
+        self.sel = 0
+        self.mir = 0 if self.cfg & 1 else 1
+        self.latch = self.en = self.cyc = 0
+
+    def escribir(self, a, v):
+        if not _rom(a):
+            return
+        k = ((a >> 12) & 6) | (a & 1)
+        if k == 0:
+            self.sel = v
+        elif k == 1:
+            s = self.sel & 15
+            if s < 6 or s in (8, 9):
+                self.r[s] = v
+            elif s in (6, 7):
+                self.r[s] = v & 0x3F
+            elif s == 15:
+                self.r[10] = v & 0x3F
+        elif k == 2:
+            self.mir = v & 1
+        elif k == 4:
+            self.latch = v
+        elif k == 5:
+            self.cyc = v & 1
+        elif k == 6:
+            self.en = 0
+        elif k == 7:
+            self.en = 1
+
+    def bytes(self):
+        return self.r + [self.sel & 0xE0, self.sel, self.mir, self.latch, self.en << 1 | self.cyc]
+
+    @staticmethod
+    def tabla(mapper):
+        t = []
+        for i, x in [(i, i) for i in range(10)] + [(15, 10)]:
+            t += [('w', 0x8000 | i, ('o', 11)), ('w', 0x8001, ('b', x))]
+        return t + [('w', 0x8000, ('b', 12)), ('w', 0xA000, ('b', 13)), ('w', 0xC000, ('b', 14)), ('w', 0xC001, ('b', 15)),
+                    ('w', 0xE000, ('k', 0)), ('si', 15, 2), ('w', 0xE001, ('k', 0))]
+
+
 FAMILIAS = [UxROM, CNROM, AxROM, MMC1, MMC3,
             ColorDreams, GxROM, Nina03, HES, Jaleco87, Sachen148, Bandai152, Sunsoft1, Jaleco86, Jaleco140, Bandai70,
-            Camerica, Quattro, BNROM, Namco108, Taito33]
+            Camerica, Quattro, BNROM, Namco108, Taito33,
+            MMC2, VRC24, SS88006, FME7, Namco210, BandaiFCG, RAMBO1]
 
 ADMITIDOS = {0: None}
 for _f in FAMILIAS:
@@ -550,6 +923,20 @@ def escrituras_especial(mapper, b):
         out += [(0x8000, b[8]), (0xA000, b[9]), (0xA001, b[10]), (0xC000, b[11]), (0xC001, b[11]),
                 (0xE000 | (b[12] & 1), b[12] & 1)]
     return out
+
+
+def lecturas_ppu(mapper, b):
+    """Las lecturas de la PPU ($2006/$2007) con que el residente deja los latches del MMC2/MMC4 como estaban."""
+    if especial(mapper) != ESP_MMC2:
+        return []
+    return [0x0FE8 if b[6] & 1 else 0x0FD8, 0x1FE8 if b[6] & 2 else 0x1FD8]
+
+
+def comparables(mapper, b):
+    """Los bytes exportados que se comparan (sin los contadores que cambian solos)."""
+    f = ADMITIDOS.get(mapper)
+    fuera = f.sin_comparar if f else ()
+    return [x for i, x in enumerate(b) if i not in fuera]
 
 
 def reponer(mapper, b):

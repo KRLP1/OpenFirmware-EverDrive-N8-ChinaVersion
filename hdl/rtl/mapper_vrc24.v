@@ -30,6 +30,8 @@
 // que es la referencia del banco de pruebas. Todas las salidas son activo-alto.
 
 module mapper_vrc24 (
+    input  wire        pausa,      // save states: modo SS (el OS lee la VRAM): contadores de IRQ quietos
+    output wire [127:0] sst,       // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (tools/bios/ss_mapas.py)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -119,7 +121,10 @@ module mapper_vrc24 (
     // ------------------------------------------------ IRQ ($F000-$F003; el 22 no tiene)
     wire irq_wr = HAS_IRQ && rom_wr && (page == 3'd7);
     wire irq_pend;
+    wire [7:0] x_reload, x_cnt;
+    wire [2:0] x_ctl;
     vrc_irq virq (
+        .pausa(pausa), .ex_reload(x_reload), .ex_ctl(x_ctl), .ex_cnt(x_cnt),
         .m2(m2), .rst(rst),
         .wr_lat_lo(irq_wr && {a1, a0} == 2'd0), .wr_lat_hi(irq_wr && {a1, a0} == 2'd1),
         .wr_lat(1'b0),
@@ -160,5 +165,9 @@ module mapper_vrc24 (
     // mirroring: 0 vertical, 1 horizontal, 2 pantalla A, 3 pantalla B
     assign ciram_a10 = (mir == 2'd0) ? ppu_a[10] : (mir == 2'd1) ? ppu_a[11] : mir[0];
     assign irq = irq_pend;
+
+    assign sst = {8'd0, x_cnt, 5'd0, x_ctl, x_reload, chr_hi[7][3:0], chr_lo[7], chr_hi[6][3:0], chr_lo[6], chr_hi[5][3:0], chr_lo[5],
+                  chr_hi[4][3:0], chr_lo[4], chr_hi[3][3:0], chr_lo[3], chr_hi[2][3:0], chr_lo[2], chr_hi[1][3:0], chr_lo[1],
+                  chr_hi[0][3:0], chr_lo[0], 6'd0, mir, 6'd0, prg_mode, 1'b0, 3'd0, prg1, 3'd0, prg0};
 
 endmodule

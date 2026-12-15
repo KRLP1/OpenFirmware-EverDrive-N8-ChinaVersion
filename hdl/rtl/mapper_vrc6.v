@@ -77,6 +77,7 @@ module mapper_vrc6 (
     // ------------------------------------------------ IRQ
     wire irq_wr = rom_wr && (page == 3'd7);
     vrc_irq virq (
+        .pausa(1'b0), .ex_reload(), .ex_ctl(), .ex_cnt(),
         .m2(m2), .rst(rst), .wr_lat_lo(1'b0), .wr_lat_hi(1'b0),
         .wr_lat(irq_wr && {a1, a0} == 2'd0), .wr_ctrl(irq_wr && {a1, a0} == 2'd1),
         .wr_ack(irq_wr && {a1, a0} == 2'd2), .d(cpu_d), .irq(irq));

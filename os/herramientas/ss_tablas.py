@@ -24,7 +24,7 @@ def main():
         assert t[1] <= MAX_ENTRADAS, m
         # lo más que escribe: todas las entradas de escritura y lo especial (con el serie del MMC1 a medias: 4 bits)
         n = sum(1 for e in ss_mapas.tabla(m) if e[0] == 'w')
-        n += {ss_mapas.ESP_NADA: 0, ss_mapas.ESP_MMC1: 25, ss_mapas.ESP_MMC3: 22}[t[0]]
+        n += {ss_mapas.ESP_NADA: 0, ss_mapas.ESP_MMC1: 25, ss_mapas.ESP_MMC3: 22, ss_mapas.ESP_MMC2: 0}[t[0]]
         assert n <= MAX_ESCRITURAS, 'el mapper %d escribe %d veces' % (m, n)
         if t not in tablas:
             tablas.append(t)

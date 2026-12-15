@@ -450,13 +450,16 @@ for n in FASE3 + ['79n']:
     def azar(k):
         for _ in range(k):
             a_, msk = rnd.choice(gen_ss_mapas.DIRS[n])
+            if a_ == 'P':                       # una lectura de la PPU (los latches del MMC2/MMC4)
+                m.mapa.ppu_leer(msk)
+                continue
             v_ = rnd.randrange(256) & (0xFF if msk is None else msk)
             m.mapper_escribir(a_, v_)
     azar(60)
     guardado = m.mapa.exportar()
     fotogramas(m, 5)
     pulsar(m, 0x14)
-    igual = lambda: [x for x in m.mapa.exportar() if x is not None] == [x for x in guardado if x is not None]
+    igual = lambda: ss_mapas.comparables(n, m.mapa.exportar()) == ss_mapas.comparables(n, guardado)
     ok1 = igual()
     azar(40)
     fotogramas(m, 5)
@@ -571,6 +574,25 @@ m.arrancar_bios(); n8op(m); n8op_teclas(m, 1, 1, 5)          # dos iguales: de f
 m.correr(2_500_000, nmi_cada=9000)
 lanzar(m, 'JUEGO')
 comprobar(m.ss_combos == [0x14, 0x18, 0x28], f'N8OP con dos teclas iguales: las de fábrica ({m.ss_combos})')
+# issue #32: guardar y cargar desactivadas (índice 9 = $FF, que no se puede pulsar); el menú sigue
+m = Maquina(bios, SD(pathlib.Path(img11).read_bytes(), sdhc=True))
+m.arrancar_bios(); n8op(m); n8op_teclas(m, 9, 9, 5)
+m.correr(2_500_000, nmi_cada=9000)
+lanzar(m, 'JUEGO')
+comprobar(m.ss_combos == [0xFF, 0xFF, 0x28], f'N8OP con guardar y cargar desactivadas: $FF, $FF y Arriba+Select al motor ({m.ss_combos})')
+m.correr(3000)
+fotogramas(m, 5)
+e = m.entradas
+pulsar(m, 0x14)
+pulsar(m, 0x18)
+comprobar(m.entradas == e, 'teclas rápidas desactivadas: Abajo+Start y Arriba+Start no hacen nada')
+fotogramas(m, 3, 0x28)
+comprobar('SAVE STATES' in pantalla_ss(m), 'teclas rápidas desactivadas: Arriba+Select abre el menú')
+m = Maquina(bios, SD(pathlib.Path(img11).read_bytes(), sdhc=True))
+m.arrancar_bios(); n8op(m); n8op_teclas(m, 0, 1, 9)          # el menú desactivado no vale: de fábrica
+m.correr(2_500_000, nmi_cada=9000)
+lanzar(m, 'JUEGO')
+comprobar(m.ss_combos == [0x14, 0x18, 0x28], f'N8OP con el menú desactivado: las de fábrica ({m.ss_combos})')
 
 # ================================================================== 9. N8 de NES: el dato de la APU no llega a la FPGA
 Maquina.NES_APU_CIEGA = True

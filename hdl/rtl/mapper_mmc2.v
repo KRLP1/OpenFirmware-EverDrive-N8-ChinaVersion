@@ -13,6 +13,7 @@
 // que es la referencia del banco de pruebas. Todas las salidas son activo-alto.
 
 module mapper_mmc2 (
+    output wire [55:0] sst,       // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (tools/bios/ss_mapas.py)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -124,5 +125,7 @@ module mapper_mmc2 (
     assign ciram_en  = ppu_a[13];
     assign ciram_a10 = mir_h ? ppu_a[11] : ppu_a[10];
     assign irq = 1'b0;
+
+    assign sst = {6'd0, latch_r, latch_l, 7'd0, mir_h, 3'd0, r_fe, 3'd0, r_fd, 3'd0, l_fe, 3'd0, l_fd, 4'd0, prg};
 
 endmodule

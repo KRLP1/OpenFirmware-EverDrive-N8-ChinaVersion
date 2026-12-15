@@ -50,6 +50,15 @@ module tb_ss_mapas;
             check(last_cpu_d === 8'hzz, "salida: $FFFB sin gancho");
         end
     endtask
+    // Una lectura de la PPU (los latches del MMC2/MMC4 la ven en el dominio de clk: /RD bajo y luego alto un ciclo de CPU)
+    task ppu_leer(input [13:0] a);
+        begin
+            ppu_a = a; ppu_wr_n = 1'b1; ppu_rd_n = 1'b0;
+            cpu_read(16'h0000);             // (M2 sigue: sin él la FPGA lo tomaría por un reset)
+            ppu_rd_n = 1'b1;
+            cpu_read(16'h0000);
+        end
+    endtask
     task arrancar(input [7:0] mapper, input [7:0] cfg_v, input [7:0] r133, input [3:0] sub);
         begin
             os_reg(8'd132, 8'd1);

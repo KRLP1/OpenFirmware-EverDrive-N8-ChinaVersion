@@ -15,6 +15,8 @@
 // que es la referencia del banco de pruebas. Todas las salidas son activo-alto.
 
 module mapper_ss88006 (
+    input  wire        pausa,      // save states: modo SS (el OS lee la VRAM): contadores de IRQ quietos
+    output wire [127:0] sst,       // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (tools/bios/ss_mapas.py)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -88,7 +90,7 @@ module mapper_ss88006 (
                     end
                 endcase
             end
-            if (t_en) begin
+            if (t_en && !pausa) begin
                 m = (t_size == 2'd3) ? 16'h000F : (t_size == 2'd2) ? 16'h00FF :
                     (t_size == 2'd1) ? 16'h0FFF : 16'hFFFF;
                 if (((t_cnt & m) - 16'd1 & m) == 16'd0) t_pend = 1'b1;
@@ -121,5 +123,8 @@ module mapper_ss88006 (
     // mirroring: 0 horizontal, 1 vertical, 2 pantalla A, 3 pantalla B
     assign ciram_a10 = (mir_raw == 2'd0) ? ppu_a[11] : (mir_raw == 2'd1) ? ppu_a[10] : mir_raw[0];
     assign irq = irq_pend;
+
+    assign sst = {2'd0, mir_raw, (size == 2'd3), (size == 2'd2), (size == 2'd1), irq_en, cnt, rl[3], rl[2], rl[1], rl[0],
+                  chr[7], chr[6], chr[5], chr[4], chr[3], chr[2], chr[1], chr[0], prg2, prg1, prg0};
 
 endmodule

@@ -1142,6 +1142,18 @@ restaurar:
         sta     APU_EST
 @con_apu:
         jsr     programa_salida
+        lda     ss_tabla                ; MMC2/MMC4 (especial 3): las lecturas de la PPU del modo SS movieron los latches;
+        cmp     #3                      ; se dejan como estaban leyendo $0FD8/$0FE8 y $1FD8/$1FE8 (antes del scroll)
+        bne     @sin_l
+        bit     PPUSTATUS
+        lda     obj+80+6                ; bit 0 el izquierdo, bit 1 el derecho (1 = FE)
+        ldx     #$0F
+        jsr     latch
+        lda     obj+80+6
+        lsr
+        ldx     #$1F
+        jsr     latch
+@sin_l:
         ; el scroll: t, x y w como estaban
         lda     obj+5                   ; $2006 = t alto (bits 13-8)
         and     #$3F
@@ -1224,6 +1236,16 @@ restaurar:
         ldx     obj+3
         txs
         jmp     SS_SALIDA
+
+; Un latch del MMC2/MMC4: X = $0F (izquierdo) o $1F (derecho), bit 0 de A = 1 FE ($xFE8), 0 FD ($xFD8).
+latch:  stx     PPUADDR
+        lsr
+        lda     #$D8
+        bcc     :+
+        lda     #$E8
+:       sta     PPUADDR
+        lda     PPUDATA                 ; (la PPU lee esa dirección: el latch la ve)
+        rts
 
 ; El programa de salida en la M4K desde SS_LISTA: las escrituras del mapper (solo al restaurar la zona B: con la A el mapper no
 ; ha visto nada) y el final (Y, X, A y jmp ($FFFA)). Escribe A, X e Y en $43F0-$43F2.

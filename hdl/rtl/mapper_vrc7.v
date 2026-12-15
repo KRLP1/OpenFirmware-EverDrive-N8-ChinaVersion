@@ -71,6 +71,7 @@ module mapper_vrc7 (
     end
 
     vrc_irq virq (
+        .pausa(1'b0), .ex_reload(), .ex_ctl(), .ex_cnt(),
         .m2(m2), .rst(rst), .wr_lat_lo(1'b0), .wr_lat_hi(1'b0),
         .wr_lat (rom_wr && page == 3'd6 && sub),
         .wr_ctrl(rom_wr && page == 3'd7 && !sub),

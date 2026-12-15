@@ -16,6 +16,7 @@
 // que es la referencia del banco de pruebas. Todas las salidas son activo-alto.
 
 module mapper_namco210 (
+    output wire [103:0] sst,       // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (tools/bios/ss_mapas.py)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -92,5 +93,8 @@ module mapper_namco210 (
                        (mir340 == 2'd0) ? 1'b0 : (mir340 == 2'd1) ? ppu_a[10] :
                        (mir340 == 2'd2) ? ppu_a[11] : 1'b1;
     assign irq = 1'b0;
+
+    assign sst = {2'd0, p2, 2'd0, p1, (is340 && mir340 == 2'd0) ? 2'd1 : mir340, p0, mir340, p0, is175, 6'd0, ram_we,
+                  chr[7], chr[6], chr[5], chr[4], chr[3], chr[2], chr[1], chr[0]};
 
 endmodule

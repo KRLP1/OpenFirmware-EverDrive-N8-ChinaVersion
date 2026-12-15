@@ -197,6 +197,39 @@ module n8_top (
         .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
         .ciram_a10(BUS[1]), .irq(BUS[0]), .pausa(ss_os), .sst(SST) );
 
+    // Variantes con la exportación y la pausa de los save states (fase 3b): VRC2/4 (submapper y chr_raw), FME-7 (sonido) y
+    // Bandai FCG (lecturas: las EEPROM).
+`define N8_MAPPER_XSM_TP(MOD, INST, BUS, SST) \
+    wire [26:0] BUS; \
+    MOD INST ( \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
+        .submapper(submapper), \
+        .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
+        .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
+        .ciram_a10(BUS[1]), .irq(BUS[0]), .chr_raw(BUS[26]), .pausa(ss_os), .sst(SST) );
+`define N8_MAPPER_S_TP(MOD, INST, BUS, SND, SST) \
+    wire [26:0] BUS; \
+    wire [9:0]  SND; \
+    assign BUS[26] = 1'b0; \
+    MOD INST ( \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
+        .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
+        .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
+        .ciram_a10(BUS[1]), .irq(BUS[0]), .snd(SND), .pausa(ss_os), .sst(SST) );
+`define N8_MAPPER_D_TP(MOD, INST, BUS, DO, DOE, SST) \
+    wire [26:0] BUS; \
+    wire [7:0]  DO, DOE; \
+    assign BUS[26] = 1'b0; \
+    MOD INST ( \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
+        .chr_size(chr_size), \
+        .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
+        .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
+        .ciram_a10(BUS[1]), .irq(BUS[0]), .cpu_dout(DO), .cpu_doe(DOE), .pausa(ss_os), .sst(SST) );
+
     // Igual que N8_MAPPER, con el submapper NES 2.0 (reg 141, bits 7-4).
 `define N8_MAPPER_SM(MOD, INST, BUS) \
     wire [26:0] BUS; \
@@ -399,17 +432,21 @@ module n8_top (
     `N8_MAPPER_T(mapper_sunsoft1,    m184, bus_184, sst_184)
     `N8_MAPPER_T(mapper_namco108,    m206, bus_206, sst_206)   // también 76, 88, 95, 154
     `N8_MAPPER_T(mapper_quattro,     m232, bus_232, sst_232)
-    // fase 3b: complejos (solo escrituras). Una instancia por familia: la variante sale de map_id.
-    `N8_MAPPER(mapper_mmc2,        m009, bus_009)   // 9 y 10
-    `N8_MAPPER_XSM(mapper_vrc24,    m021, bus_021)   // 21, 22, 23, 25; 27, 183, 252
-    `N8_MAPPER_D(mapper_bandaifcg, m016, bus_016, do_016, doe_016)   // 16, 153, 157 y 159 (EEPROM serie)
-    `N8_MAPPER(mapper_ss88006,     m018, bus_018)
-    `N8_MAPPER_S(mapper_fme7,      m069, bus_069, snd_069)   // con el sonido Sunsoft 5B
-    `N8_MAPPER(mapper_namco210,    m210, bus_210)
+    // fase 3b: complejos (solo escrituras). Una instancia por familia: la variante sale de map_id. El Bandai FCG (16, 153,
+    // 157, 159) pasó al 103.RBF con la fase 3 de los save states (el 100 pasaba del 85 %).
+    wire [55:0]  sst_009;
+    wire [103:0] sst_210;
+    wire [127:0] sst_021, sst_018, sst_069;
+    `N8_MAPPER_T(mapper_mmc2,         m009, bus_009, sst_009)   // 9 y 10
+    `N8_MAPPER_XSM_TP(mapper_vrc24,   m021, bus_021, sst_021)   // 21, 22, 23, 25; 27, 183, 252
+    `N8_MAPPER_TP(mapper_ss88006,     m018, bus_018, sst_018)
+    `N8_MAPPER_S_TP(mapper_fme7,      m069, bus_069, snd_069, sst_069)   // con el sonido Sunsoft 5B
+    `N8_MAPPER_T(mapper_namco210,     m210, bus_210, sst_210)
 `endif
 `ifdef N8_RBF_101
     // fase 3c: chips nuevos
-    `N8_MAPPER(mapper_rambo1,      m064, bus_064)   // 64 y 158
+    wire [127:0] sst_064;
+    `N8_MAPPER_TP(mapper_rambo1,   m064, bus_064, sst_064)   // 64 y 158
     `N8_MAPPER(mapper_taitox1005,  m080, bus_080)   // 80 y 207
     `N8_MAPPER(mapper_taitox1017,  m082, bus_082)
     `N8_MAPPER(mapper_sunsoft4,    m068, bus_068)
@@ -440,6 +477,9 @@ module n8_top (
 `ifdef N8_RBF_103
     // MMC5 (RBF propio). PPU-data (fill/ExRAM) y split/audio: iteraciones posteriores.
     `N8_MAPPER_M5(mapper_mmc5, m005, bus_005, do_005, doe_005, snd_005, ppudo_005, ppudoe_005)
+    // Bandai FCG (16, 153, 157, 159; con las EEPROM serie), desde el 100.RBF (fase 3 de los save states)
+    wire [127:0] sst_016;
+    `N8_MAPPER_D_TP(mapper_bandaifcg, m016, bus_016, do_016, doe_016, sst_016)
 `endif
 
     // Un número de mapper no implementado (o de otro RBF) se comporta como NROM.
@@ -513,7 +553,6 @@ module n8_top (
             8'd7:                             g = bus_007;
             8'd9, 8'd10:                      g = bus_009;
             8'd11, 8'd144:                    g = bus_011;
-            8'd16, 8'd153, 8'd157, 8'd159:   g = bus_016;
             8'd18:                            g = bus_018;
             8'd21, 8'd22, 8'd23, 8'd25,
             8'd27, 8'd183, 8'd252:            g = bus_021;
@@ -574,6 +613,7 @@ module n8_top (
 `endif
 `ifdef N8_RBF_103
             8'd5:                             g = bus_005;
+            8'd16, 8'd153, 8'd157, 8'd159:   g = bus_016;
 `endif
 `ifdef N8_RBF_104
             8'd40, 8'd42, 8'd50, 8'd73, 8'd106,
@@ -624,9 +664,6 @@ module n8_top (
         case (mapper_id)
 `ifdef N8_RBF_100
             8'd115:                                 begin g_dout = do_004; g_doe = doe_004; end
-            8'd16, 8'd157, 8'd159:                  begin g_dout = do_016; g_doe = doe_016; end
-            // modo OS: la ventana $5400-$55FF de las EEPROM del Bandai (el único módulo que conduce en el OS)
-            8'hFF:                                  begin g_dout = do_016; g_doe = doe_016; end
 `endif
 `ifdef N8_RBF_101
             8'd243, 8'd150:                         begin g_dout = do_243; g_doe = doe_243; end
@@ -640,6 +677,9 @@ module n8_top (
 `endif
 `ifdef N8_RBF_103
             8'd5:                                   begin g_dout = do_005; g_doe = doe_005; end
+            8'd16, 8'd157, 8'd159:                  begin g_dout = do_016; g_doe = doe_016; end
+            // modo OS: la ventana $5400-$55FF de las EEPROM del Bandai (el único módulo que conduce en el OS)
+            8'hFF:                                  begin g_dout = do_016; g_doe = doe_016; end
 `endif
 `ifdef N8_RBF_104
             8'd186: begin g_dout=do_499; g_doe=doe_499; end
@@ -749,7 +789,7 @@ module n8_top (
     // las SRAM no sacan datos (prg_oe/ram_oe apagados). Solo los bits que conduce el chip real; los demás
     // quedan en Z y la CPU ve el bus abierto. Mismo esquema que el MMC5 del kit de Krikzz (hecho leído).
     // En el N8 de Famicom no hay transceptores: la FPGA llega al bus por 100 ohmios.
-    // En el modo OS solo conduce la ventana de las EEPROM (mapper_bandaifcg.v, RBF 100), que el OS lee tras un RESET.
+    // En el modo OS solo conduce la ventana de las EEPROM (mapper_bandaifcg.v, RBF 103), que el OS lee tras un RESET.
     // ------------------------------------------------------------ save states (ss_motor.v)
 `ifdef N8_SS
     reg [127:0] ss_map;             // los registros que exporta el mapper del juego ($43E8-$43EF y $43D8-$43DF)
@@ -778,6 +818,18 @@ module n8_top (
         8'd184:       ss_map = {120'd0, sst_184};
         8'd206, 8'd76, 8'd88, 8'd95: ss_map = {48'd0, sst_206};
         8'd232:       ss_map = {112'd0, sst_232};
+        // fase 3b
+        8'd9, 8'd10:  ss_map = {72'd0, sst_009};
+        8'd21, 8'd22, 8'd23, 8'd25: ss_map = sst_021;
+        8'd18:        ss_map = sst_018;
+        8'd69:        ss_map = sst_069;
+        8'd210:       ss_map = {24'd0, sst_210};
+`endif
+`ifdef N8_RBF_101
+        8'd64, 8'd158: ss_map = sst_064;
+`endif
+`ifdef N8_RBF_103
+        8'd16, 8'd153: ss_map = sst_016;
 `endif
         default:      ss_map = 128'd0;
     endcase

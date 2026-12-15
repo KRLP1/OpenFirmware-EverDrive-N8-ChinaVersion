@@ -41,12 +41,29 @@ DIRS = {
     48: [(0x8000 | i, None) for i in range(4)] + [(0xA000 | i, None) for i in range(4)] +
         [(0xC000 | i, None) for i in range(4)] + [(0xE000, None)],
 }
+# fase 3b ('P', dirección) = una lectura de la PPU (los latches del MMC2/MMC4)
+_VRC = [((p << 12) | lo, None) for p in range(8, 16) for lo in (0, 1, 2, 4, 8, 0x40, 0x80, 3, 5, 0x0A, 0x42, 0x84, 0xC6, 0x0F)]
+DIRS.update({
+    9: [(0xA000 + 0x1000 * i, None) for i in range(6)] + [('P', 0x0FD8), ('P', 0x0FE8), ('P', 0x1FD8), ('P', 0x1FE8),
+                                                          ('P', 0x0FDC), ('P', 0x1FEB), ('P', 0x0123)],
+    21: _VRC, 22: _VRC, 23: _VRC, 25: _VRC,
+    18: [((p << 12) | i, None) for p in range(8, 16) for i in range(4)],
+    69: [(0x8000, 0x0F), (0x9FFF, None), (0xA000, None), (0xBFFF, None)],
+    210: [(0x8000 + 0x800 * i, None) for i in range(8)] + [(0xC000, None), (0xE000, None), (0xE800, None), (0xF000, None)],
+    16: [(0x8000 + i, None) for i in range(13)] + [(0x6000 + i, None) for i in range(13)] + [(0xFFF8, None)],
+    153: [(0x8000 + i, None) for i in range(14)],
+    64: [(0x8000, None), (0x8001, None), (0xA000, None), (0xC000, None), (0xC001, None), (0xE000, None), (0xE001, None)],
+})
+DIRS[10] = DIRS[9]
+DIRS[158] = DIRS[64]
 for _a, _b in ((146, 79), (144, 11), (155, 1), (76, 206), (88, 206), (95, 206)):
     DIRS[_a] = DIRS[_b]
 
 # configuraciones (cfg, reg 133, submapper) por mapper: cfg[0] = espejo de la cabecera, reg 133 bit 7 = CHR-RAM
 CONFIG = {34: [(0x00, 0x00, 0), (0x00, 0x80, 0)], 113: [(0x00, 0, 0), (0x01, 0, 0)], 33: [(0x01, 0, 0)],
-          48: [(0x00, 0, 0), (0x01, 0, 0)], 1: [(0x01, 0x80, 0)], 155: [(0x01, 0x80, 0)]}
+          48: [(0x00, 0, 0), (0x01, 0, 0)], 1: [(0x01, 0x80, 0)], 155: [(0x01, 0x80, 0)],
+          9: [(0x00, 0, 0), (0x01, 0, 0)], 21: [(0x01, 0, s) for s in (0, 1, 2)], 23: [(0x01, 0, s) for s in (0, 1, 2, 3)],
+          25: [(0x00, 0, s) for s in (0, 1, 2, 3)], 18: [(0x00, 0, 0), (0x01, 0, 0)], 64: [(0x00, 0, 0), (0x01, 0, 0)]}
 
 
 def main():
@@ -64,14 +81,19 @@ def main():
             def escribir(n):
                 for _ in range(n):
                     a, k = rnd.choice(DIRS[m])
+                    if a == 'P':
+                        mod.ppu_leer(k)
+                        out.append('        ppu_leer(14\'h%04X);' % k)
+                        continue
                     v = rnd.randrange(256) if k is None else rnd.randrange(256) & k
                     mod.escribir(a, v)
                     out.append('        cpu_write(16\'h%04X, 8\'h%02X); cpu_read(16\'h0000);' % (a, v))
 
             def comprobar(esperado, que):
                 out.append('        nmi_vector; sondeo(8\'h00);')
+                fuera = ss_mapas.ADMITIDOS[m].sin_comparar
                 for i, b in enumerate(esperado):
-                    if b is None:
+                    if i in fuera:
                         continue
                     a = 0x43E8 + i if i < 8 else 0x43D8 + i - 8
                     out.append('        leer_esperar(16\'h%04X, 8\'h%02X, "%s %s byte %d");' % (a, b, nombre, que, i))
@@ -84,7 +106,10 @@ def main():
             for a, v in ss_mapas.reponer(m, guardado):
                 mod.escribir(a, v)
                 out.append('        cpu_write(16\'h%04X, 8\'h%02X); cpu_read(16\'h0000);' % (a, v))
-            assert [x for x in mod.exportar() if x is not None] == [x for x in guardado if x is not None], \
+            for a in ss_mapas.lecturas_ppu(m, guardado):
+                mod.ppu_leer(a)
+                out.append('        ppu_leer(14\'h%04X);' % a)
+            assert ss_mapas.comparables(m, mod.exportar()) == ss_mapas.comparables(m, guardado), \
                 'el modelo del mapper %d no se repone con su tabla' % m
             comprobar(guardado, 'repuesto')
             out.append('        back_to_menu;')

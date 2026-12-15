@@ -480,6 +480,8 @@ class Maquina:
 
     def _ppu_rd(self, a):
         if a < 0x2000:
+            if self.mapa is not None:
+                self.mapa.ppu_leer(a)                    # los latches del MMC2/MMC4 (también en el modo SS)
             return self.chr[self._chr_dir(a)]
         if a < 0x3F00:
             return self.nt[a & 0x7FF]
