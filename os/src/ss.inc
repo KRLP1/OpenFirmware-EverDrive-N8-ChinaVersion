@@ -31,6 +31,7 @@ SS_COMBO  = $43F9               ; guardar, cargar, menú
 MOTOR_VER = 3                   ; fase 3: espía del mando (Famicom), sondeo corto (NES), copia de la paleta, página de la OAM
 SS_PAL    = $42E0               ; la copia de la paleta del juego (32; $FF = sin escribir)
 SS_OAM    = $43FC               ; la página de la última DMA de la OAM; +1 bit 7 = se vio
+SS_MODO   = $43FE               ; bit 6 = sin espía: el sondeo lee el mando
 SECTORES  = 48                  ; una ranura (24 KiB)
 SECT_ARCH = 192                 ; el archivo: 4 ranuras (128 con clústeres de 64 KiB: 2 ranuras)
 VERSION   = 2                   ; del bloque (la 1, de la fase 1, llevaba 8 bytes del mapper)

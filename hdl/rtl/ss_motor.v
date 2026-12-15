@@ -38,9 +38,10 @@
 //      del segundo solo lee $4017: el gancho no se armaba nunca); a mitad de cualquiera de las dos no hay gancho. Un strobe
 //      sin lecturas hasta el NMI (Battletoads escribe $4016 al arrancar y no lee el mando en 20 s) quita el gancho de ese
 //      NMI solo.
-//    - Modo espía (reg 144 bit 1: la Famicom, donde la FPGA ve el dato del mando): el motor arma el byte con las lecturas
-//      del propio juego y solo engancha el NMI cuando hay acción. Sin retraso en los demás fotogramas (Battletoads: el
-//      sondeo de cada NMI le comía VBlank).
+//    - Modo espía (reg 144 bit 1 y el motor ha visto un strobe del juego a 0: la Famicom, donde la FPGA ve el dato del
+//      mando): el motor arma el byte con las lecturas del propio juego y solo engancha el NMI cuando hay acción. Sin
+//      retraso en los demás fotogramas (Battletoads: el sondeo de cada NMI le comía VBlank). El sondeo es el mismo en las
+//      dos consolas: mira $43FE bit 6 (leer el mando) y si no, la acción.
 //    - NES: leer la acción ($43F8) tras 4 lecturas (A, B, Select, Start) da $80 si hay Select o Start y hay que seguir, o 0
 //      (mando a 0 este fotograma): el sondeo sale antes (63 ciclos en vez de 95).
 //    - Copia de la paleta en $42E0-$42FF: las escrituras del juego en $3F00-$3F1F por $2007 (con el registro v que siguen
@@ -56,7 +57,7 @@
 //   $43E5 estado: bit 0 = modo SS, bits 2-1 = est, bit 3 = gancho armado, bit 4 = reg 144 bit 0
 //   $43E6 versión del motor (3)  $43E7 $A5   $43E8-$43EF y $43D8-$43DF registros del mapper
 //   $42E0-$42FF la paleta del juego (copia: el OS la llena de $FF al lanzar)   $43FC página de la DMA de la OAM, $43FD bit 7
-//   = la DMA se vio
+//   = la DMA se vio   $43FE bit 6 = sin espía (el sondeo lee el mando)   $43E5 bit 5 = vio un strobe a 0, bit 6 = espía
 //   $43F8 acción (0, 1 guardar, 2 cargar, 3 menú)
 //   $43F0-$43F3 RAM (el sondeo guarda A, X, Y; el OS, S)
 // Escrituras con efecto (además de la RAM): $43F4 una lectura del mando, $43F5 entrar en el modo SS, $43F6 salir,
@@ -115,13 +116,16 @@ module ss_motor (
     reg  [13:0] v;                  // fase 3: el v de la PPU (para la copia de la paleta)
     reg  [7:0]  oam_pag, oam_cand;  // fase 3: la página de la DMA de la OAM
     reg         oam_ok, oam_dma, oam_st;
-    wire        espia = ss_cfg[1];
+    reg         ve_dato;            // el motor vio un strobe del juego a 0 (dato de $4016 escrito): ve el bus de datos
+    // Modo espía: lo pide el OS (reg 144 bit 1: su prueba de la APU) y el motor lo confirma él mismo: en la NES el dato de
+    // $4000-$41FF no llega y una escritura en $4016 se ve siempre con el bit 0 a 1 (fase 1), así que nunca ve un strobe a 0.
+    wire        espia = ss_cfg[1] && ve_dato;
 
     initial begin
         est = REPOSO; ss_os = 1'b0; vhi = 1'b0; vcnt = 3'd0; pend = 1'b0; n16 = 4'd0; n17 = 4'd0;
         sh = 8'd0; pad_ant = 8'd0; accion = 8'd0; nb = 3'd0; igual = 1'b0;
         r2000 = 8'd0; r2001 = 8'd0; t = 15'd0; x = 3'd0; w = 1'b0;
-        v = 14'd0; oam_pag = 8'd0; oam_cand = 8'd0; oam_ok = 1'b0; oam_dma = 1'b0; oam_st = 1'b0;
+        ve_dato = 1'b0; v = 14'd0; oam_pag = 8'd0; oam_cand = 8'd0; oam_ok = 1'b0; oam_dma = 1'b0; oam_st = 1'b0;
     end
 
     wire juego  = !os_mode && !ss_os && est == REPOSO;    // el juego corre: espías y vigilancia del mando
@@ -144,7 +148,7 @@ module ss_motor (
             ss_os <= 1'b0;
             ctl   <= 8'd0;
             pend <= 1'b0; n16 <= 4'd0; n17 <= 4'd0;
-            accion <= 8'd0; nb <= 3'd0; oam_ok <= 1'b0; oam_dma <= 1'b0;
+            accion <= 8'd0; nb <= 3'd0; oam_ok <= 1'b0; oam_dma <= 1'b0; ve_dato <= 1'b0;
         end else begin
             // ---- el gancho
             case (est)
@@ -171,6 +175,7 @@ module ss_motor (
             // ---- el mando del juego (fuera del sondeo)
             if (juego) begin
                 if (a_4016 && wr) begin             // (sin mirar el dato: en la NES no llega)
+                    if (!cpu_d[0]) ve_dato <= 1'b1;
                     pend   <= 1'b1;
                     n16    <= 4'd0;
                     n17    <= 4'd0;
@@ -301,7 +306,7 @@ module ss_motor (
             4'h2: reg_q = {w, 4'd0, x};
             4'h3: reg_q = r2000;
             4'h4: reg_q = r2001;
-            4'h5: reg_q = {3'd0, ss_cfg[0], armado, est, ss_os};
+            4'h5: reg_q = {1'b0, espia, ve_dato, ss_cfg[0], armado, est, ss_os};
             4'h6: reg_q = 8'h03;
             4'h7: reg_q = 8'hA5;
             default: reg_q = map_exp[{cpu_a[2:0], 3'b000} +: 8];
@@ -313,6 +318,7 @@ module ss_motor (
     wire lee_accion = cpu_a[8:0] == 9'h1F8;
     wire lee_oam    = cpu_a[8:1] == 8'hFE;              // $43FC página, $43FD bit 7 = vista
     wire [7:0] oam_q = cpu_a[0] ? {oam_ok, 7'd0} : oam_pag;
+    wire lee_modo   = cpu_a[8:0] == 9'h1FE;             // $43FE bit 6 = el sondeo tiene que leer el mando (sin espía)
     wire lee_m4k    = a_m4k && cpu_rw && (os_mode || ss_os || est == SONDEO || (est == VECTOR && vhi));
     wire vec_lo     = a_vec && cpu_rw && !cpu_a[0] && ((est == REPOSO && armado) || (est == VECTOR && !vhi));
     wire vec_hi     = est == VECTOR && a_vec && cpu_rw && cpu_a[0];
@@ -320,6 +326,6 @@ module ss_motor (
     assign drive   = lee_m4k || vec_now;
     assign dout    = vec_lo ? 8'h00 : vec_hi ? SONDEO_HI :
                      lee_accion ? (nb == 3'd4 && est == SONDEO ? (sigue ? 8'h80 : 8'h00) : accion) :
-                     lee_reg ? reg_q : lee_exp2 ? exp2_q : lee_oam ? oam_q : q;
+                     lee_reg ? reg_q : lee_exp2 ? exp2_q : lee_oam ? oam_q : lee_modo ? {1'b0, !espia, 6'd0} : q;
 
 endmodule

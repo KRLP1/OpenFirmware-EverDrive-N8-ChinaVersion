@@ -138,6 +138,9 @@ class Maquina:
     RBF_EEPROM = None
     # N8 de NES: el dato de las escrituras de $4000-$41FF no llega a la FPGA (el espía de la APU no ve nada)
     NES_APU_CIEGA = False
+    # La FPGA ve el dato de las escrituras en $4016 (el strobe del juego). None = como la APU (not NES_APU_CIEGA); False
+    # simula una NES que la prueba de la APU del OS tomó por Famicom.
+    FPGA_VE_MANDO = None
     def __init__(self, bios, sd, prgram=None):
         if len(bios) != 0x4000:
             raise ValueError('la BIOS debe medir 16 KiB (ventana $C000-$FFFF)')
@@ -185,6 +188,7 @@ class Maquina:
         self.ss_n16 = self.ss_n17 = 0
         self.ss_sh_juego = 0           # fase 3, modo espía (Famicom): el byte con las lecturas del juego
         self.oam_pag = None            # fase 3: la página de la última DMA de la OAM ($4014)
+        self.ve_dato = False           # fase 3: el motor vio un strobe del juego a 0
         self.sondeos_cortos = 0        # NES: sondeos que salieron tras 4 lecturas (para las pruebas)
         self.ss_sh = self.ss_nb = self.ss_pad_ant = self.ss_accion = 0
         self.ss_igual = False
@@ -200,6 +204,7 @@ class Maquina:
         # el modelo del mapper del juego (tools/bios/ss_mapas.py: el mismo que comprueba el banco hdl/sim/tb_ss_mapas.v)
         cfg = (self.fpga.get(133, 0) & 0x80) | (self.fpga.get(134, 0) & 0x7F)
         self.mapa = ss_mapas.modelo(self.mapper, cfg, self.fpga.get(141, 0) >> 4) if self.mapper != 0xFF else None
+        self.ve_dato = False
         self.map_escrituras = []       # las escrituras del juego que ve el mapper (dirección, dato)
 
     # compatibilidad con las pruebas de las fases 1 y 2: los registros del MMC1 y del MMC3 (listas del modelo)
@@ -234,7 +239,10 @@ class Maquina:
                 and (not self.ss_espia() or self.ss_accion != 0))
 
     def ss_espia(self):
-        return bool(self.fpga.get(144, 0) & 2)
+        return bool(self.fpga.get(144, 0) & 2) and self.ve_dato
+
+    def ve_mando(self):
+        return (not self.NES_APU_CIEGA) if self.FPGA_VE_MANDO is None else self.FPGA_VE_MANDO
 
     def _accion_de(self, p):
         ac = 0
@@ -255,6 +263,8 @@ class Maquina:
                 self.ss_pad_ant = 0
                 return 0
             return self.ss_accion
+        if i == 0x1FE:
+            return 0 if self.ss_espia() else 0x40
         if i == 0x1FC:
             return self.oam_pag or 0
         if i == 0x1FD:
@@ -460,6 +470,8 @@ class Maquina:
             self.oam_pag = v                                 # (la FPGA la saca de las lecturas de la DMA)
             for k in range(256):
                 self.oam[(self.oam_dir + k) & 0xFF] = self.ram[(v << 8 | k) & 0x7FF] if v < 0x20 else 0
+        if a == 0x4016 and self.ss_juego() and self.ve_mando() and not v & 1:
+            self.ve_dato = True
         if a == 0x4016 and self.ss_juego():
             self.ss_pend = True                              # (sin mirar el dato: en el N8 de NES no llega)
             self.ss_n16 = self.ss_n17 = 0

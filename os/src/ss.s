@@ -134,10 +134,12 @@ ss_preparar:
         lda     #OVL_SS2                ; el overlay 5: el residente, los textos, el sondeo y el gancho (vuelve a lanzar.s)
         jmp     ovl_entrada0
 
-; ---- El motor (ss_motor.v, versión 3): ¿la FPGA ve el dato de la APU (y del mando)? En la Famicom sí: modo espía (el motor
-; lee el mando en las lecturas del propio juego y solo engancha el NMI cuando hay acción: sin retraso en los demás
-; fotogramas, issue #34) y su sondeo mínimo; en la NES, el sondeo que lee el mando en cada NMI (63 ciclos sin Select ni
-; Start). Escribe el sondeo y el principio de la salida en la M4K, llena de $FF la copia de la paleta y activa el gancho.
+; ---- El motor (ss_motor.v, versión 3): ¿la FPGA ve el dato de la APU? En la Famicom sí: se pide el modo espía (reg 144
+; bit 1; el motor lee el mando en las lecturas del propio juego y solo engancha el NMI cuando hay acción: sin retraso en los
+; demás fotogramas, issue #34), y el motor solo lo usa si además ve un strobe del juego a 0 (en la NES el dato de $4016 no
+; llega: la prueba de la APU, hecha en el modo OS, puede engañar). El sondeo es uno para las dos: pregunta en $43FE si
+; tiene que leer el mando (63-70 ciclos sin Select ni Start). Escribe el sondeo y el principio de la salida en la M4K, llena
+; de $FF la copia de la paleta y activa el gancho.
 motor:
         lda     #0                      ; ($4009 no se usa: no suena)
         sta     SS_REG+15
@@ -146,36 +148,28 @@ motor:
         cmp     SS_APU + 9
         bne     :+
         inc     SS_REG+15
-:       ldx     SS_REG+15
-        lda     sondeo_lo,x
-        sta     pp
-        lda     sondeo_hi,x
-        sta     pp+1
-        ldy     sondeo_n,x
-        dey
-@s:     lda     (pp),y
-        sta     SS_SONDEO,y
-        dey
+:       ldx     #sondeo_fin - sondeo_ini - 1
+@s:     lda     sondeo_ini,x
+        sta     SS_SONDEO,x
+        dex
         bpl     @s
         ldx     #2
 @o:     lda     salida_ini,x
         sta     SS_SALIDA,x
         dex
         bpl     @o
-        ldx     SS_REG+15               ; ¿llegó?
-        ldy     sondeo_n,x
-        dey
-@v:     lda     (pp),y
-        cmp     SS_SONDEO,y
+        ldx     #sondeo_fin - sondeo_ini - 1   ; ¿llegó?
+@v:     lda     SS_SONDEO,x
+        cmp     sondeo_ini,x
         bne     @mal
-        dey
+        dex
         bpl     @v
         ldx     #31
         lda     #$FF
 @p:     sta     SS_PAL,x
         dex
         bpl     @p
-        lda     SS_REG+15               ; el gancho: bit 0, y bit 1 = espía (Famicom)
+        lda     SS_REG+15               ; el gancho: bit 0, y bit 1 = espía (si el motor lo confirma)
         asl
         ora     #1
         ldx     #144
@@ -185,15 +179,14 @@ motor:
         sta     REG_SEL
 @mal:   rts
 
-sondeo_lo: .byte <sondeo_nes, <sondeo_esp
-sondeo_hi: .byte >sondeo_nes, >sondeo_esp
-sondeo_n:  .byte sondeo_nes_fin - sondeo_nes, sondeo_esp_fin - sondeo_esp
-
-; El sondeo de la NES ($4200 en la M4K): lee A, B, Select y Start; sin Select ni Start (la FPGA devuelve 0 en vez de $80) se
-; va al NMI del juego; si no, lee los otros cuatro y la acción.
-sondeo_nes:
+; El sondeo ($4200 en la M4K). Sin espía ($43FE bit 6: la NES) lee A, B, Select y Start; sin Select ni Start (la FPGA
+; devuelve 0 en vez de $80) se va al NMI del juego; si no, lee los otros cuatro y la acción. Con espía (la Famicom) el motor
+; ya vio la combinación en las lecturas del juego y solo engancha con acción.
+sondeo_ini:
         .org    SS_SONDEO
         sta     SS_A                    ; (A del juego; X e Y no se tocan si no hay acción)
+        bit     SS_MODO
+        bvc     @esp
         lda     #1
         sta     MANDO1                  ; strobe
         lsr
@@ -203,37 +196,21 @@ sondeo_nes:
         sta     SS_PAD
         .endrepeat
         lda     SS_ACCION               ; $80: hay Select o Start
-        bmi     @mas
-@sale:  lda     SS_A
-        jmp     ($FFFA)                 ; el NMI del juego (esta vez sin gancho)
-@mas:
+        bpl     @sale
         .repeat 4
         lda     MANDO1
         sta     SS_PAD
         .endrepeat
-        lda     SS_ACCION               ; 0 nada, 1 guardar, 2 cargar, 3 menú
-        beq     @sale
-        stx     SS_X
+@esp:   lda     SS_ACCION               ; 0 nada, 1 guardar, 2 cargar, 3 menú
+        bne     @entra
+@sale:  lda     SS_A
+        jmp     ($FFFA)                 ; el NMI del juego (esta vez sin gancho)
+@entra: stx     SS_X
         sty     SS_Y
         sta     SS_ENTRA                ; modo SS: mapa del OS, CPLD en 11
         jmp     ss_entrada
         .reloc
-sondeo_nes_fin:
-
-; El de la Famicom: el motor ya vio la combinación en las lecturas del juego (solo engancha con acción).
-sondeo_esp:
-        .org    SS_SONDEO
-        sta     SS_A
-        lda     SS_ACCION
-        bne     @entra
-        lda     SS_A
-        jmp     ($FFFA)
-@entra: stx     SS_X
-        sty     SS_Y
-        sta     SS_ENTRA
-        jmp     ss_entrada
-        .reloc
-sondeo_esp_fin:
+sondeo_fin:
 
 salida_ini:
         .org    SS_SALIDA

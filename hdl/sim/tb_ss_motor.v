@@ -286,7 +286,7 @@ module tb_ss_motor;
         check(dut.mapper_id == 0, "modo SS: el reg 131 no se acepta");
         os_reg(8'd144, 8'd0);
         check(dut.ss_cfg == 1, "modo SS: el reg 144 no se acepta");
-        leer_esperar(16'h43E5, 8'h15, "modo SS: estado (cfg, sondeo, ss_os)");
+        leer_esperar(16'h43E5, 8'h35, "modo SS: estado (vio un strobe a 0, cfg, sondeo, ss_os)");
         // mirroring vertical en la cabecera; en el modo SS, lineal
         expect_a10(14'h2400, 1'b1, "modo SS: $2400 = página 1");
         expect_a10(14'h2800, 1'b0, "modo SS: $2800 = página 0");
@@ -506,9 +506,18 @@ module tb_ss_motor;
         leer_esperar(16'h43FD, 8'h80, "OAM: vista");
         salida;
         back_to_menu;
-        // modo espía (Famicom): sin acción no hay gancho; con la combinación leída por el juego dos veces, sí
+        // reg 144 = 3 pero sin ver un strobe a 0 (una NES que el OS tomó por Famicom): sondeo de siempre, gancho en cada NMI
         arrancar(8'd0, 8'h01, 8'h03);
+        cpu_write(16'h4016, 8'h41); cpu_write(16'h4016, 8'h41);
+        for (i = 0; i < 8; i = i + 1) cpu_read(16'h4016);
+        nmi_vector;
+        check(vec_lo === 8'h00 && dut.ss.espia == 1'b0, "reg 144 = 3 sin strobe a 0: gancho en cada NMI, sin espía");
+        leer_esperar(16'h43FE, 8'h40, "sin espía: $43FE bit 6 (el sondeo lee el mando)");
+        sondeo(8'h00);
+        salida;
+        // modo espía (Famicom): sin acción no hay gancho; con la combinación leída por el juego dos veces, sí
         juego_lee(8'h00);
+        check(dut.ss.espia == 1'b1, "espía: tras ver un strobe a 0");
         nmi_vector;
         check(vec_lo === 8'hzz, "espía: sin acción, sin gancho");
         juego_lee(8'h60);
@@ -517,6 +526,7 @@ module tb_ss_motor;
         juego_lee(8'h60);
         nmi_vector;
         check(vec_lo === 8'h00 && v === 8'h42, "espía: la segunda vez, gancho");
+        leer_esperar(16'h43FE, 8'h00, "espía: $43FE sin el bit 6");
         leer(16'h43F8);
         check(v == 8'h01, "espía: la acción es guardar");
         cpu_write(16'h43F5, 8'h01);

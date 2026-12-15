@@ -630,6 +630,22 @@ n0 = len(m.latches)
 m.correr(4_000_000, lambda m: not m.ss_os, nmi_cada=NMI_CADA)
 comprobar(not m.ss_os and len(m.latches) - n0 < 10, f'soltando, vuelve enseguida ({len(m.latches) - n0} lecturas)')
 
+# ================================================================== 8b. una NES que la prueba de la APU toma por Famicom
+# (la prueba se hace en el modo OS; en el juego el dato de $4016 no llega): el motor no ve un strobe a 0, no usa el espía y
+# el sondeo lee el mando en cada NMI. Es lo que pasó en la NES del usuario con la primera versión del motor 3.
+Maquina.FPGA_VE_MANDO = False
+m, _ = arrancar(img7)
+lanzar(m, 'JUEGO')
+m.correr(3000)
+fotogramas(m, 5)
+g0, k0 = m.ganchos, m.sondeos_cortos
+fotogramas(m, 10)
+comprobar(m.fpga.get(144) == 3 and not m.ve_dato and m.ganchos - g0 == 10 and m.sondeos_cortos - k0 == 10,
+          f'NES tomada por Famicom: reg 144 = 3 pero sin espía, gancho y sondeo corto en cada NMI ({m.ganchos - g0})')
+fotogramas(m, 3, 0x28)
+comprobar('SAVE STATES' in pantalla_ss(m), 'NES tomada por Famicom: Arriba+Select abre el menú')
+Maquina.FPGA_VE_MANDO = None
+
 # ================================================================== 9. N8 de NES: el dato de la APU no llega a la FPGA
 Maquina.NES_APU_CIEGA = True
 m, _ = arrancar(img7)
