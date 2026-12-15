@@ -426,6 +426,8 @@ fotogramas(m, 3, 0x28)
 p_ = pantalla_ss(m)
 comprobar('SAVE STATES' in p_ and 'Guardar en la ranura 1' in p_ and 'Cargar la ranura 1' in p_ and 'Volver al juego' in p_
           and 'Volver al menú del OS' in p_, 'menú: título y las cuatro opciones')
+comprobar(list(m.pal[0:12:4]) == [0x0F, 0x0F, 0x0F] and m.pal[1] == 0x30 and m.pal[5] == 0x16 and m.pal[9] == 0x28,
+          f'menú: los colores del tema del OS (clásico: fondo, texto, fila elegida, línea de información) ({bytes(m.pal[:12]).hex()})')
 comprobar('Ranura 1: ocupada' in p_ and 'Ranura 2: vacía' in p_ and 'Ranura 4: vacía' in p_, 'menú: el estado de las ranuras')
 tecla_menu(m, 0x01); tecla_menu(m, 0x01)         # derecha dos veces: la ranura 3
 p_ = m.pantalla()

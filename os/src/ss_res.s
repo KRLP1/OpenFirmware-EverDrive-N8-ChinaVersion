@@ -37,7 +37,7 @@
 
         .import sd_iniciar, sd_leer_sector, sd_escribir_sector
         .importzp sd_lba, sd_ptr, pp
-        .import idioma_cargado
+        .import idioma_cargado, opc_bits, temas
         .import __SSRES_LOAD__, __SSRES_RUN__, __SSRES_SIZE__
 
 HDR       = $6000
@@ -128,6 +128,17 @@ instalar:
         iny
         cpy     #SS_TXT_MAX - 256
         bcc     @t2
+        ; los cuatro colores del tema del menú del OS (principal.s: temas; opc_bits bits 2-3)
+        lda     opc_bits
+        and     #%1100
+        tax
+        ldy     #0
+@tm:    lda     temas,x
+        sta     tema,y
+        inx
+        iny
+        cpy     #4
+        bne     @tm
         ; la copia de la zona B no vale (es de otro lanzamiento): desde el residente (el overlay corre en el banco 8)
         jsr     r_invalidar
         ; el sondeo y el principio de la salida a la M4K
@@ -622,21 +633,23 @@ pantalla_limpia:
 @a:     sta     PPUDATA
         dex
         bne     @a
-        lda     #$3F
-        sta     PPUADDR
+        lda     #$3F                    ; las paletas del fondo con el tema del OS (la fuente es de color 1): 0 el texto,
+        sta     PPUADDR                 ; 1 el color de la fila elegida, 2 el de la línea de información, 3 el texto
         lda     #$00
         sta     PPUADDR
-        ldx     #8
-@p:     lda     #$0F                    ; cada paleta: negro, blanco, gris, gris
+        ldx     #0
+@p:     lda     tema
         sta     PPUDATA
-        lda     #$30
+        ldy     pal_col,x
+        lda     tema,y
         sta     PPUDATA
-        lda     #$10
         sta     PPUDATA
         sta     PPUDATA
-        dex
+        inx
+        cpx     #4
         bne     @p
         rts
+pal_col: .byte  1, 2, 3, 1
 
 ; Dirección de la PPU: A = alto, X = bajo.
 ppu_en:
@@ -733,6 +746,14 @@ menu:
         jsr     ppu_en
         lda     #ST_TITULO
         jsr     texto
+        lda     #$23                    ; el título (filas 4-5: mitad de arriba de la fila de atributos 1) en la paleta 2
+        ldx     #$C8
+        jsr     ppu_en
+        lda     #$0A
+        ldx     #8
+:       sta     PPUDATA
+        dex
+        bne     :-
         ldx     #0                      ; las cuatro opciones
 @o:     stx     m_i
         lda     opc_lo,x                ; (el texto en la columna 5: dos más que el cursor)
@@ -880,8 +901,31 @@ poner_ranura:
         sta     SS_REG+16
         rts
 
-; El cursor (▶ o espacio) delante de cada opción.
+; El cursor (▶ o espacio) delante de cada opción, y la opción elegida en la paleta 1 (el color de la fila elegida del OS):
+; las opciones van en las filas 8, 10, 12 y 14 = mitades de arriba y de abajo de las filas de atributos 2 y 3.
 cursores:
+        lda     #$23
+        ldx     #$D0
+        jsr     ppu_en
+        ldy     #0                      ; fila de atributos 2 (opciones 0 y 1) y 3 (2 y 3)
+@f:     lda     #0
+        cpy     m_sel
+        bne     :+
+        lda     #$05                    ; mitad de arriba
+:       sta     m_i
+        iny
+        cpy     m_sel
+        bne     :+
+        lda     #$50                    ; mitad de abajo
+        sta     m_i
+:       iny
+        lda     m_i
+        ldx     #8
+:       sta     PPUDATA
+        dex
+        bne     :-
+        cpy     #4
+        bne     @f
         ldx     #0
 @c:     stx     m_i
         lda     opc_hi,x
@@ -1368,3 +1412,4 @@ m_pad:      .res 1
 m_antes:    .res 1
 m_nuevo:    .res 1
 m_ocup:     .res 4
+tema:       .res 4              ; fondo, texto, fila elegida, línea de información (el tema del OS)
