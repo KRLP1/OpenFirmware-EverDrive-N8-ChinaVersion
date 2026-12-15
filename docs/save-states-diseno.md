@@ -336,7 +336,7 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
   (bancos, serie a medias, IRQ) y un `.sst` de la versión 1.
 - `probar_os.py`: la página de Save states en Opciones (y N8OP).
 - `make -C hdl sim` entero y los 13 RBF con Quartus: **≤ 85 %** y tiempos.
-- Consola (NES y Famicom; SD respaldada antes y `contig_sd.py`): un MMC1 (Zelda o Mega Man 2... Mega Man 2 es MMC1; o
+- Consola (NES y Famicom; SD respaldada antes y `contig_sd.py`): un MMC1 (Mega Man 2, Zelda o
   Metroid) y un MMC3 (Super Mario Bros. 3 o Kirby: barra de estado por IRQ), más uno de la fase 1 para ver que sigue
   igual; el menú con las cuatro ranuras y «Volver al menú del OS».
 
