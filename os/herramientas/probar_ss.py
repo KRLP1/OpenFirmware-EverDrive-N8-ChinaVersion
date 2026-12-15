@@ -260,7 +260,10 @@ comprobar(m.ram[0x11] == 0x81 and m.ss_accion == 0, 'el juego lee su mando (A+De
 # ================================================================== 3. guardar (Abajo+Start)
 ram_antes = bytes(m.ram)
 pila = m.cpu.s
+m.pal[0x10] = 0x22                             # una PPU que no refleja $3F10 en $3F00 al leer (issue #32): otro color ahí
 n = pulsar(m, 0x14)
+comprobar(m.pal[0] == 0x0F and m.pal[0x10] == 0x0F,
+          f'guardar: $3F10 se repone con el color de $3F00, no con lo leído (issue #32) ({m.pal[0]:02X} {m.pal[0x10]:02X})')
 sst = bloque_sd(m)
 cab = sst[:512]
 comprobar(cab[:4] == b'N8ST' and cab[4] == 2 and cab[5] == 0 and cab[8] == 0 and cab[9] == 1,

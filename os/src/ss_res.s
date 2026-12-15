@@ -1097,9 +1097,18 @@ restaurar:
         sta     PPUADDR
         lda     #$00
         sta     PPUADDR
-        ldx     #0
-@pal:   lda     obj+16,x
-        sta     PPUDATA
+        ldx     #0                      ; $3F10/14/18/1C son espejo de $3F00/04/08/0C: se escriben con su valor, no con el
+@pal:   txa                             ; leído (una PPU que no los refleja al leer devolvía otro color y, escrito el último,
+        and     #$13                    ; pisaba el fondo: SMB en 1-2 con el cielo azul en vez de negro, issue #32)
+        cmp     #$10
+        bne     :+
+        txa
+        and     #$0F
+        tay
+        lda     obj+16,y
+        jmp     :++
+:       lda     obj+16,x
+:       sta     PPUDATA
         inx
         cpx     #32
         bne     @pal
