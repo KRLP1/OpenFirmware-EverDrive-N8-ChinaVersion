@@ -23,6 +23,7 @@
 // configurar la FPGA, así que un OS que no lo escriba (el v13 de fábrica) deja el volumen calibrado.
 // Reg 144 (propio): save states (ss_motor.v); bit 0 = gancho del NMI activo. 0 al configurar y al volver al menú.
 // Modo SS (ss_os, de ss_motor.v): el mapa de la CPU es el del OS y se aceptan los regs 128-130 (ventanas), nada más.
+// ss_al_os (fase 2, menú dentro del juego): vuelve al modo OS como el RESET largo; el OS entra luego por su vector de RESET.
 
 module n8_os_iface (
     input  wire        clk,         // reloj del sistema (pin 17)
@@ -36,6 +37,7 @@ module n8_os_iface (
     input  wire        ppu_wr_n,
     input  wire        ppu_rd_n,
     input  wire        ss_os,       // modo SS de los save states: el OS corre en mitad del juego
+    input  wire        ss_al_os,    // save states: volver al menú del OS (como el RESET largo, sin parar M2)
 
     // configuración para el juego
     output reg  [7:0]  mapper_id,   // bits 7-0 del mapper
@@ -164,7 +166,7 @@ module n8_os_iface (
         if (reg_win && wr && cpu_a[1:0] == 2'd0)
             reg_sel <= cpu_d;
 
-        if (map_reset) begin
+        if (map_reset || ss_al_os) begin
             mapper_id <= 8'hFF;
             mapper_hi <= 4'd0;
             submapper <= 4'd0;

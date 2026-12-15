@@ -84,7 +84,9 @@ module mapper_mmc3 #(
     output wire        irq,
     output wire        chr_raw,    // 1 = chr_a sin la máscara CHR del OS (CHR-RAM del TQROM)
     output wire [7:0]  cpu_dout,   // lecturas de registros (115: protección en $5000-$5FFF)
-    output wire [7:0]  cpu_doe
+    output wire [7:0]  cpu_doe,
+    input  wire        pausa,      // save states: modo SS (el OS lee la VRAM): el contador de IRQ no ve A12
+    output wire [127:0] sst        // save states (mapper 4): ver abajo
 );
 
     wire G0 = (GRUPO == 0), G1 = (GRUPO == 1), G2 = (GRUPO == 2);
@@ -940,7 +942,7 @@ module mapper_mmc3 #(
     // (118) recibía ~40 pulsos de más; Mesen2 exige > 10 puntos y las pruebas de blargg pasan.
     wire a12_clk_f, m2_fall;
     a12_filter #(.LOW_M2(4), .W(3)) flt (
-        .clk(clk), .m2(m2), .a12(ppu_a[12]), .a12_clk(a12_clk_f), .m2_fall(m2_fall));
+        .clk(clk), .m2(m2), .a12(ppu_a[12] && !pausa), .a12_clk(a12_clk_f), .m2_fall(m2_fall));
 
     // 208: only count while the PPU is rendering (A13 toggling between nametable and pattern fetches) and at
     // most once per scanline. Without this, the $2006/$2007 accesses of the NMI (palette at $3F00 = A12 high)
@@ -974,7 +976,7 @@ module mapper_mmc3 #(
     wire en_now   = en_s[1];
 
     always @(posedge clk) begin
-        ac_sh <= {ac_sh[2:0], ppu_a[12]};
+        ac_sh <= {ac_sh[2:0], ppu_a[12] && !pausa};
         if (ac_sh[3:1] == 3'b111)      ac_a12 <= 1'b1;
         else if (ac_sh[3:1] == 3'b000) ac_a12 <= 1'b0;
         if (rel_s[2] != rel_s[1])      ac_cnt <= 3'd0;               // $C001
@@ -1007,5 +1009,12 @@ module mapper_mmc3 #(
     end
 
     assign irq = pending;
+
+    // Save states (fase 2, ss_motor.v: $43E8-$43EF y $43D8-$43DF): bytes 0-7 = R0-R7; 8 = lo escrito en $8000 (inversión
+    // CHR, modo PRG, MMC6, 0, bit 3, registro elegido); 9 = $A000 (bit 1 pantalla única del 199, bit 0 horizontal);
+    // 10 = $A001 (D7-D6); 11 = latch de IRQ; 12 = IRQ activa; 13 = contador (solo informativo: está en el dominio de clk).
+    // El OS los restaura repitiendo las escrituras (os/src/ss.s).
+    assign sst = {16'd0, counter, 7'd0, irq_en, irq_latch, a001, 6'd0, 6'd0, mir_s, mir_h,
+                  chr_inv, prg_mode, mmc6, 1'b0, sel3, sel, 2'd0, r7, 2'd0, r6, r5, r4, r3, r2, r1, r0};
 
 endmodule

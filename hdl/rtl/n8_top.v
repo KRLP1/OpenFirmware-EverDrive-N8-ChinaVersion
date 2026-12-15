@@ -130,6 +130,10 @@ module n8_top (
     wire        os_mode, m2_ok, mem_off, map_reset;
     wire        ss_os;              // save states: modo SS (ss_motor.v): mapa de la CPU del OS en mitad del juego
     wire        os_map = os_mode || ss_os;
+    wire        ss_vista, ss_al_os; // save states: modo SS con la fuente del OS en la CHR; volver al menú del OS
+    // Los mappers del juego no ven las escrituras de la CPU en el modo SS (fase 2): el OS corre ahí con su zona de trabajo en
+    // $D580 (variables y código automodificable), que tocaría los registros del mapper (el serie del MMC1, el latch del MMC3).
+    wire        map_rw = cpu_rw | ss_os;
 
     wire [18:10] os_prg_a, os_chr_a;
     wire        os_prg_rom_en, os_prg_ram_en, os_prg_wr;
@@ -138,7 +142,7 @@ module n8_top (
     n8_os_iface os (
         .clk(clk), .m2(m2), .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n),
         .cpu_rw(cpu_rw), .bios_off(cpld_bios_off), .ppu_a(ppu_a), .ppu_wr_n(ppu_wr_n), .ppu_rd_n(ppu_rd_n),
-        .ss_os(ss_os), .ss_cfg(ss_cfg),
+        .ss_os(ss_os), .ss_al_os(ss_al_os), .ss_cfg(ss_cfg),
         .mapper_id(mapper_os), .mapper_hi(mapper_hi), .submapper(submapper), .os_mode(os_mode), .cfg(cfg),
         .prg_size(prg_size), .chr_size(chr_size), .vol_paso(vol_paso),
         .m2_ok(m2_ok), .mem_off(mem_off), .map_reset(map_reset),
@@ -163,7 +167,7 @@ module n8_top (
     wire [26:0] BUS; \
     assign BUS[26] = 1'b0; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
         .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
@@ -174,7 +178,7 @@ module n8_top (
     wire [26:0] BUS; \
     assign BUS[26] = 1'b0; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .submapper(submapper), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
@@ -185,7 +189,7 @@ module n8_top (
 `define N8_MAPPER_XSM(MOD, INST, BUS) \
     wire [26:0] BUS; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .submapper(submapper), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
@@ -197,7 +201,7 @@ module n8_top (
     wire [26:0] BUS; \
     wire [7:0]  DO, DOE; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .chr_size(chr_size), .submapper(submapper), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
@@ -210,7 +214,7 @@ module n8_top (
     wire [9:0]  SND; \
     assign BUS[26] = 1'b0; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
         .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
@@ -223,7 +227,7 @@ module n8_top (
     wire [7:0]  DO, DOE; \
     assign BUS[26] = 1'b0; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .chr_size(chr_size), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
@@ -237,7 +241,7 @@ module n8_top (
     wire [9:0]  SND; \
     assign BUS[26] = 1'b0; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .chr_size(chr_size), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
@@ -249,7 +253,7 @@ module n8_top (
     wire [26:0] BUS; \
     wire [7:0]  DO, DOE; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .chr_size(chr_size), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
@@ -260,7 +264,7 @@ module n8_top (
 `define N8_MAPPER_X(MOD, INST, BUS) \
     wire [26:0] BUS; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
         .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
@@ -271,7 +275,7 @@ module n8_top (
     wire [26:0] BUS; \
     wire [7:0]  DO, DOE, PDO, PDOE; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
         .chr_size(chr_size), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
@@ -286,7 +290,7 @@ module n8_top (
     wire [7:0]  DO, DOE; \
     wire [9:0]  SND; \
     MOD INST ( \
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), \
         .map_id(mapper_id[7:0]), .chr_size(chr_size), \
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
@@ -304,33 +308,51 @@ module n8_top (
     // MAPROUT.BIN dirige cada número de mapper a su RBF.
     `N8_MAPPER(mapper_nrom,  m000, bus_000)
 `ifdef N8_RBF_100
-    `N8_MAPPER(mapper_mmc1,  m001, bus_001)     // también 155
-    // 2, 3 y 7 con la exportación de su registro para los save states (sst: ss_motor.v, $43E8)
+    // 1, 2, 3, 4 y 7 con la exportación de sus registros para los save states (sst: ss_motor.v, $43E8)
+    wire [26:0] bus_001;
+    wire [47:0] sst_001;
+    assign bus_001[26] = 1'b0;
+    mapper_mmc1 m001 (      // también 155
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]),
+        .prg_a(bus_001[25:17]), .chr_a(bus_001[16:8]), .prg_rom_en(bus_001[7]), .prg_ram_en(bus_001[6]),
+        .prg_wr(bus_001[5]), .chr_en(bus_001[4]), .chr_wr(bus_001[3]), .ciram_en(bus_001[2]),
+        .ciram_a10(bus_001[1]), .irq(bus_001[0]), .sst(sst_001) );
     wire [26:0] bus_002, bus_003, bus_007;
     wire [7:0]  sst_002, sst_003, sst_007;
     assign bus_002[26] = 1'b0;
     assign bus_003[26] = 1'b0;
     assign bus_007[26] = 1'b0;
     mapper_uxrom m002 (     // también 180
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2),
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]),
         .prg_a(bus_002[25:17]), .chr_a(bus_002[16:8]), .prg_rom_en(bus_002[7]), .prg_ram_en(bus_002[6]),
         .prg_wr(bus_002[5]), .chr_en(bus_002[4]), .chr_wr(bus_002[3]), .ciram_en(bus_002[2]),
         .ciram_a10(bus_002[1]), .irq(bus_002[0]), .sst(sst_002) );
     mapper_cnrom m003 (     // también 185
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2),
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]),
         .submapper(submapper),
         .prg_a(bus_003[25:17]), .chr_a(bus_003[16:8]), .prg_rom_en(bus_003[7]), .prg_ram_en(bus_003[6]),
         .prg_wr(bus_003[5]), .chr_en(bus_003[4]), .chr_wr(bus_003[3]), .ciram_en(bus_003[2]),
         .ciram_a10(bus_003[1]), .irq(bus_003[0]), .sst(sst_003) );
     mapper_axrom m007 (
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2),
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]),
         .prg_a(bus_007[25:17]), .chr_a(bus_007[16:8]), .prg_rom_en(bus_007[7]), .prg_ram_en(bus_007[6]),
         .prg_wr(bus_007[5]), .chr_en(bus_007[4]), .chr_wr(bus_007[3]), .ciram_en(bus_007[2]),
         .ciram_a10(bus_007[1]), .irq(bus_007[0]), .sst(sst_007) );
-    `N8_MAPPER_XDSM(mapper_mmc3, m004, bus_004, do_004, doe_004)   // también 37, 47, 115, 118, 119, 189
+    wire [26:0]  bus_004;
+    wire [7:0]   do_004, doe_004;
+    wire [127:0] sst_004;
+    mapper_mmc3 m004 (      // también 37, 47, 115, 118, 119, 189
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]),
+        .chr_size(chr_size), .submapper(submapper),
+        .prg_a(bus_004[25:17]), .chr_a(bus_004[16:8]), .prg_rom_en(bus_004[7]), .prg_ram_en(bus_004[6]),
+        .prg_wr(bus_004[5]), .chr_en(bus_004[4]), .chr_wr(bus_004[3]), .ciram_en(bus_004[2]),
+        .ciram_a10(bus_004[1]), .irq(bus_004[0]), .chr_raw(bus_004[26]), .cpu_dout(do_004), .cpu_doe(doe_004),
+        .pausa(ss_os), .sst(sst_004) );
     // fase 3a: discretos y similares
     `N8_MAPPER(mapper_colordreams, m011, bus_011)
     `N8_MAPPER(mapper_taito33,     m033, bus_033)   // también 48
@@ -641,6 +663,11 @@ module n8_top (
     // Modo SS (save states): las nametables lineales, $2000-$27FF = las dos páginas de la CIRAM (y $2800-$2FFF, otra vez),
     // sea cual sea el espejo del mapper: el OS las lee y escribe enteras (con 4 pantallas, no: la fase 1 no las admite).
     wire ss_nt  = ss_os && ppu_a[13] && !nt_ram;
+    // Y los patrones (fase 2): $0000-$1FFF = los 8 KiB de CHR del juego tal cual (la CHR-RAM, que el MMC1 y el MMC3 ponen en
+    // bancos: por el mapa del juego se leería desordenada o incompleta), escribibles solo si son RAM (cfg[7]); con la vista
+    // de la fuente (menú y mensajes dentro del juego), el banco 127 de 4 KiB, donde el menú del OS deja su fuente de color 1
+    // (principal.s: subir_fuente, con REG_CHR = 0), en las dos tablas y sin escribir.
+    wire ss_chr = ss_os && !ppu_a[13];
 
     // ------------------------------------------------------------ selección
     // PRG A12-A10 van siempre directos de la CPU en el juego: ningún mapper tiene bancos de PRG de menos de
@@ -651,7 +678,8 @@ module n8_top (
     wire prg_low_map = (mapper_id == 8'd31) || (mapper_id == 8'd103) || (mapper_id == 8'd254);
     wire [18:10] s_prg_a  = os_map  ? os_prg_a      : prg_low_map ? g_prg_a : {g_prg_a[18:13], cpu_a[12:10]};
     wire [18:10] s_chr_a  = os_mode ? os_chr_a      :
-                            nt_ram  ? {NT_RAM_BANK, ppu_a[11:10]} : g_chr_a;
+                            nt_ram  ? {NT_RAM_BANK, ppu_a[11:10]} :
+                            ss_chr  ? (ss_vista ? {7'h7F, ppu_a[11:10]} : {6'd0, ppu_a[12:10]}) : g_chr_a;
     // 188 (Karaoke Studio): con la ROM del casete elegida ($8000-$BFFF en los bancos 8-15) y una PRG de menos de
     // 256 KB no hay casete: bus abierto (si no, la ROM interna repetida parece un casete y el juego lista canciones
     // de más).
@@ -659,9 +687,10 @@ module n8_top (
     wire s_prg_rom_en     = os_map  ? os_prg_rom_en : (g_prg_rom_en && !no_cas188);
     wire s_prg_ram_en     = os_map  ? os_prg_ram_en : g_prg_ram_en;
     wire s_prg_wr         = os_map  ? os_prg_wr     : g_prg_wr;
-    wire s_chr_en         = os_mode ? os_chr_en     : nt_ram ? 1'b1       : ss_nt ? 1'b0      : g_chr_en;
-    wire s_chr_wr         = os_mode ? os_chr_wr     : nt_ram ? !ppu_wr_n  : ss_nt ? 1'b0      : g_chr_wr;
-    wire s_ciram_en       = os_mode ? os_ciram_en   : nt_ram ? 1'b0       : ss_nt ? 1'b1      : g_ciram_en;
+    wire s_chr_en         = os_mode ? os_chr_en     : nt_ram ? 1'b1       : ss_nt ? 1'b0      : ss_chr ? 1'b1 : g_chr_en;
+    wire s_chr_wr         = os_mode ? os_chr_wr     : nt_ram ? !ppu_wr_n  : ss_nt ? 1'b0      :
+                            ss_chr  ? (cfg[7] && !ss_vista && !ppu_wr_n) : g_chr_wr;
+    wire s_ciram_en       = os_mode ? os_ciram_en   : nt_ram ? 1'b0       : ss_nt ? 1'b1      : ss_chr ? 1'b0 : g_ciram_en;
     wire s_ciram_a10      = os_mode ? os_ciram_a10  : ss_nt  ? ppu_a[10]  : g_ciram_a10;
     wire s_irq            = os_map  ? 1'b0          : g_irq;
 
@@ -673,7 +702,7 @@ module n8_top (
     wire prg_raw = (mapper_id == 8'd254);
 `endif
     wire [4:0] prg_mask = (os_map || prg_raw) ? 5'b11111 : prg_size;
-    wire [5:0] chr_mask = (os_mode || nt_ram || g_chr_raw) ? 6'b111111 : chr_size;   // RAM de 4 pantallas y CHR-RAM extra: sin máscara
+    wire [5:0] chr_mask = (os_mode || nt_ram || g_chr_raw || ss_os) ? 6'b111111 : chr_size;   // RAM de 4 pantallas y CHR-RAM extra: sin máscara
 
     // ------------------------------------------------------------ pines
     assign prg_map = {s_prg_a[18:14] & prg_mask, s_prg_a[13:10]};
@@ -694,23 +723,27 @@ module n8_top (
     // En el modo OS solo conduce la ventana de las EEPROM (mapper_bandaifcg.v, RBF 100), que el OS lee tras un RESET.
     // ------------------------------------------------------------ save states (ss_motor.v)
 `ifdef N8_SS
-    reg [63:0] ss_map;              // los registros que exporta el mapper del juego ($43E8-$43EF)
+    reg [127:0] ss_map;             // los registros que exporta el mapper del juego ($43E8-$43EF y $43D8-$43DF)
     always @(*) case (mapper_id)
 `ifdef N8_RBF_100
-        8'd2, 8'd180: ss_map = {56'd0, sst_002};
-        8'd3, 8'd185: ss_map = {56'd0, sst_003};
-        8'd7:         ss_map = {56'd0, sst_007};
+        8'd1, 8'd155: ss_map = {80'd0, sst_001};
+        8'd2, 8'd180: ss_map = {120'd0, sst_002};
+        8'd3, 8'd185: ss_map = {120'd0, sst_003};
+        8'd4:         ss_map = sst_004;
+        8'd7:         ss_map = {120'd0, sst_007};
 `endif
-        default:      ss_map = 64'd0;
+        default:      ss_map = 128'd0;
     endcase
     wire [7:0] ss_dout;
     wire       ss_drive, ss_vec;
     ss_motor ss (
         .clk(clk), .m2(m2), .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw),
         .os_mode(os_mode), .mem_off(mem_off), .ss_cfg(ss_cfg), .map_exp(ss_map),
-        .ss_os(ss_os), .dout(ss_dout), .drive(ss_drive), .vec_now(ss_vec) );
+        .ss_os(ss_os), .dout(ss_dout), .drive(ss_drive), .vec_now(ss_vec),
+        .ss_vista(ss_vista), .ss_al_os(ss_al_os) );
 `else
     assign ss_os = 1'b0;
+    assign ss_vista = 1'b0, ss_al_os = 1'b0;
     wire [7:0] ss_dout = 8'd0;
     wire       ss_drive = 1'b0, ss_vec = 1'b0;
 `endif

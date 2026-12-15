@@ -20,12 +20,12 @@ module tb_mmc3c_direct;
     mapper_mmc3 #(.GRUPO(0)) old0(
         .cpu_a(cpu_a),.cpu_d(cpu_d),.cfg(cfg),.map_id(map_id),
         .romsel_n(romsel_n),.cpu_rw(cpu_rw),.m2(m2),.rst(rst),.clk(clk),
-        .ppu_a(ppu_a),.ppu_rd_n(ppu_rd_n),.ppu_wr_n(ppu_wr_n),.chr_size(chr_size),.submapper(4'd0),
+        .ppu_a(ppu_a),.ppu_rd_n(ppu_rd_n),.ppu_wr_n(ppu_wr_n),.chr_size(chr_size),.submapper(4'd0),.pausa(1'b0),
         .prg_a(p0),.chr_a(c0));
     mapper_mmc3 #(.GRUPO(1)) old1(
         .cpu_a(cpu_a),.cpu_d(cpu_d),.cfg(cfg),.map_id(map_id),
         .romsel_n(romsel_n),.cpu_rw(cpu_rw),.m2(m2),.rst(rst),.clk(clk),
-        .ppu_a(ppu_a),.ppu_rd_n(ppu_rd_n),.ppu_wr_n(ppu_wr_n),.chr_size(chr_size),.submapper(4'd0),
+        .ppu_a(ppu_a),.ppu_rd_n(ppu_rd_n),.ppu_wr_n(ppu_wr_n),.chr_size(chr_size),.submapper(4'd0),.pausa(1'b0),
         .prg_a(p1),.chr_a(c1));
     always #10 clk=~clk;
     integer checks=0, i,j,k;

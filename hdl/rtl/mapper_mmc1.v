@@ -17,6 +17,8 @@
 // En modo CHR de 4 KB sigue al registro activo según PPU A12, igual que el chip real.
 // No implementado: banco de WRAM de SOROM/SXROM ni el bit de desactivación de WRAM
 // (la PRG-RAM queda siempre habilitada, como en MMC1A).
+// Save states (fase 2, ss_motor.v): `sst` exporta control, CHR 0, CHR 1, PRG, el registro serie y su cuenta; el OS los
+// restaura reiniciando el serie y repitiendo las cinco escrituras de un bit de cada registro (os/src/ss.s).
 
 module mapper_mmc1 (
     input  wire [14:0] cpu_a,
@@ -41,7 +43,8 @@ module mapper_mmc1 (
     output wire        chr_wr,
     output wire        ciram_en,
     output wire        ciram_a10,
-    output wire        irq
+    output wire        irq,
+    output wire [47:0] sst         // save states: bytes 0-5 = control, CHR 0, CHR 1, PRG, serie, cuenta
 );
 
     reg [4:0] ctrl, chr0, chr1, prg;
@@ -127,5 +130,6 @@ module mapper_mmc1 (
     assign ciram_en  = ppu_a[13];
     assign ciram_a10 = a10;
     assign irq       = 1'b0;
+    assign sst       = {5'd0, count, 3'd0, shift, 3'd0, prg, 3'd0, chr1, 3'd0, chr0, 3'd0, ctrl};
 
 endmodule

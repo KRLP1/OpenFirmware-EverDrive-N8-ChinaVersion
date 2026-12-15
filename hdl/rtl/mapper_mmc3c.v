@@ -34,5 +34,5 @@ module mapper_mmc3c (
         .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(rst), .clk(clk), .map_id(map_id),
         .chr_size(chr_size), .submapper(4'd0), .prg_a(prg_a), .prg_rom_en(prg_rom_en), .prg_ram_en(prg_ram_en), .prg_wr(prg_wr),
         .chr_a(chr_a), .chr_en(chr_en), .chr_wr(chr_wr), .ciram_en(ciram_en), .ciram_a10(ciram_a10), .irq(irq),
-        .chr_raw(chr_raw), .cpu_dout(cpu_dout), .cpu_doe(cpu_doe));
+        .chr_raw(chr_raw), .cpu_dout(cpu_dout), .cpu_doe(cpu_doe), .pausa(1'b0), .sst());
 endmodule

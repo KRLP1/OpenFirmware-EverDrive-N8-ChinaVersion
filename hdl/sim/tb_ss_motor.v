@@ -1,6 +1,8 @@
 // tb_ss_motor.v — Motor de los save states (ss_motor.v) dentro de n8_top: gancho del NMI con el sondeo en la M4K,
 // aplazamiento si el juego está leyendo el mando, combinaciones (segundo fotograma, sin repetir), modo SS (mapa del OS,
 // CPLD en 11, regs 128-130, nametables lineales), espías de la PPU y de la APU y exportación de los mappers 2, 3 y 7.
+// Fase 2: versión 2, exportación del MMC1 y del MMC3 (16 bytes), el mapper no ve las escrituras del modo SS, la CHR lineal
+// y la vista de la fuente ($43F7 bit 0), volver al menú del OS ($43F7 bit 7) y las combinaciones elegibles ($43F9-$43FB).
 // Ejecutar: make -C hdl sim
 `timescale 1ns/1ps
 
@@ -81,10 +83,11 @@ module tb_ss_motor;
         end
     endtask
 
+    reg [7:0] r133 = 8'd0;                     // reg 133 al arrancar ($80 = CHR-RAM)
     task arrancar(input [7:0] mapper, input [7:0] cfg_v, input [7:0] ss);
         begin
             os_reg(8'd132, 8'd1);
-            os_reg(8'd133, 8'd0);
+            os_reg(8'd133, r133);
             os_reg(8'd134, cfg_v);
             os_reg(8'd136, 8'd0);
             os_reg(8'd144, ss);
@@ -107,7 +110,7 @@ module tb_ss_motor;
         leer_esperar(16'h4202, 8'h43, "OS: M4K $4202");
         leer_esperar(16'h43BF, 8'h5C, "OS: M4K $43BF");
         leer_esperar(16'h43E7, 8'hA5, "OS: firma del motor $43E7");
-        leer_esperar(16'h43E6, 8'h01, "OS: versión del motor");
+        leer_esperar(16'h43E6, 8'h02, "OS: versión del motor (2)");
         // en el modo OS no hay gancho
         cpu_read(16'hFFFA);
         check(last_cpu_d === 8'hzz, "OS: $FFFA sin gancho");
@@ -288,9 +291,104 @@ module tb_ss_motor;
         leer_esperar(16'h43E8, 8'h33, "CNROM: el byte escrito");
         salida;
         back_to_menu;
-        arrancar(8'd1, 8'h01, 8'h01);          // MMC1: sin exportación en la fase 1
+        // ================================================= fase 2: MMC1 (CHR-RAM), exportación, modo SS sin escrituras
+        r133 = 8'h80;
+        arrancar(8'd1, 8'h01, 8'h01);
+        // control = $12 (CHR de 4 KiB, PRG modo 0, vertical), CHR 0 = 3, CHR 1 = 5, PRG = 7; luego dos bits a medias (1, 1)
+        cpu_write(16'h8000, 8'h80); cpu_read(16'h0000);
+        for (i = 0; i < 5; i = i + 1) begin cpu_write(16'h8000, (8'h12 >> i) & 1); cpu_read(16'h0000); end
+        for (i = 0; i < 5; i = i + 1) begin cpu_write(16'hA000, (8'h03 >> i) & 1); cpu_read(16'h0000); end
+        for (i = 0; i < 5; i = i + 1) begin cpu_write(16'hC000, (8'h05 >> i) & 1); cpu_read(16'h0000); end
+        for (i = 0; i < 5; i = i + 1) begin cpu_write(16'hE000, (8'h07 >> i) & 1); cpu_read(16'h0000); end
+        cpu_write(16'h8000, 8'h01); cpu_read(16'h0000);
+        cpu_write(16'h8000, 8'h01); cpu_read(16'h0000);
+        expect_chr(14'h0400, 19'h01400, "MMC1: CHR-RAM $0000 = página 1 (CHR 0 = 3)");
+        fotograma(8'h14); fotograma(8'h14);
+        check(accion == 1, "MMC1: guardar");
+        leer_esperar(16'h43E8, 8'h12, "MMC1: control");
+        leer_esperar(16'h43E9, 8'h03, "MMC1: CHR 0");
+        leer_esperar(16'h43EA, 8'h05, "MMC1: CHR 1");
+        leer_esperar(16'h43EB, 8'h07, "MMC1: PRG");
+        leer_esperar(16'h43EC, 8'h18, "MMC1: serie a medias");
+        leer_esperar(16'h43ED, 8'h02, "MMC1: dos bits en el serie");
+        cpu_write(16'h43F5, 8'h01);
+        check(dut.ss_os == 1, "MMC1: modo SS");
+        cpu_write(16'hD580, 8'h80); cpu_read(16'h0000);
+        cpu_write(16'hE000, 8'h01); cpu_read(16'h0000);
+        leer_esperar(16'h43EC, 8'h18, "MMC1: el modo SS no toca el serie");
+        leer_esperar(16'h43EB, 8'h07, "MMC1: ni los registros");
+        expect_chr(14'h0400, 19'h00400, "modo SS: CHR lineal $0400");
+        expect_chr(14'h1C00, 19'h01C00, "modo SS: CHR lineal $1C00");
+        check(dut.s_chr_wr == 1'b0, "modo SS: sin escribir la CHR al leer");
+        cpu_write(16'h43F7, 8'h01);
+        check(dut.ss_vista == 1, "vista de la fuente");
+        expect_chr(14'h0400, 19'h7F400, "vista: $0400 = banco 127");
+        expect_chr(14'h1400, 19'h7F400, "vista: $1400 = banco 127");
+        expect_a10(14'h2400, 1'b1, "vista: nametables lineales");
+        cpu_write(16'h43F7, 8'h00);
+        expect_chr(14'h0400, 19'h00400, "sin la vista: CHR lineal");
+        cpu_write(16'h43F7, 8'h01);
+        cpu_write(16'h43F6, 8'h00);
+        check(dut.ss_os == 0 && dut.ss_vista == 0, "salir del modo SS apaga la vista");
+        expect_chr(14'h0400, 19'h01400, "fuera del modo SS: la CHR del mapper");
+        salida;
         nmi_vector; sondeo(8'h00);
-        leer_esperar(16'h43E8, 8'h00, "MMC1: sin exportación");
+        leer_esperar(16'h43EC, 8'h18, "MMC1: el serie sigue igual tras salir");
+        salida;
+        back_to_menu;
+        r133 = 8'h00;
+
+        // ================================================= fase 2: MMC3 (16 bytes) y volver al menú del OS
+        arrancar(8'd4, 8'h01, 8'h01);
+        for (i = 0; i < 8; i = i + 1) begin
+            cpu_write(16'h8000, 8'h40 | i); cpu_write(16'h8001, 8'h10 + i);
+        end
+        cpu_write(16'h8000, 8'hC6);
+        cpu_write(16'hA000, 8'h01);
+        cpu_write(16'hA001, 8'h80);
+        cpu_write(16'hC000, 8'h37);
+        cpu_write(16'hC001, 8'h00);
+        cpu_write(16'hE001, 8'h00);
+        fotograma(8'h18); fotograma(8'h18);
+        check(accion == 2, "MMC3: cargar");
+        leer_esperar(16'h43E8, 8'h10, "MMC3: R0");
+        leer_esperar(16'h43ED, 8'h15, "MMC3: R5");
+        leer_esperar(16'h43EE, 8'h16, "MMC3: R6");
+        leer_esperar(16'h43EF, 8'h17, "MMC3: R7");
+        leer_esperar(16'h43D8, 8'hC6, "MMC3: $8000");
+        leer_esperar(16'h43D9, 8'h01, "MMC3: $A000");
+        leer_esperar(16'h43DA, 8'h80, "MMC3: $A001");
+        leer_esperar(16'h43DB, 8'h37, "MMC3: latch");
+        leer_esperar(16'h43DC, 8'h01, "MMC3: IRQ activa");
+        cpu_write(16'h43F5, 8'h01);
+        check(dut.ss_os == 1 && dut.m004.pausa == 1, "MMC3: modo SS, contador en pausa");
+        cpu_write(16'hC000, 8'h99);
+        cpu_write(16'hE000, 8'h00);
+        leer_esperar(16'h43DB, 8'h37, "MMC3: el modo SS no toca el latch");
+        leer_esperar(16'h43DC, 8'h01, "MMC3: ni la IRQ");
+        cpu_write(16'h43F7, 8'h80);            // al menú del OS
+        cpu_read(16'h0000); cpu_read(16'h0000);
+        check(dut.os_mode == 1 && dut.ss_os == 0 && dut.ss_cfg == 0, "al menú del OS: modo OS, gancho apagado");
+        check({mode1, mode0} == 2'b11, "al menú del OS: CPLD en 11");
+        cpu_read(16'h8123);
+        check(last_ram_ce && last_prg_addr == 19'h18123, "al menú del OS: $8000 = imagen del OS");
+
+        // ================================================= fase 2: combinaciones elegibles
+        cpu_write(16'h43F9, 8'h60);            // Select+B guarda
+        cpu_write(16'h43FA, 8'h12);            // Izquierda+Start carga
+        cpu_write(16'h43FB, 8'h21);            // Derecha+Select abre el menú
+        arrancar(8'd0, 8'h01, 8'h01);
+        fotograma(8'h14); fotograma(8'h14); check(accion == 0, "combinaciones: la de fábrica ya no guarda");
+        fotograma(8'h60); fotograma(8'h60); check(accion == 1, "combinaciones: Select+B guarda");
+        salida;
+        fotograma(8'h12); fotograma(8'h12); check(accion == 2, "combinaciones: Izquierda+Start carga");
+        salida;
+        fotograma(8'h21); fotograma(8'h21); check(accion == 3, "combinaciones: Derecha+Select, menú");
+        salida;
+        back_to_menu;
+        arrancar(8'd0, 8'h01, 8'h01);
+        fotograma(8'h00); fotograma(8'h60); fotograma(8'h60);
+        check(accion == 1, "combinaciones: siguen tras volver al menú");
         salida;
         back_to_menu;
 
