@@ -14,6 +14,7 @@ BIOS del cartucho lee de la tarjeta sale de este repositorio (nada de Krikzz).
   SD/EDFC/MAPS/254.RBF        el Famicom Disk System (hdl/out; la BIOS FDS la pone el usuario: EDFC/DISKSYS.ROM)
   SD/EDFC/MAPROUT.BIN         mapper -> RBF, generado desde n8_top.v (con el 254 -> 254.RBF)
   SD/EDFC/SAVE/               carpeta vacía para las partidas (el OS la crea si falta)
+  SD/EDFC/STATES/             carpeta vacía para los save states (el OS la crea si falta)
   LEEME.md, MAPPERS.txt, LICENSE, SHA256SUMS.txt
 
   make -C hdl build
@@ -61,6 +62,7 @@ def main():
     maps = stage / "SD/EDFC/MAPS"
     maps.mkdir(parents=True)
     (stage / "SD/EDFC/SAVE").mkdir()
+    (stage / "SD/EDFC/STATES").mkdir()
 
     top = (ROOT / "hdl/rtl/n8_top.v").stat().st_mtime
     for n in RBFS:
