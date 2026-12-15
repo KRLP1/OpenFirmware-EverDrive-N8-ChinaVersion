@@ -186,8 +186,23 @@ module tb_ss_motor;
         fotograma(8'h00);
         check(accion == 0, "12 lecturas: gancho");
         // un dato leído de $FFFA que no sigue con $FFFB no deja el gancho a medias
-        cpu_read(16'hFFFA); cpu_read(16'h8000);
-        check(dut.ss.est == 0, "$FFFA suelto: reposo");
+        cpu_read(16'hFFFA);
+        for (i = 0; i < 8; i = i + 1) cpu_read(16'h8000);
+        check(dut.ss.est == 0, "$FFFA suelto: reposo tras 8 lecturas");
+        cpu_read(16'hFFFA); cpu_write(16'h0100, 8'h00);
+        check(dut.ss.est == 0, "$FFFA y una escritura: reposo");
+        // la DMA del DMC en medio del vector: $FFFA repetido, la muestra ($C123), $FFFA otra vez, $FFFB repetido
+        cpu_write(16'h01FD, 8'h80); cpu_write(16'h01FC, 8'h12); cpu_write(16'h01FB, 8'h24);
+        cpu_read(16'hFFFA); check(last_cpu_d === 8'h00, "DMA: $FFFA");
+        cpu_read(16'hFFFA); check(last_cpu_d === 8'h00, "DMA: $FFFA repetido, otra vez el gancho");
+        cpu_read(16'hC123); check(last_cpu_d === 8'hzz, "DMA: la lectura de la muestra no es del motor");
+        cpu_read(16'hFFFA); check(last_cpu_d === 8'h00, "DMA: $FFFA tras la DMA");
+        cpu_read(16'hFFFB); check(last_cpu_d === 8'h42, "DMA: $FFFB");
+        cpu_read(16'hFFFB); check(last_cpu_d === 8'h42, "DMA: $FFFB repetido");
+        leer_esperar(16'h4200, 8'h8D, "DMA: el sondeo se sirve");
+        check(dut.ss.est == 2, "DMA: sondeo");
+        sondeo(8'h00);
+        salida;
 
         // ================================================= espías de la PPU y de la APU
         cpu_write(16'h2000, 8'h91);

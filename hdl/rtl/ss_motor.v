@@ -84,6 +84,8 @@ module ss_motor (
     wire wr     = !cpu_rw;
 
     reg  [1:0]  est;
+    reg         vhi;                // VECTOR: ya se leyó $FFFB (el byte alto del gancho)
+    reg  [2:0]  vcnt;               // VECTOR: lecturas que no son del vector (DMA del DMC)
     reg         pend;               // el juego escribió $4016 (strobe) y aún no leyó los 8 bits de $4016
     reg  [3:0]  n16, n17;           // lecturas de $4016/$4017 desde el último strobe (se quedan en 8)
     reg  [7:0]  sh, pad_ant, accion;
@@ -95,7 +97,7 @@ module ss_motor (
     reg         w;
 
     initial begin
-        est = REPOSO; ss_os = 1'b0; pend = 1'b0; n16 = 4'd0; n17 = 4'd0;
+        est = REPOSO; ss_os = 1'b0; vhi = 1'b0; vcnt = 3'd0; pend = 1'b0; n16 = 4'd0; n17 = 4'd0;
         sh = 8'd0; pad_ant = 8'd0; accion = 8'd0; nb = 3'd0; igual = 1'b0;
         r2000 = 8'd0; r2001 = 8'd0; t = 15'd0; x = 3'd0; w = 1'b0;
     end
@@ -116,10 +118,21 @@ module ss_motor (
             // ---- el gancho
             case (est)
                 REPOSO: if (armado && a_vec && cpu_rw && !cpu_a[0]) begin
-                            est <= VECTOR;
-                            nb  <= 3'd0;
+                            est  <= VECTOR;
+                            nb   <= 3'd0;
+                            vhi  <= 1'b0;
+                            vcnt <= 3'd0;
                         end
-                VECTOR: est <= (a_vec && cpu_rw && cpu_a[0]) ? SONDEO : REPOSO;   // (otra cosa: no era el NMI)
+                // La lectura del vector puede repetirse y llevar en medio la lectura de la DMA del DMC (la CPU se para en
+                // una lectura, la repite y la DMA lee la muestra): se sigue en VECTOR, sirviendo $FFFA y $FFFB, hasta la
+                // primera lectura del sondeo ($4200). Una escritura, o 8 lecturas de otra cosa, es que no era el NMI.
+                VECTOR: if (a_m4k && vhi)                          est <= SONDEO;
+                        else if (wr)                               est <= REPOSO;
+                        else if (a_vec && cpu_a[0])                vhi <= 1'b1;
+                        else if (!a_vec) begin
+                            vcnt <= vcnt + 3'd1;
+                            if (vcnt == 3'd7) est <= REPOSO;
+                        end
                 SONDEO: if (a_vec && cpu_rw && cpu_a[0] && !ss_os) est <= REPOSO; // el jmp ($FFFA) del final
                 default: est <= REPOSO;
             endcase
@@ -136,7 +149,7 @@ module ss_motor (
                     n17 <= n17 + 4'd1;
             end
             // ---- el sondeo y los mandos del OS
-            if ((est == SONDEO || ss_os) && a_m4k && wr) case (cpu_a[8:0])
+            if ((est == SONDEO || ss_os || (est == VECTOR && vhi)) && a_m4k && wr) case (cpu_a[8:0])
                 9'h1F4: begin
                     sh <= pad_nuevo;
                     nb <= nb + 3'd1;
@@ -190,7 +203,7 @@ module ss_motor (
 
     // ------------------------------------------------------------ M4K (512 x 8, en el dominio de clk)
     // La escritura se toma en la bajada de M2 (dirección y dato) y se hace en la M4K 2-3 ciclos de clk después.
-    wire we_cpu = a_m4k && wr && (os_mode || ss_os || est == SONDEO);
+    wire we_cpu = a_m4k && wr && (os_mode || ss_os || est == SONDEO || (est == VECTOR && vhi));
     wire we_apu = (juego || os_mode) && a_apu && wr;
     reg  [8:0] wq_a;
     reg  [7:0] wq_d;
@@ -235,8 +248,8 @@ module ss_motor (
     wire [7:0] exp2_q = map_exp[{1'b1, cpu_a[2:0], 3'b000} +: 8];
     wire lee_reg    = cpu_a[8:4] == 5'h1E;             // $43E0-$43EF
     wire lee_accion = cpu_a[8:0] == 9'h1F8;
-    wire lee_m4k    = a_m4k && cpu_rw && (os_mode || ss_os || est == SONDEO);
-    wire vec_lo     = est == REPOSO && armado && a_vec && cpu_rw && !cpu_a[0];
+    wire lee_m4k    = a_m4k && cpu_rw && (os_mode || ss_os || est == SONDEO || (est == VECTOR && vhi));
+    wire vec_lo     = a_vec && cpu_rw && !cpu_a[0] && ((est == REPOSO && armado) || (est == VECTOR && !vhi));
     wire vec_hi     = est == VECTOR && a_vec && cpu_rw && cpu_a[0];
     assign vec_now = vec_lo || vec_hi;
     assign drive   = lee_m4k || vec_now;
