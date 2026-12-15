@@ -1,6 +1,7 @@
 # Save states en el N8 China: viabilidad y diseño (issue #9)
 
-Estado: **fase 2 hecha y probada en la NES y en la Famicom** (2026-12-15; ver «Fase 2: lo implementado»). Fase 1 hecha y
+Estado: **plan de la fase 3 escrito, pendiente de aprobación** (2026-12-15; ver «Plan de la fase 3»). Fase 2 hecha y
+probada en la NES y en la Famicom (2026-12-15; ver «Fase 2: lo implementado»). Fase 1 hecha y
 probada (2026-12-14). Fase 0 hecha (2026-12-14).
 
 **Decisión del usuario (2026-12-11):**
@@ -416,3 +417,126 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
   falta dos fotogramas iguales con la combinación exacta), pero puede hacer falta pulsar otra vez.
 - Fase 3: el resto de mappers del 100.RBF (VRC2/4, FME-7, Namco 108...) y medir el efecto de los 95 ciclos en juegos con el
   NMI justo.
+
+## Plan de la fase 3 (15-12-2026, PROPUESTA: pendiente de aprobación del usuario)
+Objetivo: llevar los save states al resto de mappers de juegos con registros solo de escritura (RBF 100 y el RAMBO-1 del
+101), en la NES y en la Famicom, con el mismo motor, el mismo formato de bloque (versión 2) y el mismo menú.
+
+### 1. Qué mappers (ROMs de la colección de la SD, 2993)
+| Tanda | Mappers | ROMs | Acumulado |
+|---|---|---|---|
+| Hoy (fases 1-2) | 0, 1, 2, 3, 4, 7, 155 | 2302 | 76,9 % |
+| **3a**: discretos y sencillos del 100.RBF | 180, 185 (ya exportan); 11/144, 66, 71, 79/146, 87, 34, 70, 86, 140, 152, 184, 232, 113, 148; Namco 108 (206, 76, 88, 95); Taito 33/48; variantes del MMC3 118, 37, 47, 115, 189 | 309 | **87,2 %** |
+| **3b**: complejos | MMC2/MMC4 (9, 10), VRC2/VRC4 (21, 22, 23, 25), Bandai FCG (16, 153), SS88006 (18), FME-7 (69), Namco 175/340 (210), RAMBO-1 (64, 158; 101.RBF) | 119 | **91,2 %** |
+| Fuera de la fase 3 | 157/159 (EEPROM serie: su contenido no va en el estado), 119 TQROM (CHR-RAM y CHR-ROM mezcladas), 154 (4 pantallas), 27/183/252 (sin ROMs), MMC5, Namco 163, VRC6/VRC7, FDS y el resto del 101-105 | — | — |
+
+Las dos tandas se prueban por separado en la consola (3a primero), pero van en la misma versión.
+
+### 2. FPGA: exportar, pausar y repartir
+**Exportación** (puerto `sst` de cada mapper, hasta 16 bytes, al `ss_map` de `n8_top.v` por número de mapper, como los de
+la fase 2). Regla: cada byte exportado es, en lo posible, **el valor tal cual hay que volver a escribir** (los discretos
+rearman su byte: 87 con los bits cambiados, 70/152 con el bit de pantalla, etc.), para que el OS no tenga que recomponer.
+| Mapper | Bytes | Qué |
+|---|---|---|
+| discretos (11, 66, 79, 87, 70, 86, 140, 148, 152, 184, 113) | 1 | el byte del registro |
+| 71 | 2 | banco; pantalla y «se usó $9000» (Fire Hawk) |
+| 34 | 3 | PRG, CHR 0, CHR 1 (BNROM o NINA-001) |
+| 232 | 2 | bloque y página |
+| 206/76/88/95 | 9 | R0-R7 y el registro elegido |
+| 33/48 | 11 | PRG 0-1, CHR 0-5, espejo, latch de IRQ, IRQ activa |
+| MMC3 37/47/115/189 | +2 | el registro de fuera (bytes 14-15, libres en el `sst` del MMC3) |
+| MMC2/MMC4 | 7 | PRG, 4 CHR, espejo, los dos latches |
+| VRC2/VRC4 | 15 | PRG 0-1, modo, espejo, 8 CHR de 9 bits (8 bytes + 1 de bits altos), recarga, control |
+| SS88006 | 16 | PRG 0-2, 8 CHR, recarga (2), contador (2), control+espejo |
+| FME-7 | 16 | 8 CHR, `$6000`, PRG 0-2, espejo+control de IRQ, contador (2), comando |
+| Namco 175/340 | 13 | 8 CHR, PRG 0-2, espejo y `$C000`, «es 175/340» |
+| Bandai FCG | 15 | 8 CHR, PRG, espejo, control de IRQ, contador (2), recarga (2), SRAM del 153 |
+| RAMBO-1 | 16 | R0-R9, R15, `$8000`, espejo, latch de IRQ, modo e IRQ activa |
+
+**Pausa en el modo SS** (como la `pausa` del MMC3): entrada `pausa = ss_os` que congela los contadores que cuentan M2 o
+A12 y los latches que mueve la PPU: `vrc_irq` (VRC4), FME-7, SS88006, Bandai FCG, Taito 48 (filtro A12), RAMBO-1 (A12 y
+M2) y los latches del MMC2/MMC4 (el OS lee la CHR y la VRAM en el modo SS y los cambiaría). Sin ella, al volver de
+guardar la IRQ saltaría a destiempo y el MMC2 tendría la CHR del otro latch.
+
+**Ocupación** (Quartus 15-12: 100.RBF 3677 LE = 80 %; el 85 % son 3916, quedan ~239 LE). Lo medido en la fase 2 sale a
+~0,45 LE por bit exportado. Estimación: 3a ~120 LE; 3b en el 100 ~250 LE (FME-7, SS88006, VRC4, Bandai, 210, MMC2) y
+pausas ~20 LE: **~390 LE → 88 %**, no cabe. Propuesta, según la decisión de la fase 0 (repartir si un RBF pasa del 85 %):
+- **El Bandai FCG (16, 153, 157, 159) pasa del 100 al 103.RBF** (el del MMC5, al 35 %). Es lo más grande del 100 (628 LE
+  con sus dos EEPROM): 100.RBF queda en **~74 %** con toda la fase 3 y el 103 en ~50 %. El MAPROUT sale solo del `case` de
+  `n8_top.v` (`gen_maprout.py`). Hay que volver a probar en la consola un juego del 16 y uno con EEPROM (159) en su RBF
+  nuevo.
+- Alternativa: llevar el FME-7 con el 5B (536 LE) al 104.RBF (56 % → ~69 %) y dejar el FCG. Prefiero el FCG porque el
+  103 está casi vacío y el 5B es el que tiene la tabla del DAC y los tiempos más delicados.
+- 101.RBF (RAMBO-1): 65 % → ~67 %. Los demás RBF no cambian.
+- Descartada: un espía genérico de las escrituras de la CPU en una M4K (barato en LE y sin tocar los mappers), porque
+  no sabe el estado de ahora (contadores, latches del MMC2) y los discretos con conflictos de bus escriben en direcciones
+  distintas cada vez.
+
+### 3. OS: la lista de escrituras sale de una tabla
+- `ss.s` (overlay 4, ~3 KiB libres): `admite` pasa a una tabla «mapper → descripción de la reposición». Al lanzar, copia
+  la del juego (hasta 35 escrituras) a un hueco del residente (≤ 140 B; hoy quedan ~500 B en la zona de trabajo).
+- `ss_res.s` (overlay 5, ~160 B libres): `programa_salida` interpreta esa tabla con una rutina común en lugar de código
+  por mapper. Cada entrada: dirección y origen del dato: byte *i* exportado, su nibble alto (VRC2/4 y SS88006 escriben
+  nibbles), una constante (el número de comando del FME-7, del Namco 108 o del RAMBO-1), «byte *i* | constante» (comando
+  con los bits de modo del RAMBO-1) y «solo si el bit *b* del byte *i*» (71 Fire Hawk, 210 `$C000`, 70 pantalla). El
+  MMC1 (serie) se queda con su código; el MMC3 y los 2/3/7 se pasan a la tabla (libera sitio en el overlay 5).
+- Direcciones: las del propio mapper, salvo 79/146/113 (`$4100` en el juego): se repone en `$5100` (A8 = 1), porque en
+  la NES el dato de `$4000-$41FF` no llega a la FPGA.
+- Sin cambios: formato del bloque (versión 2: 16 bytes del mapper en la cabecera +96), archivo `.sst`, menú, teclas.
+- Requisitos al lanzar como ahora (sin 4 pantallas, sin CHR de 512 KiB) y además: solo 8 KiB de PRG-RAM (el bloque
+  guarda el banco 0; FME-7 con 32 KiB, no).
+
+### 4. Cómo se repone cada uno (lo que el programa de salida escribe al cargar)
+- Discretos: su byte en su dirección (`$8000`, `$C000`, `$6000`, `$5100`...). 232: `$8000` y `$C000`. 34: `$8000` o
+  `$7FFD-$7FFF`. 71: `$C000` y, si se usó, `$9000`.
+- Namco 108: 8 × (`$8000` = i, `$8001` = Ri) y el registro elegido. Taito 33/48: `$8000-$8003`, `$A000-$A003`, y en el
+  48 `$C000` (latch), `$C001` (recarga), `$C002/$C003` y `$E000`.
+- MMC2/MMC4: `$A000-$F000`. Los latches no se escriben: tras la salida, el OS lee por `$2006/$2007` `$0FD8`/`$0FE8` y
+  `$1FD8`/`$1FE8` para dejarlos como estaban (con la PPU en el mapa del juego).
+- VRC2/VRC4: PRG, modo, espejo, 16 nibbles de CHR, recarga (2 nibbles), control (`$F002`) y `$F003`, en las direcciones
+  de la variante (A0/A1 según 21/22/23/25 y submapper: el OS las sabe por el mapper y el byte 8).
+- SS88006: nibbles de PRG y CHR, recarga (4), `$F000` (carga el contador desde la recarga), control y espejo.
+- FME-7: 16 × (`$8000` = comando, `$A000` = valor), con el contador (`$E`/`$F`) **exacto**, y el comando al final.
+- Bandai FCG: CHR, PRG, espejo; FCG-1/2 (16 en `$6000`): el contador exacto; LZ93D50: recarga y `$A` (carga el contador
+  desde la recarga).
+- Namco 175/340: CHR, PRG, `$C000` (solo el 175) y `$E000` con el espejo del 340.
+- RAMBO-1: como el MMC3 con R8, R9 y R15; latch, `$C001` (modo) y `$E000/$E001`.
+
+### 5. Lo que no se puede restaurar (límites)
+- **Contadores de IRQ que solo se cargan desde la recarga** (VRC4, LZ93D50, RAMBO-1, Taito 48, MMC3): al cargar
+  arrancan desde la recarga, no desde donde iban: como mucho un fotograma con la barra corrida (como en la fase 2). El
+  FME-7, el SS88006 y el FCG-1/2 sí quedan exactos.
+- **Una IRQ pendiente** en el momento de guardar no se vuelve a levantar al cargar.
+- **El preescalador del VRC4** (341 ciclos) y el del RAMBO-1 arrancan de cero.
+- **Sonido del 5B (FME-7)**: sus registros no se guardan; la música sigue cuando el juego los vuelva a escribir (suele
+  ser enseguida); puede quedar una nota colgada un momento.
+- **EEPROM** (157/159; también algún 16 con 24C02): fuera; su contenido no volvería atrás con el estado.
+- Lo de siempre: 4 pantallas, CHR de 512 KiB, PRG-RAM de más de 8 KiB.
+
+### 6. Pruebas
+- `tb_ss_motor.v`: la exportación de cada familia nueva (escribir sus registros, leerlos en `$43E8`/`$43D8`), la pausa en
+  el modo SS (contadores y latches quietos) y reponer con la lista (el mapper acaba igual que antes de guardar).
+- `probar_ss.py` (modelo del motor en `tools/bios/maquina.py`: `mapper_escribir`/`mapper_exportar` para cada familia):
+  guardar y cargar con cada tabla, las condicionales, `$5100` para el 79/113 y lo de siempre.
+- `probar_os.py`, `make -C hdl sim` entero; los RBF 100, 101 y 103 con Quartus (≤ 85 %, sin holguras negativas) y los
+  demás sin cambios.
+- **Consola** (NES y Famicom; SD respaldada antes y `contig_sd.py`): un juego por familia, por ejemplo Color Dreams (11),
+  Dragon Power (66), Micro Machines (71), Tiles of Fate o Krazy Kreatures (79), Argus (87), Dragon Spirit (206), Akira
+  (33), Don Doko Don 2 (48), Bubble Bobble 2 (Japón) o Rad Racer II... (MMC3 variantes, 118: Armadillo), Punch-Out!! (9) y
+  Fire Emblem (10), Contra Japón o Gradius II (23/25), Gimmick! o Batman: Return of the Joker (69, con el 5B y la IRQ), Dragon
+  Ball Z (16) y un 159 en el 103.RBF, Rolling Thunder (64), Splatterhouse o Famista (210), y uno con DPCM (SMB3 o
+  Batman RotJ). Guardar, jugar, cargar y comparar.
+
+### 7. Orden de trabajo
+1. HDL 3a (exportaciones, `ss_map`, pausa del 48) + bancos; OS: la tabla y el intérprete (pasar 2/3/7 y MMC3 a la tabla
+   sin cambiar lo que hacen) + `probar_ss`.
+2. HDL 3b (exportaciones y pausas, mover el FCG al 103) + bancos; tablas del OS + `probar_ss`.
+3. Quartus (100, 101, 103) y la consola con el usuario: primero 3a, luego 3b y el FCG en su RBF nuevo.
+
+### 8. Riesgos
+- Mover el FCG cambia de RBF juegos que ya funcionaban (16/153/157/159): hay que repasarlos (también la ventana de la
+  EEPROM del OS).
+- Las direcciones de las variantes del VRC4 (submapper 0 = OR de las dos líneas): escribir en la dirección que valga para
+  las dos.
+- Los juegos de MMC2 con los latches mal un fotograma si la lectura por `$2007` no los deja bien.
+- Tiempos del 100.RBF con el `case` de `ss_map` más ancho (hoy holgados).
