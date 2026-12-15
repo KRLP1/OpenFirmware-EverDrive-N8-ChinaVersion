@@ -517,10 +517,13 @@ m.correr(3000)
 fotogramas(m, 5)
 m.m4k[0x1C0 + 0x15] = 0x77                     # lo que «vería» el espía en la NES: basura
 apu_escrito = []
+apu_4015 = []
 orig = m.wr
 def wr_vigilado(a_, v_):
-    if 0x4000 <= a_ <= 0x4017 and m.ss_os:
-        apu_escrito.append(a_)
+    if 0x4000 <= a_ <= 0x4017 and a_ != 0x4015 and m.ss_os:
+        apu_escrito.append(a_)                 # ($4015 sí: se silencia al entrar y se reactivan los canales al salir)
+    if a_ == 0x4015 and m.ss_os:
+        apu_4015.append(v_)
     orig(a_, v_)
 m.wr = wr_vigilado
 m.cpu.wr = wr_vigilado
@@ -528,6 +531,7 @@ pulsar(m, 0x14)
 c = m.ram[0x12]
 fotogramas(m, 10)
 pulsar(m, 0x18)
+comprobar(apu_4015 == [0, 0x0F, 0, 0x0F], f'NES: $4015 = 0 al entrar (sin la nota colgada) y $0F al salir ({apu_4015})')
 comprobar(m.ram[0x12] == c and not apu_escrito and bloque_sd(m)[11] == 0,
           f'NES: guardar y cargar sin escribir la APU (lo espiado no vale) ({m.ram[0x12]:02X} {c:02X} {apu_escrito[:4]} '
           f'{bloque_sd(m)[11]})')

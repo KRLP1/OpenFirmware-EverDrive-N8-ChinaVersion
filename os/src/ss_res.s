@@ -210,6 +210,8 @@ ss_entrada:
         lda     #0
         sta     PPUCTRL                 ; sin NMI
         sta     PPUMASK                 ; pantalla apagada
+        sta     APU_EST                 ; sin sonido: el NMI del juego (su música) no corre mientras tanto y la última nota
+                                        ; se quedaría sonando fija (el espía no ve esta escritura: estamos en el modo SS)
         bit     PPUSTATUS               ; w = 0: el juego puede estar a mitad de un par $2005/$2006 (Battletoads); si no, la
                                         ; primera escritura de $2006 haría de segunda y todo se leería corrido (el espía
                                         ; guardó w y la salida lo repone)
@@ -1081,7 +1083,11 @@ restaurar:
         bne     @apu
         lda     obj+48+$17
         sta     APU_CONT
-@sin_apu:
+        jmp     @con_apu
+@sin_apu:                               ; (NES) los cuatro canales otra vez: suenan con la siguiente nota que escriba el juego
+        lda     #$0F
+        sta     APU_EST
+@con_apu:
         jsr     programa_salida
         ; el scroll: t, x y w como estaban
         lda     obj+5                   ; $2006 = t alto (bits 13-8)
