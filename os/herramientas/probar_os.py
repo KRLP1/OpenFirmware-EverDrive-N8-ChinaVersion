@@ -1511,7 +1511,7 @@ for nombre, mapper, chip in CHIP_ROMS:
     comprobar(r == PASOS_CHIP[chip], f'{nombre} (mapper {mapper}): reg 137 = {PASOS_CHIP[chip]}, el paso del {CHIPS[chip]} ({r})')
 m2, ok2 = encender(img_ch, prgram=bytearray(ram))
 sel_start(m2)
-baja(m2, 7)
+baja(m2, 8)
 toca(m2, 0x80)
 m2.correr(300_000, nmi_cada=9000)
 comprobar(vol_pagina_ok(m2.pantalla(), PASOS_CHIP), 'al encender (RAM con pila): la página de volumen muestra los seis pasos guardados')
@@ -2452,7 +2452,7 @@ for n, idioma in enumerate(IDIOMAS):
     m2, _ = arrancar(img3, diag=False, idioma=n)
     m2.correr(PASOS, nmi_cada=9000)
     sel_start(m2)
-    baja(m2, 8)
+    baja(m2, 9)
     toca(m2, 0x80)
     m2.correr(300_000, nmi_cada=9000)
     ctl = {FILA_TIT_OPC: tx('o_ctl', idioma), 6: tx('c_l', idioma), 7: tx('c1', idioma), 8: tx('c2', idioma), 9: tx('c3', idioma), 10: tx('c4', idioma),
