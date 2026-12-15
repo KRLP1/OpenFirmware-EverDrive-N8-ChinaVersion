@@ -83,6 +83,35 @@ module tb_ss_motor;
         end
     endtask
 
+    // El mando de la Famicom: el dato de una lectura de $4016 (la FPGA lo ve; en la NES no)
+    // (tb_bus.vh: ext_on = un dispositivo de la consola conduce el bus, no la FPGA)
+    reg [7:0] mando_d = 8'h40;
+    assign cpu_d = (ext_on && m2 && cpu_rw) ? mando_d : 8'hzz;
+    task juego_lee(input [7:0] pad);            // strobe y 8 lecturas con los botones de pad (A primero)
+        integer k;
+        begin
+            cpu_write(16'h4016, 8'h01); cpu_write(16'h4016, 8'h00);
+            ext_on = 1'b1;
+            for (k = 7; k >= 0; k = k - 1) begin mando_d = 8'h40 | pad[k]; cpu_read(16'h4016); end
+            ext_on = 1'b0;
+        end
+    endtask
+    // El sondeo corto de la NES (fase 3): 4 lecturas y la acción; si es $80, las otras 4 y la acción otra vez.
+    task sondeo_corto(input [7:0] pad);
+        integer k;
+        begin
+            cpu_write(16'h43F0, 8'h77);
+            cpu_write(16'h4016, 8'h01);
+            cpu_write(16'h4016, 8'h00);
+            for (k = 7; k >= 4; k = k - 1) begin cpu_read(16'h4016); cpu_write(16'h43F4, 8'h40 | pad[k]); end
+            leer(16'h43F8);
+            if (v == 8'h80) begin
+                for (k = 3; k >= 0; k = k - 1) begin cpu_read(16'h4016); cpu_write(16'h43F4, 8'h40 | pad[k]); end
+                leer(16'h43F8);
+            end
+        end
+    endtask
+
     reg [7:0] r133 = 8'd0;                     // reg 133 al arrancar ($80 = CHR-RAM)
     task arrancar(input [7:0] mapper, input [7:0] cfg_v, input [7:0] ss);
         begin
@@ -110,7 +139,7 @@ module tb_ss_motor;
         leer_esperar(16'h4202, 8'h43, "OS: M4K $4202");
         leer_esperar(16'h43BF, 8'h5C, "OS: M4K $43BF");
         leer_esperar(16'h43E7, 8'hA5, "OS: firma del motor $43E7");
-        leer_esperar(16'h43E6, 8'h02, "OS: versión del motor (2)");
+        leer_esperar(16'h43E6, 8'h03, "OS: versión del motor (3)");
         // en el modo OS no hay gancho
         cpu_read(16'hFFFA);
         check(last_cpu_d === 8'hzz, "OS: $FFFA sin gancho");
@@ -404,6 +433,103 @@ module tb_ss_motor;
         arrancar(8'd0, 8'h01, 8'h01);
         fotograma(8'h00); fotograma(8'h60); fotograma(8'h60);
         check(accion == 1, "combinaciones: siguen tras volver al menú");
+        salida;
+        back_to_menu;
+
+        // ================================================= fase 3 (versión 3): issues #32 y #34
+        arrancar(8'd0, 8'h01, 8'h01);
+        // Metroid: strobe y 8 de $4016, strobe y 8 de $4017 (sin $4016): la lectura acabó, hay gancho
+        juego_mando(8);
+        cpu_write(16'h4016, 8'h01); cpu_write(16'h4016, 8'h00);
+        for (i = 0; i < 8; i = i + 1) cpu_read(16'h4017);
+        fotograma(8'h00);
+        check(accion == 0 && dut.ss.est == 0, "Metroid: strobe y 8 de $4017: gancho");
+        // a mitad de $4016 aunque $4017 acabó: sin gancho
+        cpu_write(16'h4016, 8'h01); cpu_write(16'h4016, 8'h00);
+        for (i = 0; i < 8; i = i + 1) cpu_read(16'h4017);
+        for (i = 0; i < 3; i = i + 1) cpu_read(16'h4016);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "8 de $4017 y 3 de $4016: sin gancho");
+        for (i = 0; i < 5; i = i + 1) cpu_read(16'h4016);
+        // Battletoads: un strobe suelto y ninguna lectura: un NMI sin gancho, el siguiente con gancho
+        cpu_write(16'h4016, 8'h00);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "strobe suelto: ese NMI sin gancho");
+        fotograma(8'h00);
+        check(accion == 0, "strobe suelto: el NMI siguiente con gancho");
+        // NES: sondeo corto. Sin Select ni Start, la acción tras 4 lecturas es 0 (y el mando vale 0)
+        nmi_vector; sondeo_corto(8'h00);
+        check(v == 8'h00 && dut.ss.nb == 3'd4, "sondeo corto: sin Select ni Start, 0 tras 4 lecturas");
+        salida;
+        nmi_vector; sondeo_corto(8'h60);
+        check(v == 8'h00, "sondeo corto: Select+B, 8 lecturas (primer fotograma)");
+        salida;
+        nmi_vector; sondeo_corto(8'h60);
+        check(v == 8'h01, "sondeo corto: Select+B el segundo fotograma: guardar");
+        salida;
+        nmi_vector; sondeo_corto(8'h60); salida;
+        nmi_vector; sondeo_corto(8'h00); salida;                 // un fotograma suelto sin botones corta la racha
+        nmi_vector; sondeo_corto(8'h60);
+        check(v == 8'h00, "sondeo corto: tras un fotograma sin botones, Select+B vuelve a necesitar dos");
+        salida;
+        nmi_vector; sondeo_corto(8'h60);
+        check(v == 8'h01, "sondeo corto: y el segundo dispara");
+        salida;
+        // copia de la paleta: $2006 = $3F01 y tres escrituras; $3F10 va a $3F00; con el incremento de 32, otra cosa
+        cpu_write(16'h2000, 8'h00);
+        cpu_write(16'h2006, 8'h3F); cpu_write(16'h2006, 8'h01);
+        cpu_write(16'h2007, 8'h16); cpu_write(16'h2007, 8'h27); cpu_write(16'h2007, 8'h38);
+        cpu_write(16'h2006, 8'h3F); cpu_write(16'h2006, 8'h10);
+        cpu_write(16'h2007, 8'h0F); cpu_write(16'h2007, 8'h21);
+        cpu_write(16'h2006, 8'h3F); cpu_write(16'h2006, 8'h1E);
+        cpu_read(16'h2007);                                      // una lectura también avanza v
+        cpu_write(16'h2007, 8'h2A);
+        cpu_write(16'h2006, 8'h20); cpu_write(16'h2006, 8'h00);
+        cpu_write(16'h2007, 8'h55);                              // nametable: no es paleta
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h42E1, 8'h16, "paleta: $3F01");
+        leer_esperar(16'h42E2, 8'h27, "paleta: $3F02");
+        leer_esperar(16'h42E3, 8'h38, "paleta: $3F03");
+        leer_esperar(16'h42E0, 8'h0F, "paleta: $3F10 escrita en $3F00");
+        leer_esperar(16'h42F1, 8'h21, "paleta: $3F11");
+        leer_esperar(16'h42FF, 8'h2A, "paleta: $3F1F tras una lectura de $2007");
+        salida;
+        // DMA de la OAM: $4014 y las lecturas de la página 2 (con las escrituras en $2004 en medio)
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h43FD, 8'h00, "OAM: sin DMA, no vista");
+        salida;
+        cpu_write(16'h4014, 8'h02);
+        cpu_read(16'h8123);                                      // (el ciclo de espera)
+        for (i = 0; i < 4; i = i + 1) begin cpu_read(16'h0200 + i); cpu_write(16'h2004, 8'h00); end
+        nmi_vector; sondeo(8'h00);
+        leer_esperar(16'h43FC, 8'h02, "OAM: la página 2");
+        leer_esperar(16'h43FD, 8'h80, "OAM: vista");
+        salida;
+        back_to_menu;
+        // modo espía (Famicom): sin acción no hay gancho; con la combinación leída por el juego dos veces, sí
+        arrancar(8'd0, 8'h01, 8'h03);
+        juego_lee(8'h00);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "espía: sin acción, sin gancho");
+        juego_lee(8'h60);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "espía: Select+B una vez, sin gancho");
+        juego_lee(8'h60);
+        nmi_vector;
+        check(vec_lo === 8'h00 && v === 8'h42, "espía: la segunda vez, gancho");
+        leer(16'h43F8);
+        check(v == 8'h01, "espía: la acción es guardar");
+        cpu_write(16'h43F5, 8'h01);
+        cpu_write(16'h43F6, 8'h00);
+        salida;
+        juego_lee(8'h60);
+        nmi_vector;
+        check(vec_lo === 8'hzz, "espía: mantenerla no repite (y la acción se borró al salir)");
+        juego_lee(8'h00); juego_lee(8'h12); juego_lee(8'h12);
+        nmi_vector;
+        check(vec_lo === 8'h00, "espía: Izquierda+Start, gancho");
+        leer(16'h43F8);
+        check(v == 8'h02, "espía: cargar");
         salida;
         back_to_menu;
 

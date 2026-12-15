@@ -183,6 +183,9 @@ class Maquina:
         self.ss_os = False
         self.ss_strobe = self.ss_pend = False
         self.ss_n16 = self.ss_n17 = 0
+        self.ss_sh_juego = 0           # fase 3, modo espía (Famicom): el byte con las lecturas del juego
+        self.oam_pag = None            # fase 3: la página de la última DMA de la OAM ($4014)
+        self.sondeos_cortos = 0        # NES: sondeos que salieron tras 4 lecturas (para las pruebas)
         self.ss_sh = self.ss_nb = self.ss_pad_ant = self.ss_accion = 0
         self.ss_igual = False
         self.ss_r2000 = self.ss_r2001 = self.ss_t = self.ss_x = 0
@@ -227,12 +230,35 @@ class Maquina:
 
     def ss_armado(self):
         return (self.ss_on() and not self.ss_os and not self.ss_pend
-                and self.ss_n17 in (0, 8))
+                and self.ss_n16 in (0, 8) and self.ss_n17 in (0, 8)
+                and (not self.ss_espia() or self.ss_accion != 0))
+
+    def ss_espia(self):
+        return bool(self.fpga.get(144, 0) & 2)
+
+    def _accion_de(self, p):
+        ac = 0
+        if p == self.ss_pad_ant and not self.ss_igual:
+            ac = (1 if p == self.ss_combos[0] else 2 if p == self.ss_combos[1] else 3 if p == self.ss_combos[2] else 0)
+        self.ss_igual = p == self.ss_pad_ant
+        self.ss_pad_ant = p
+        return ac
 
     def ss_leer(self, a):
         i = a & 0x1FF
         if i == 0x1F8:
+            if self.ss_est == 2 and self.ss_nb == 4:        # NES (fase 3): tras A, B, Select y Start
+                if self.ss_sh & 3:
+                    return 0x80
+                self.sondeos_cortos += 1
+                self.ss_igual = self.ss_pad_ant == 0
+                self.ss_pad_ant = 0
+                return 0
             return self.ss_accion
+        if i == 0x1FC:
+            return self.oam_pag or 0
+        if i == 0x1FD:
+            return 0x80 if self.oam_pag is not None else 0
         if 0x1D8 <= i < 0x1E0:
             return self.mapper_exportar()[8 + (i & 7)]
         if 0x1E0 <= i < 0x1F0:
@@ -241,7 +267,7 @@ class Maquina:
                 return self.mapper_exportar()[r & 7]
             return [self.ss_t & 0xFF, self.ss_t >> 8, (0x80 if self.ss_w else 0) | self.ss_x, self.ss_r2000, self.ss_r2001,
                     (self.fpga.get(144, 0) & 1) << 4 | int(self.ss_armado()) << 3 | self.ss_est << 1 | int(self.ss_os),
-                    0x02, 0xA5][r]
+                    0x03, 0xA5][r]
         return self.m4k[i]
 
     def ss_escribir(self, a, v):
@@ -266,19 +292,15 @@ class Maquina:
                 self.ss_nb += 1
                 if self.ss_nb == 8:
                     self.ss_nb = 0
-                    accion = 0
-                    if nuevo == self.ss_pad_ant and not self.ss_igual:
-                        accion = (1 if nuevo == self.ss_combos[0] else 2 if nuevo == self.ss_combos[1] else
-                                  3 if nuevo == self.ss_combos[2] else 0)
-                    self.ss_igual = nuevo == self.ss_pad_ant
-                    self.ss_pad_ant = nuevo
-                    self.ss_accion = accion
+                    self.ss_accion = self._accion_de(nuevo)
             elif i == 0x1F5:
                 self.ss_os = True
                 self.entradas += 1
             elif i == 0x1F6:
                 self.ss_os = False
                 self.ss_ctl = 0
+                if self.ss_espia():
+                    self.ss_accion = 0
 
     # ---------------------------------------------------------------- mapa de memoria
     def bios_off(self):
@@ -307,16 +329,24 @@ class Maquina:
                 return v
             return 0
         if a == 0x4016:
+            v = (self.pad_sr >> 7) & 1
+            self.pad_sr = (self.pad_sr << 1) & 0xFF
             if self.ss_juego() and self.ss_n16 != 8:
                 self.ss_n16 += 1
                 if self.ss_n16 == 8:
                     self.ss_pend = False
-            v = (self.pad_sr >> 7) & 1
-            self.pad_sr = (self.pad_sr << 1) & 0xFF
+                if self.ss_on() and self.ss_espia():         # Famicom: el motor ve el dato
+                    self.ss_sh_juego = ((self.ss_sh_juego << 1) | v) & 0xFF
+                    if self.ss_n16 == 8:
+                        ac = self._accion_de(self.ss_sh_juego)
+                        if self.ss_accion == 0:
+                            self.ss_accion = ac
             return 0x40 | v
         if a == 0x4017:
             if self.ss_juego() and self.ss_n17 != 8:
                 self.ss_n17 += 1
+                if self.ss_n17 == 8:
+                    self.ss_pend = False
             return 0x40
         if 0x4200 <= a < 0x4400:
             if self.mapper == 0xFF or self.ss_os or self.ss_est == 2:
@@ -349,7 +379,13 @@ class Maquina:
             if self.mapper != 0xFF and not self.ss_os and a in (0xFFFA, 0xFFFB):   # el gancho del NMI
                 if a == 0xFFFA and self.ss_est == 0 and self.ss_armado():
                     self.ss_est = 1
+                    self.ss_nb = 0
+                    if not self.ss_espia():
+                        self.ss_accion = 0
                     return 0x00
+                if (a == 0xFFFA and self.ss_est == 0 and self.ss_on() and self.ss_pend and self.ss_n16 == 0
+                        and self.ss_n17 == 0):
+                    self.ss_pend = False                     # un strobe sin lecturas: este NMI sin gancho
                 if a == 0xFFFB and self.ss_est == 1:
                     self.ss_est = 2
                     self.ganchos += 1
@@ -406,6 +442,11 @@ class Maquina:
                     self.ppu_addr = (self.ppu_addr & 0xFF00) | v
                 self.ppu_latch ^= 1
             elif r == 7:
+                if self.ss_juego() and self.ss_on() and 0x3F00 <= self.ppu_addr < 0x4000:   # la copia de la paleta
+                    i = self.ppu_addr & 0x1F
+                    if i & 0x13 == 0x10:
+                        i &= 0x0F
+                    self.m4k[0xE0 + i] = v
                 self._ppu_wr(self.ppu_addr, v)
                 self._ppu_inc()
             return
@@ -415,6 +456,10 @@ class Maquina:
             self.mapper_escribir(a, v)                       # registros del mapper en $4020-$7FFF (fase 3)
         if a < 0x4018 and (self.ss_juego() or self.mapper == 0xFF) and not self.NES_APU_CIEGA:
             self.m4k[0x1C0 + (a & 0x1F)] = v                # el espía de la APU
+        if a == 0x4014 and self.ss_juego() and self.ss_on():
+            self.oam_pag = v                                 # (la FPGA la saca de las lecturas de la DMA)
+            for k in range(256):
+                self.oam[(self.oam_dir + k) & 0xFF] = self.ram[(v << 8 | k) & 0x7FF] if v < 0x20 else 0
         if a == 0x4016 and self.ss_juego():
             self.ss_pend = True                              # (sin mirar el dato: en el N8 de NES no llega)
             self.ss_n16 = self.ss_n17 = 0

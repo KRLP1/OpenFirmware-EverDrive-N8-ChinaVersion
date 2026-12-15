@@ -14,6 +14,8 @@ module tb_eeprom_direct;
     wire [18:10] prg_a, chr_a;
     wire prg_rom_en, prg_ram_en, prg_wr, chr_en, chr_wr, ciram_en, ciram_a10, irq;
     wire [7:0] cpu_dout, cpu_doe;
+    wire pausa = 1'b0;          // save states (fase 3): sin modo SS
+    wire [127:0] sst;
     mapper_bandaifcg dut(.*);
     always #10 clk = ~clk;
 

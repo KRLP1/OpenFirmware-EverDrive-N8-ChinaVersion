@@ -4,11 +4,11 @@
 ; Overlay 5 (segmentos SSOVL2 y, para copiar, SSRES): ss.s (overlay 4) lo encadena al acabar de preparar. `instalar`:
 ;   1. copia el código residente (SSRES) a la zona de trabajo de la imagen del OS ($D580; la rehace el menú al volver): así
 ;      puede cambiar el banco de la ventana $6000 mientras corre; y detrás los textos del idioma del menú (ss_textos.py);
-;   2. invalida la copia sin archivo de la zona B (es de otro lanzamiento);
-;   3. escribe el sondeo y el principio del programa de salida en la M4K de la FPGA ($4200, $4300), comprueba que llegaron,
-;      mira si la FPGA ve el dato de la APU y activa el gancho (reg 144 = 1).
+;   2. invalida la copia sin archivo de la zona B (es de otro lanzamiento).
+; (El sondeo, la salida y el gancho los pone ss.s antes: fase 3.)
 ;
-; En el juego, en cada NMI, el sondeo (en la M4K) lee el mando; con una de las tres combinaciones (segundo fotograma seguido)
+; En el juego, en la NES el sondeo (en la M4K) lee el mando en cada NMI; en la Famicom el motor lo ve en las lecturas del
+; propio juego y solo engancha el NMI con acción (fase 3). Con una de las tres combinaciones (segundo fotograma seguido)
 ; entra en el modo SS (mapa del OS, CPLD en 11, el mapper del juego no ve las escrituras, CHR y nametables lineales) y salta a
 ; ss_entrada. Con la pantalla apagada:
 ;   - captura el estado de ahora en la zona A (bancos 9-11; sin usar la RAM de la consola hasta tenerla copiada): RAM, OAM,
@@ -18,7 +18,7 @@
 ;     lanzamiento;
 ;   - acción 3 (menú): el menú dentro del juego (texto con la fuente del OS: la FPGA la sirve del banco 127 con $43F7 bit 0):
 ;     guardar en la ranura N, cargar la ranura N, volver al juego, volver al menú del OS (FPGA al modo OS y el vector RESET);
-;   - un mensaje de una línea ~0,7 s y restaura entero: la zona B si se cargó (con las escrituras del mapper en el programa de
+;   - un mensaje de una línea ~0,7 s, espera (hasta 2 s) a que se suelten los botones y restaura entero: la zona B si se cargó (con las escrituras del mapper en el programa de
 ;     salida) o la A (el mapper no se toca: no vio nada). Al final, sin usar ya la RAM, espera el VBlank, escribe $2000, el
 ;     scroll y $2001, pone S y salta al programa de salida de la M4K: sale del modo SS, las escrituras del mapper, A, X, Y y
 ;     jmp ($FFFA): el NMI del juego, que acaba con el RTI al punto guardado.
@@ -141,68 +141,10 @@ instalar:
         bne     @tm
         ; la copia de la zona B no vale (es de otro lanzamiento): desde el residente (el overlay corre en el banco 8)
         jsr     r_invalidar
-        ; el sondeo y el principio de la salida a la M4K
-        ldx     #sondeo_fin - sondeo_ini - 1
-@s:     lda     sondeo_ini,x
-        sta     SS_SONDEO,x
-        dex
-        bpl     @s
-        ldx     #2
-@o:     lda     salida_ini,x
-        sta     SS_SALIDA,x
-        dex
-        bpl     @o
-        ldx     #sondeo_fin - sondeo_ini - 1   ; ¿llegó?
-@v:     lda     SS_SONDEO,x
-        cmp     sondeo_ini,x
-        bne     @mal
-        dex
-        bpl     @v
-        lda     #0                      ; ¿la FPGA ve el dato de la APU? ($4009 no se usa: no suena)
-        sta     SS_REG+15
-        lda     #$A5
-        sta     $4009
-        cmp     SS_APU + 9
-        bne     :+
-        inc     SS_REG+15
-:       lda     #144                    ; el gancho, activo
-        sta     REG_SEL
-        lda     #1
-        sta     REG_DAT
-        lda     #0
-        sta     REG_SEL
-@mal:   rts
+        rts                             ; (el sondeo, la salida y el gancho los pone ss.s, overlay 4)
 
 txt_lo: .byte   <ss_txt_en, <ss_txt_es, <ss_txt_pt
 txt_hi: .byte   >ss_txt_en, >ss_txt_es, >ss_txt_pt
-
-; ---- el sondeo ($4200) y el principio del programa de salida ($4300), que se copian a la M4K (ss_motor.v)
-sondeo_ini:
-        .org    SS_SONDEO
-        sta     SS_A                    ; (A del juego; X e Y no se tocan si no hay acción)
-        lda     #1
-        sta     MANDO1                  ; strobe
-        lsr
-        sta     MANDO1
-        .repeat 8
-        lda     MANDO1                  ; cada lectura del mando a la FPGA, que arma el byte (bits 0 y 1)
-        sta     SS_PAD
-        .endrepeat
-        lda     SS_ACCION               ; 0 nada, 1 guardar, 2 cargar, 3 menú
-        bne     @entra
-        lda     SS_A
-        jmp     ($FFFA)                 ; el NMI del juego (esta vez sin gancho)
-@entra: stx     SS_X
-        sty     SS_Y
-        sta     SS_ENTRA                ; modo SS: mapa del OS, CPLD en 11
-        jmp     ss_entrada
-        .reloc
-sondeo_fin:
-
-salida_ini:
-        .org    SS_SALIDA
-        sta     SS_SALE                 ; fuera del modo SS: el mapa del juego (la M4K sigue hasta el jmp); detrás, SS_LISTA
-        .reloc
 
 ; ================================================================================================ residente ($D580)
         .segment "SSRES"
@@ -216,6 +158,7 @@ r_invalidar:
 
 ; ---- entrada desde el sondeo: modo SS, la pila del juego con el NMI dentro, X e Y en la M4K, A en $43F0
 ss_entrada:
+        .export ss_entrada
         tsx
         stx     SS_S
         lda     #0
@@ -274,6 +217,23 @@ ss_entrada:
 ; ---- la captura: el estado de ahora en la zona A (la OAM y la RAM ya están)
 capturar:
         banco   B_A
+        bit     SS_OAM+1                ; fase 3: la OAM de la página de su última DMA (en la RAM ya copiada): $2004 no se
+        bpl     @sin_oam                ; puede leer antes de la PPU G (Famicom antigua, clónicas)
+        lda     SS_OAM
+        cmp     #$20                    ; (solo si la página es de la RAM de la consola)
+        bcs     @sin_oam
+        and     #7
+        clc
+        adc     #>RAMB
+        sta     pp+1
+        lda     #0
+        sta     pp
+        tay
+@oc:    lda     (pp),y
+        sta     OAMB,y
+        iny
+        bne     @oc
+@sin_oam:
         lda     #0                      ; la cabecera, sin firma hasta el final
         ldx     #15
 @c:     sta     HDR,x
@@ -317,7 +277,10 @@ capturar:
         ldx     #0
 @pal:   lda     PPUDATA                 ; (la paleta se lee sin el búfer de $2007)
         sta     H_REGS+16,x
-        inx
+        lda     SS_PAL,x                ; fase 3: mejor la copia que lleva la FPGA de lo que escribió el juego ($FF = nada):
+        bmi     :+                      ; la PPU E de la Famicom y las clónicas no siempre devuelven bien la paleta
+        sta     H_REGS+16,x
+:       inx
         cpx     #32
         bne     @pal
         ; la PRG-RAM del juego: banco 0 -> A + 2
@@ -710,6 +673,18 @@ apagar:
         sta     SS_CTL
         rts
 
+; Antes de volver al juego, hasta 2 s esperando a que se suelten los botones: si no, el juego ve el Start o el Select de
+; la combinación o del menú y abre su pausa (Cobra Command acababa en su menú de Select al cargar, issue #32).
+soltar:
+        lda     #120
+        sta     espera
+@s:     jsr     leer_mando
+        beq     @f
+        jsr     fotograma
+        dec     espera
+        bne     @s
+@f:     rts
+
 ; Un fotograma: espera el VBlank (la bandera de $2002).
 fotograma:
 :       bit     PPUSTATUS
@@ -1055,6 +1030,7 @@ leer_mando:
 ; Restaura entera la zona area_rest (A: el estado de ahora; B: lo cargado, con las escrituras del mapper): nametables,
 ; CHR-RAM, PRG-RAM, paleta, OAM, APU, RAM y lo demás; al final, el programa de salida.
 restaurar:
+        jsr     soltar
         lda     area_rest
         banco_a
         ldy     #REGS_TAM - 1
@@ -1109,6 +1085,7 @@ restaurar:
         jmp     :++
 :       lda     obj+16,x
 :       sta     PPUDATA
+        sta     SS_PAL,x                ; (y en la copia de la FPGA: lo que tiene ahora la PPU)
         inx
         cpx     #32
         bne     @pal
@@ -1482,6 +1459,7 @@ m_antes:    .res 1
 m_nuevo:    .res 1
 m_ocup:     .res 4
 tema:       .res 4              ; fondo, texto, fila elegida, línea de información (el tema del OS)
+espera:     .res 1              ; soltar: fotogramas que quedan
 ss_tabla:   .res 2 + 3 * 35     ; la tabla de reposición del mapper (ss.s la escribe al lanzar): la última, fuera de lo que
                                 ; `instalar` copia en páginas enteras desde SSRES
         .export ss_tabla

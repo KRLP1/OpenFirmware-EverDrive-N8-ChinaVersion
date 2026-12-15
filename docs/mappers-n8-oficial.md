@@ -49,7 +49,8 @@ Mappers de la v1.26 que no están en el pack de fábrica (26): 27, 35, 44, 50, 5
 ## Cobertura sobre la colección de la SD (2993 ROMs, 126 mappers distintos)
 | Conjunto | ROMs que cubre |
 |---|---|
-| Nuestros mappers tras la fase 2 (0, 1, 2, 3, 4, 7) | 2302 (76,9 %) |
+| Con save states tras su fase 2 (0, 1, 2, 3, 4, 7) | 2302 (76,9 %) |
+| **Con save states tras su fase 3 (49 mappers: docs/save-states-diseno.md)** | **2730 (91,2 %)** |
 | **Tras la fase 3a (23 mappers)** | **2570 (85,9 %)** |
 | Tras la fase 3b (34 mappers) | 2686 (89,7 %) |
 | Tras la fase 3c (78 mappers, RBF 100 + 101) | 2828 (94,5 %) |

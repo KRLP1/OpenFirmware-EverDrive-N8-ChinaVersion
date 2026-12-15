@@ -540,3 +540,53 @@ pausas ~20 LE: **~390 LE → 88 %**, no cabe. Propuesta, según la decisión de 
   las dos.
 - Los juegos de MMC2 con los latches mal un fotograma si la lectura por `$2007` no los deja bien.
 - Tiempos del 100.RBF con el `case` de `ss_map` más ancho (hoy holgados).
+
+## Fase 3: lo implementado (15-12-2026; falta la prueba en la consola)
+
+### Mappers
+- **3a** (100.RBF): 180, 185, 11/144, 66, 71, 79/146, 87, 34, 70, 86, 140, 152, 184, 232, 113, 148, Namco 108 (206, 76, 88,
+  95), Taito 33/48 y las variantes del MMC3 118, 37, 47, 115, 189. **3b**: MMC2/MMC4 (9, 10), VRC2/VRC4 (21, 22, 23, 25),
+  SS88006 (18), FME-7 (69), Namco 175/340 (210) en el 100.RBF; Bandai FCG (16, 153) en el **103.RBF** (pasó del 100 con sus
+  EEPROM y la ventana del modo OS); RAMBO-1 (64, 158) en el 101.RBF. Cobertura de la SD: **2730 de 2993 ROMs (91,2 %)**.
+- **Fuente única**: `tools/bios/ss_mapas.py` tiene el modelo de cada mapper (lo que exporta su `sst`) y su tabla de
+  reposición. De ahí salen las tablas del OS (`os/herramientas/ss_tablas.py` → `build/ss_tablas.inc`), los vectores del banco
+  `hdl/sim/tb_ss_mapas.v` (`hdl/tools/gen_ss_mapas.py`: exportar tras escrituras al azar y reponer con la tabla, para cada
+  mapper y configuración) y el modelo del motor de `tools/bios/maquina.py`.
+- **OS**: `ss.s` copia al lanzar la tabla del juego a `ss_tabla` (residente); `programa_salida` la interpreta (escribir el
+  byte *i*, su nibble alto, una constante, byte | dirección baja; condiciones) antes del código del MMC1/MMC3. MMC2/MMC4:
+  el residente deja los latches como estaban leyendo `$0FD8/$0FE8` y `$1FD8/$1FE8` por `$2007` antes del scroll.
+- **Contadores exactos** en FME-7, SS88006 y Bandai FCG (se escriben como recarga y se cargan); VRC4, LZ93D50 (sin
+  contador escribible), RAMBO-1, Taito 48 y MMC3 arrancan desde la recarga. Pausa en el modo SS en VRC4 (`vrc_irq`), FME-7,
+  SS88006, FCG, RAMBO-1 y 48.
+- Con el gancho, los mappers no ven las escrituras en `$4200-$43FF` (el sondeo tocaba los registros de `$4100/$4120` de 79,
+  146, 113, 115 y 189).
+- Quartus (15-12): 100.RBF **72 %** (antes 80 %), 101 67 %, 103 51 %; holguras positivas.
+
+### Issues #32 y #34 (motor versión 3)
+- **Teclas rápidas desactivables** (#32): «Desactivada» en Guardar y Cargar de la página de Opciones (índice 9, `$FF` en el
+  motor); queda el menú (Arriba+Select).
+- **Metroid no guardaba** (#32): hace un strobe y lee `$4016`, y otro strobe y lee solo `$4017`; el motor esperaba 8 lecturas
+  de `$4016` y no enganchaba nunca. Ahora vale cualquiera de los dos puertos; a mitad de cualquiera, sin gancho. Medido en
+  Mesen2: con la regla vieja, 1 NMI con gancho de 1489.
+- **Battletoads** (#34, temblores al ritmo de la música, la demo desincronizada): escribe `$4016` al arrancar y no lee el
+  mando en ~1160 fotogramas (sin gancho; luego, con gancho en todos), y su NMI sube tiles a la CHR-RAM con el VBlank justo:
+  los 95 ciclos del sondeo lo empujaban fuera. Ahora un strobe sin lecturas solo quita el gancho de un NMI y:
+  - **Famicom** (la FPGA ve el mando): **modo espía** (reg 144 bit 1), el motor arma el byte con las lecturas del propio
+    juego y solo engancha el NMI cuando hay acción: **sin retraso** en los demás fotogramas.
+  - **NES**: sondeo corto: tras A, B, Select y Start la FPGA dice si sigue (`$43F8` = `$80`); sin Select ni Start sale en
+    **63 ciclos** (antes 95). Queda un retraso fijo: si Battletoads sigue temblando en la NES, la opción es desactivar los
+    save states para ese juego.
+- **Cobra Command** acababa en su menú de Select al cargar (#32): el juego veía el Start/Select de la combinación. Antes de
+  volver, el OS espera (hasta 2 s) a que se suelten los botones.
+- **Colores con la PPU E de la Famicom y las clónicas** (#32, angel3231mx) y quizá **Zelda II** (#32): la FPGA lleva una copia
+  de la paleta con las escrituras del juego (`$42E0-$42FF`, siguiendo `v` con `$2006/$2007`) y la página de la última DMA
+  de la OAM (`$43FC`); el OS las usa en vez de leer la paleta y `$2004` (que antes de la PPU G no vale).
+
+### Pruebas
+- `tb_ss_mapas` (vectores de los 49 mappers y configuraciones), `tb_ss_motor` (versión 3: Metroid, strobe suelto, sondeo
+  corto, espía, paleta, OAM), `make -C hdl sim`; `probar_ss` (mappers de la fase 3, NES y Famicom, teclas desactivadas,
+  paleta y OAM sin leer la PPU, esperar a soltar), `probar_os` (página de Opciones con «Desactivada»).
+
+### Queda
+- Probar en la NES y en la Famicom (un juego por familia, uno con DPCM, Metroid, Battletoads, Cobra Command, Zelda II).
+- Zelda II: sin reproducir; comprobar en la consola si lo arreglan la copia de la paleta y la OAM.
