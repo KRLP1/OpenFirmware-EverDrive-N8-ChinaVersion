@@ -1,7 +1,7 @@
 # Save states en el N8 China: viabilidad y diseño (issue #9)
 
-Estado: **fase 1 implementada** (2026-12-14): motor en la FPGA, OS y pruebas en simulación; falta la prueba en la consola
-(ver «Fase 1: lo implementado»). Fase 0 hecha (2026-12-14).
+Estado: **fase 1 hecha y probada en la NES y en la Famicom** (2026-12-14; ver «Fase 1: lo implementado»). Fase 0 hecha
+(2026-12-14).
 
 **Decisión del usuario (2026-12-11):**
 - Motor **en todos los RBF** (opción A2). Si un RBF pasa del **85 %** del EP2C5, se reparten sus mappers en otro RBF
@@ -174,15 +174,19 @@ MMC3, en la 3.
   la M4K al lanzar (`os/src/ss.s`): guarda A en `$43F0`, hace el strobe y escribe cada lectura de `$4016` en `$43F4` (la
   FPGA arma el byte con los bits 0 y 1); lee la acción en `$43F8` y, sin acción, salta a `($FFFA)` (esta vez sin gancho:
   la FPGA vuelve al reposo al leer `$FFFB`). Coste por fotograma: **95 ciclos de CPU** antes del NMI del juego.
-- **Aplazamiento:** espía el strobe y cuenta las lecturas de `$4016`/`$4017` del juego; con el strobe a 1, un strobe sin
-  sus 8 lecturas de `$4016` o a mitad de las de `$4017`, ese NMI va sin gancho.
+- **Aplazamiento:** espía el strobe y cuenta las lecturas de `$4016`/`$4017` del juego; tras una escritura en `$4016`
+  (sin mirar el dato) y hasta sus 8 lecturas de `$4016`, o a mitad de las de `$4017`, ese NMI va sin gancho. En el N8 de
+  NES el dato de `$4000-$41FF` no llega a la FPGA en ningún sentido: con el dato, el strobe parecía siempre a 1.
 - **Combinaciones:** Abajo+Start (`$14`) = guardar, Arriba+Start (`$18`) = cargar. Dispara el **segundo fotograma seguido**
   con la combinación exacta (un fallo de lectura no dispara; mantenerla no repite).
 - **Modo SS** (`$43F5` entra, `$43F6` sale): la CPU ve el mapa del OS (imagen en `$8000`, ventanas `$6000`/`$4800`, regs
   128-130), el CPLD pasa al 11 (la SD), el mapper del juego **no** se resetea, su IRQ y su conducción del bus se tapan, y
   la PPU sigue con el mapa del juego salvo las **nametables, lineales** (`$2000-$27FF` = las dos páginas de la CIRAM).
 - **Espías** (solo con el juego corriendo): `$2000`, `$2001`, y el `t`, `x` y `w` de la PPU (como la PPU: `$2005`, `$2006`,
-  `$2000` y la lectura de `$2002`); la APU `$4000-$4017` en la M4K (`$43C0`).
+  `$2000` y la lectura de `$2002`); la APU `$4000-$4017` en la M4K (`$43C0`, también en el modo OS). En la NES el espía de
+  la APU no ve el dato: el OS lo comprueba al lanzar (escribe `$A5` en `$4009`, que no suena, y lo busca en `$43C9`;
+  `SS_REG` +15, cabecera +11) y solo restaura la APU si el dato llegó (Famicom). En la NES, al cargar, la música del
+  juego reescribe la APU por su cuenta.
 - **Exportación** en `$43E8-$43EF` (8 bytes por mapper): 2/180 el banco, 3/185 el último byte escrito, 7 banco y página.
   Se restaura escribiéndolo en `$8000` desde el programa de salida.
 - Registros de lectura: `$43E0/$43E1` t, `$43E2` w (bit 7) y x, `$43E3` `$2000`, `$43E4` `$2001`, `$43E5` estado,
@@ -200,7 +204,8 @@ MMC3, en la 3.
   sectores con un byte), apunta su primer sector en `SS_REG` (banco 8, `$6160`), copia el código residente a la zona de
   trabajo de la imagen (`$D580`; la rehace el menú al volver) para poder cambiar el banco de `$6000` mientras corre,
   escribe el sondeo y la salida en la M4K, comprueba que llegaron y pone el reg 144 = 1.
-- **Guardar:** sin usar la RAM de la consola guarda S, apaga NMI y pantalla, copia la OAM y los 2 KiB de RAM al banco 8;
+- **Guardar:** sin usar la RAM de la consola guarda S, apaga NMI y pantalla, lee `$2002` (w = 0: Battletoads llega al NMI
+  a mitad de un par `$2005/$2006` y todo se leía corrido), copia la OAM y los 2 KiB de RAM al banco 8;
   luego monta el bloque en los bancos 9-11 y escribe sus 48 sectores en la ranura 1 del `.sst` (modo 11). Restaura lo que
   tocó y vuelve: espera el VBlank, `$2000`, scroll (`t`, `x`, `w`), `$2001`, S y el programa de salida (registro del
   mapper, A, X, Y y `jmp ($FFFA)`: el NMI del juego).
@@ -221,6 +226,16 @@ cfg, CHR, PRG, sesión; +16 A X Y S, t, w|x, `$2000`, `$2001`; +32 paleta; +64 A
   gancho en cada NMI sin cambiar el juego, guardar en la SD y en la PRG-RAM, cargar (RAM, VRAM, CHR-RAM, PRG-RAM, paleta,
   OAM, PPU, APU, CPU, mapper), tras apagar, sin archivo, sin nada guardado, mantener la combinación, mappers 2 y 7, MMC1 y
   la opción en No.
+
+- **Consola (14-12-2026), NES y Famicom, con el Nano y la capturadora:** Super Mario Bros. (0), Mega Man (2), Gradius (3)
+  y Battletoads (7) guardan (negro mientras escribe la SD, verde) y al cargar vuelven al punto guardado (tiempo y escena
+  de SMB, posición de Mega Man, nave y enemigos de Gradius, vida y posiciones en Battletoads) y se sigue jugando. Los
+  `.sst` se crean solos en `EDFC/STATES`. Cada cartucho (N8 de NES y de Famicom) guarda sus opciones: «Save states» hay
+  que activarla en cada uno.
+- Ocupación con el motor: 100 77 %, 101 65 %, 102 67 %, 103 33 %, 104 55 %, 105 71 %, 106 78 %, 254 72 % (antes 72, 59,
+  62, 29, 50, 67, 74 y 64 %); tiempos bien (lo más justo, el 106: +1,0 ns de setup).
+- Mesen2 (puente con `N8_SS`): el juego corre igual con el gancho, pero el guardado no llega a dispararse en el banco
+  (pendiente de mirar: probablemente cómo el puente pasa las lecturas de `$4016`).
 
 ### Fase 2 (pendiente)
 Menú dentro del juego (ranuras 1-4, volver al menú), combinaciones elegibles (regs del motor), MMC1 y MMC3 (exportar sus
