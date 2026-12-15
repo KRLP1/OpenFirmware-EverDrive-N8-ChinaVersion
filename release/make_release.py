@@ -84,8 +84,8 @@ def main():
     ultima_lang = max(p.stat().st_mtime for p in fuentes[-3:])
     if not lang_bin.exists() or lang_bin.stat().st_mtime < ultima_lang:
         sys.exit(f"{lang_bin} falta o es más antiguo que sus fuentes: make -C os")
-    if os_bin.stat().st_size != 0xC000:
-        sys.exit(f"{os_bin} mide {os_bin.stat().st_size} bytes y tendría que medir 49152 (16 KiB de overlays y 32 KiB de imagen)")
+    if os_bin.stat().st_size != 0xE000:
+        sys.exit(f"{os_bin} mide {os_bin.stat().st_size} bytes y tendría que medir 57344 (24 KiB de overlays y 32 KiB de imagen)")
     (stage / "SD/EDFC/OS.BIN").write_bytes(os_bin.read_bytes())
     (stage / "SD/EDFC/LANG.BIN").write_bytes(lang_bin.read_bytes())    # EDFC/LANG.BIN: español y portugués (y el inglés)
     nsf_bin = ROOT / "os/build/NSFPLAY.BIN"                             # el reproductor NSF (os/nsf)
