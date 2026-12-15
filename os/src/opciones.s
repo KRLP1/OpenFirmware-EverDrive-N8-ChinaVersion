@@ -26,12 +26,13 @@
 ;  - Trucos Game Genie: Sí o No (de fábrica, No); el valor va en la misma fila que la etiqueta (columna 23).
 ;  - RESET reinicia el juego: Sí o No (de fábrica, No; opc_rst, N8OP +15 y +16 = suma + $A5); igual que los trucos, en la fila 20.
 ;  - Save states: Sí o No (de fábrica, No; opc_ss, N8OP +17 y +18 = suma + $A5); igual, en la fila 21. Con Sí, al lanzar un juego
-;    de los mappers 0, 1, 2, 3, 4 o 7 gg.s encadena ss.s (docs/save-states-diseno.md). A abre la página «Save states» (como la de
-;    Volumen: ▲ ▼ eligen la fila, ◀ ▶ cambian, B o Start vuelven): las combinaciones de botones que guardan, cargan y abren el
-;    menú dentro del juego (ranuras 1-4). Son índices de la tabla ss_combos_tabla (os.inc, SS_COMBOS = 9); ◀ ▶ recorren la lista
-;    saltándose las que usan las otras dos filas (nunca dos iguales). De fábrica: Abajo+Start guarda, Arriba+Start carga y
-;    Arriba+Select abre el menú. Se guardan en N8OP +19 guardar, +20 cargar, +21 menú y +22 = su suma + $A5 (si no cuadra, algún
-;    índice es >= 9 o hay dos iguales: de fábrica).
+;    de un mapper admitido (tools/bios/ss_mapas.py) gg.s encadena ss.s (docs/save-states-diseno.md). A abre la página «Save
+;    states» (como la de Volumen: ▲ ▼ eligen la fila, ◀ ▶ cambian, B o Start vuelven): las combinaciones de botones que guardan,
+;    cargan y abren el menú dentro del juego (ranuras 1-4). Son índices de la tabla ss_combos_tabla (os.inc, SS_COMBOS = 10); ◀ ▶
+;    recorren la lista saltándose las que usan las otras dos filas (nunca dos iguales). La última, «Desactivada» (issue #32),
+;    solo en guardar y cargar, y esas dos sí pueden estar las dos desactivadas: quedan solo el menú. De fábrica: Abajo+Start
+;    guarda, Arriba+Start carga y Arriba+Select abre el menú. Se guardan en N8OP +19 guardar, +20 cargar, +21 menú y +22 = su
+;    suma + $A5 (si no cuadra, algún índice es >= 10, el menú está desactivado o hay dos iguales: de fábrica).
 ;    Con Sí, el lanzador escribe 1 en el reg 136: un RESET corto reinicia el juego; RESET 3 s o tres seguidos, al menú.
 ;    Las cinco primeras ocupan las filas 5-18 (etiqueta y valor, y una en blanco entre ellas); los trucos en la 19, RESET en la
 ;    20, save states en la 21 y Volumen, Controles y Acerca de en la 22-24. El título de las cinco páginas va en la fila 3.
@@ -160,14 +161,19 @@ opc_pantalla:
         bcs     @sk
         dex
         bpl     :-
-        lda     OPC_SS_TECLAS           ; y los tres distintos
+        lda     OPC_SS_TECLAS + 2       ; el menú con tecla y distinta de las otras dos
+        cmp     #SS_C_NINGUNA
+        beq     @sk
+        cmp     OPC_SS_TECLAS
+        beq     @sk
         cmp     OPC_SS_TECLAS + 1
         beq     @sk
-        cmp     OPC_SS_TECLAS + 2
-        beq     @sk
-        lda     OPC_SS_TECLAS + 1
-        cmp     OPC_SS_TECLAS + 2
-        beq     @sk
+        lda     OPC_SS_TECLAS           ; guardar y cargar distintas, salvo las dos desactivadas
+        cmp     OPC_SS_TECLAS + 1
+        bne     :+
+        cmp     #SS_C_NINGUNA
+        bne     @sk
+:
         ldx     #2
 :       lda     OPC_SS_TECLAS,x
         sta     opc_sk,x
@@ -891,7 +897,7 @@ vol_fila:
 
 ; ------------------------------------------------------------------------------------------------ página de save states
 ; ◀ ▶ sobre una fila de la página (opc_sel 17-19): la combinación siguiente (▶) o la anterior (◀) de las SS_COMBOS, dando la
-; vuelta y saltándose las que ya usan las otras dos filas.
+; vuelta y saltándose las que ya usan las otras dos filas. «Desactivada» (la última) solo en guardar y cargar.
 ssp_cambia:
         sec
         sbc     #SSP0
@@ -914,7 +920,13 @@ ssp_cambia:
         bpl     @pon
         lda     #SS_COMBOS - 1
 @pon:   sta     opc_p
-        ldx     #2
+        cmp     #SS_C_NINGUNA           ; «Desactivada»: solo guardar y cargar (las dos pueden estarlo)
+        bne     :+
+        ldx     opc_c
+        cpx     #2
+        beq     @paso
+        bne     @ok
+:       ldx     #2
 @c:     cpx     opc_c
         beq     @sig
         lda     opc_sk,x
@@ -922,7 +934,7 @@ ssp_cambia:
         beq     @paso                   ; la usa otra fila: una más
 @sig:   dex
         bpl     @c
-        ldx     opc_c
+@ok:    ldx     opc_c
         lda     opc_p
         sta     opc_sk,x
         rts
@@ -1003,7 +1015,12 @@ ssp_fila:
 ssp_nombre:
         sta     opc_tmp
         ldy     #0
-        cmp     #8
+        cmp     #SS_C_NINGUNA
+        bne     :+
+        ldx     #9                      ; «Desactivada»
+        jsr     txt_s
+        jmp     cadm
+:       cmp     #8
         beq     @suf
         and     #3
         tax
@@ -1115,14 +1132,14 @@ ssd_en:     .byte   "Press A: choose buttons", 0
 ssd_es:     .byte   "Pulsa A: elegir botones", 0
 ssd_pt:     .byte   "Aperte A: escolher teclas", 0
 ssp_suf:    .byte   "+Start", 0, "+Select", 0, "Select+B", 0
-; Textos de la página de save states (nueve por idioma: ver txt_s)
-ssl_x9:     .byte   0, 9, 18
-ssl_lo:     .byte   <sd_en, <sd_en1, <sd_en2, <sd_en3, <se_en, <se_en1, <se_en2, <sn_en, <sn_en1
-            .byte   <sd_es, <sd_es1, <sd_es2, <sd_es3, <se_es, <se_es1, <se_es2, <sn_es, <sn_es1
-            .byte   <sd_pt, <sd_pt1, <sd_pt2, <sd_pt3, <se_pt, <se_pt1, <se_pt2, <sn_pt, <sn_pt1
-ssl_hi:     .byte   >sd_en, >sd_en1, >sd_en2, >sd_en3, >se_en, >se_en1, >se_en2, >sn_en, >sn_en1
-            .byte   >sd_es, >sd_es1, >sd_es2, >sd_es3, >se_es, >se_es1, >se_es2, >sn_es, >sn_es1
-            .byte   >sd_pt, >sd_pt1, >sd_pt2, >sd_pt3, >se_pt, >se_pt1, >se_pt2, >sn_pt, >sn_pt1
+; Textos de la página de save states (diez por idioma: ver txt_s)
+ssl_x9:     .byte   0, 10, 20
+ssl_lo:     .byte   <sd_en, <sd_en1, <sd_en2, <sd_en3, <se_en, <se_en1, <se_en2, <sn_en, <sn_en1, <so_en
+            .byte   <sd_es, <sd_es1, <sd_es2, <sd_es3, <se_es, <se_es1, <se_es2, <sn_es, <sn_es1, <so_es
+            .byte   <sd_pt, <sd_pt1, <sd_pt2, <sd_pt3, <se_pt, <se_pt1, <se_pt2, <sn_pt, <sn_pt1, <so_pt
+ssl_hi:     .byte   >sd_en, >sd_en1, >sd_en2, >sd_en3, >se_en, >se_en1, >se_en2, >sn_en, >sn_en1, >so_en
+            .byte   >sd_es, >sd_es1, >sd_es2, >sd_es3, >se_es, >se_es1, >se_es2, >sn_es, >sn_es1, >so_es
+            .byte   >sd_pt, >sd_pt1, >sd_pt2, >sd_pt3, >se_pt, >se_pt1, >se_pt2, >sn_pt, >sn_pt1, >so_pt
 sd_en:      .byte   "Down", 0
 sd_en1:     .byte   "Up", 0
 sd_en2:     .byte   "Left", 0
@@ -1132,6 +1149,7 @@ se_en1:     .byte   "Load", 0
 se_en2:     .byte   "Menu", 0
 sn_en:      .byte   "Menu: in-game menu", 0
 sn_en1:     .byte   "(slots 1-4)", 0
+so_en:      .byte   "Off", 0
 sd_es:      .byte   "Abajo", 0
 sd_es1:     .byte   "Arriba", 0
 sd_es2:     .byte   "Izquierda", 0
@@ -1141,6 +1159,7 @@ se_es1:     .byte   "Cargar", 0
 se_es2:     .byte   "Men", C_u, 0
 sn_es:      .byte   "Men", C_u, ": men", C_u, " en el juego", 0
 sn_es1:     .byte   "(ranuras 1-4)", 0
+so_es:      .byte   "Desactivada", 0
 sd_pt:      .byte   "Baixo", 0
 sd_pt1:     .byte   "Cima", 0
 sd_pt2:     .byte   "Esquerda", 0
@@ -1150,6 +1169,7 @@ se_pt1:     .byte   "Carregar", 0
 se_pt2:     .byte   "Menu", 0
 sn_pt:      .byte   "Menu: menu no jogo", 0
 sn_pt1:     .byte   "(slots 1-4)", 0
+so_pt:      .byte   "Desativada", 0
 ; Página de volumen: dónde está la fila de cada chip (7, 9, ... 17, desde la columna 2) y su nombre (seis letras)
 vol_hi:     .byte   >(NT + 7 * 32 + 2), >(NT + 9 * 32 + 2), >(NT + 11 * 32 + 2), >(NT + 13 * 32 + 2), >(NT + 15 * 32 + 2), >(NT + 17 * 32 + 2)
 vol_lo:     .byte   <(NT + 7 * 32 + 2), <(NT + 9 * 32 + 2), <(NT + 11 * 32 + 2), <(NT + 13 * 32 + 2), <(NT + 15 * 32 + 2), <(NT + 17 * 32 + 2)

@@ -125,8 +125,11 @@ OVL_E_SD    = $F3               ; error de lectura de la tarjeta
 ; Save states (fase 2): las combinaciones que se pueden elegir en Opciones (opciones.s) para guardar, cargar y abrir el menú
 ; dentro del juego (ss.s las escribe en el motor al lanzar: $43F9-$43FB). Cada una, el byte del mando (A B Select Start Arriba
 ; Abajo Izquierda Derecha, bit 7-0). Sin Select sola ni Select+A (kit Lava) ni Select+Start (resets de los juegos).
-; N8OP +19, +20, +21 = índices de guardar, cargar y menú (0-8, distintos); +22 = su suma + $A5. Si no cuadra, de fábrica.
-SS_COMBOS   = 9
+; N8OP +19, +20, +21 = índices de guardar, cargar y menú (0-9, distintos salvo el 9); +22 = su suma + $A5. Si no cuadra, de
+; fábrica. El 9 es «Desactivada» (issue #32): solo para guardar y cargar (el menú siempre tiene tecla); $FF no se puede
+; pulsar (arriba y abajo a la vez), así que el motor no la reconoce nunca.
+SS_COMBOS   = 10
+SS_C_NINGUNA = 9
 SS_C_GUARDAR = 0                ; de fábrica: Abajo+Start
 SS_C_CARGAR  = 1                ;             Arriba+Start
 SS_C_MENU    = 5                ;             Arriba+Select
@@ -135,4 +138,5 @@ OPC_SS_TECLAS = $6120 + 19      ; N8OP +19..+22
         .byte   $14, $18, $12, $11      ; Abajo, Arriba, Izquierda, Derecha + Start
         .byte   $24, $28, $22, $21      ; Abajo, Arriba, Izquierda, Derecha + Select
         .byte   $60                     ; Select + B
+        .byte   $FF                     ; desactivada
 .endmacro

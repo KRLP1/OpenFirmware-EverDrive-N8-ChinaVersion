@@ -160,7 +160,8 @@ tabla:
         sta     ss_tabla
         rts
 
-; N8OP +19..+22 (opciones.s): las tres combinaciones (índices de ss_combos_tabla, distintos, con su suma + $A5) a $43F9-$43FB;
+; N8OP +19..+22 (opciones.s): las tres combinaciones (índices de ss_combos_tabla, distintos salvo «desactivada», con su suma +
+; $A5) a $43F9-$43FB;
 ; si no cuadran, las de fábrica.
 teclas:
         lda     OPC_SS_TECLAS
@@ -178,15 +179,19 @@ teclas:
         bcs     @fabrica
         dex
         bpl     @r
-        lda     OPC_SS_TECLAS
+        lda     OPC_SS_TECLAS+2         ; el menú no puede estar desactivado
+        cmp     #SS_C_NINGUNA
+        beq     @fabrica
+        cmp     OPC_SS_TECLAS
+        beq     @fabrica
         cmp     OPC_SS_TECLAS+1
         beq     @fabrica
-        cmp     OPC_SS_TECLAS+2
-        beq     @fabrica
-        lda     OPC_SS_TECLAS+1
-        cmp     OPC_SS_TECLAS+2
-        beq     @fabrica
-        ldx     #2
+        lda     OPC_SS_TECLAS           ; guardar y cargar: distintas, salvo las dos desactivadas
+        cmp     OPC_SS_TECLAS+1
+        bne     :+
+        cmp     #SS_C_NINGUNA
+        bne     @fabrica
+:       ldx     #2
 @c:     ldy     OPC_SS_TECLAS,x
         lda     combos,y
         sta     SS_COMBO,x

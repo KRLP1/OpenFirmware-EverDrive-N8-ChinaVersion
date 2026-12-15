@@ -3414,10 +3414,14 @@ SS_DIRS = {'en': ('Down', 'Up', 'Left', 'Right'), 'es': ('Abajo', 'Arriba', 'Izq
 SS_FILAS = {'en': ('Save', 'Load', 'Menu'), 'es': ('Guardar', 'Cargar', 'Menú'), 'pt': ('Salvar', 'Carregar', 'Menu')}
 SS_NOTA = {'en': ('Menu: in-game menu', '(slots 1-4)'), 'es': ('Menú: menú en el juego', '(ranuras 1-4)'),
            'pt': ('Menu: menu no jogo', '(slots 1-4)')}
-SS_COMBOS = 9
+SS_COMBOS = 10
+SS_NINGUNA = 9                                            # «Desactivada» (issue #32): solo guardar y cargar
+SS_OFF = {'en': 'Off', 'es': 'Desactivada', 'pt': 'Desativada'}
 SS_FABRICA = [0, 1, 5]
 FILA_SSP = [7, 9, 11]
 def combo_txt(i, idioma='es'):
+    if i == SS_NINGUNA:
+        return SS_OFF[idioma]
     if i == 8:
         return 'Select+B'
     return SS_DIRS[idioma][i & 3] + ('+Start' if i < 4 else '+Select')
@@ -3436,6 +3440,10 @@ def ssp_siguiente(sk, k, sentido):
     c = sk[k]
     while True:
         c = (c + sentido) % SS_COMBOS
+        if c == SS_NINGUNA:
+            if k < 2:
+                return c                                     # guardar y cargar pueden estar las dos desactivadas
+            continue
         if c not in [sk[j] for j in range(3) if j != k]:
             return c
 def abre_ssp(m):
@@ -3476,7 +3484,8 @@ for n, (tecla, _) in enumerate(secuencia):
     else:
         sk[fila] = ssp_siguiente(sk, fila, 1 if tecla == 0x01 else -1)
     pan = m.pantalla()
-    if not (ssp_ok(pan, sk) and m.rojas() == {FILA_SSP[fila]} and len(set(sk)) == 3 and 'Opciones' not in pan):
+    if not (ssp_ok(pan, sk) and m.rojas() == {FILA_SSP[fila]} and len(set(k_ for k_ in sk if k_ != SS_NINGUNA)) ==
+            sum(1 for k_ in sk if k_ != SS_NINGUNA) and sk[2] != SS_NINGUNA and 'Opciones' not in pan):
         paso_mal = (n, hex(tecla), sk, [fila_texto(pan, r) for r in FILA_SSP])
         break
 comprobar(paso_mal is None, f'save states: {len(secuencia)} pulsaciones (◀▶ con vuelta, ▲▼ con vuelta): cada fila sigue al modelo, saltando las ya usadas y sin repetir ({paso_mal})')
@@ -3537,8 +3546,11 @@ sel_start(mm)
 abre_ssp(mm)
 comprobar(ssp_ok(mm.pantalla(), SS_FABRICA), 'save states: N8OP sin las combinaciones (+19..+22 a cero): las de fábrica (Abajo+Start, Arriba+Start, Arriba+Select)')
 comprobar(ssp_con([4, 2, 7], suma=0)[0], 'save states: suma de +22 mal: las de fábrica')
-comprobar(ssp_con([4, 9, 7])[0], 'save states: un índice igual a 9 (no existe): las de fábrica')
-comprobar(ssp_con([4, 2, 200])[0], 'save states: un índice mayor que 9: las de fábrica')
+comprobar(ssp_con([4, 10, 7])[0], 'save states: un índice igual a 10 (no existe): las de fábrica')
+comprobar(ssp_con([4, 2, 200])[0], 'save states: un índice mayor que 10: las de fábrica')
+comprobar(ssp_con([4, 2, SS_NINGUNA])[0], 'save states: el menú desactivado (no se permite): las de fábrica')
+comprobar(ssp_con([SS_NINGUNA, SS_NINGUNA, 5])[1], 'save states: guardar y cargar desactivadas (issue #32): se respetan')
+comprobar(ssp_con([SS_NINGUNA, 1, 5])[1], 'save states: solo guardar desactivada: se respeta')
 comprobar(ssp_con([3, 3, 7])[0], 'save states: dos índices iguales (guardar = cargar): las de fábrica')
 comprobar(ssp_con([3, 6, 3])[0], 'save states: dos índices iguales (guardar = menú): las de fábrica')
 comprobar(ssp_con([2, 6, 6])[0], 'save states: dos índices iguales (cargar = menú): las de fábrica')
@@ -3567,7 +3579,7 @@ for n, idioma in enumerate(IDIOMAS):
         baja(mi, 1, 0x01)
         skl[0] = ssp_siguiente(skl, 0, 1)
         todos.append(fila_texto(mi.pantalla(), 7) == ssp_fila(0, skl[0], idioma))
-    comprobar(all(todos), f'({idioma}) ▶ nueve veces en Guardar: cada combinación en el idioma, sin repetir las de Cargar y Menú')
+    comprobar(all(todos), f'({idioma}) ▶ diez veces en Guardar: cada combinación en el idioma (también «{SS_OFF[idioma]}»), sin repetir las de Cargar y Menú')
     comprobar(vi.fuera == 0, f'({idioma}) la página de save states escribe en la PPU solo en el VBlank (máximo {vi.max_ppu} ciclos tras la NMI)')
     MAX_VB4.append(vi.max_ppu)
     vi.quitar()
