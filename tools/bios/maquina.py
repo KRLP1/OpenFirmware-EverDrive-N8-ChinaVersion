@@ -23,6 +23,7 @@ Todo lo que el programa hace con el hardware queda en `log` y en `accesos`.
 import collections
 
 from cpu6502 import CPU
+import ss_mapas
 
 
 class SD:
@@ -193,49 +194,30 @@ class Maquina:
         self.entradas = 0              # entradas en el modo SS (para las pruebas)
 
     def mapper_reiniciar(self):
-        # MMC1: control, CHR 0, CHR 1, PRG, serie, cuenta. MMC3: R0-R7, $8000, $A000, $A001, latch, IRQ activa.
-        self.mmc1 = [0x0C, 0, 0, 0, 0, 0]
-        self.mmc3 = [0, 2, 4, 5, 6, 7, 0, 1, 0, 0, 0, 0, 0]
-        self.map_escrituras = []       # las escrituras del juego en $8000-$FFFF (dirección, dato)
+        # el modelo del mapper del juego (tools/bios/ss_mapas.py: el mismo que comprueba el banco hdl/sim/tb_ss_mapas.v)
+        cfg = (self.fpga.get(133, 0) & 0x80) | (self.fpga.get(134, 0) & 0x7F)
+        self.mapa = ss_mapas.modelo(self.mapper, cfg, self.fpga.get(141, 0) >> 4) if self.mapper != 0xFF else None
+        self.map_escrituras = []       # las escrituras del juego que ve el mapper (dirección, dato)
+
+    # compatibilidad con las pruebas de las fases 1 y 2: los registros del MMC1 y del MMC3 (listas del modelo)
+    @property
+    def mmc1(self):
+        return self.mapa.r
+
+    @property
+    def mmc3(self):
+        return self.mapa.r
 
     def mapper_escribir(self, a, v):
         self.map_ultimo = v
         self.map_escrituras.append((a, v))
-        if self.mapper in (1, 155):
-            r = self.mmc1
-            if v & 0x80:
-                r[4] = r[5] = 0
-                r[0] |= 0x0C
-            elif r[5] == 4:
-                r[(a >> 13) & 3] = ((v & 1) << 4) | (r[4] >> 1)
-                r[4] = r[5] = 0
-            else:
-                r[4] = ((v & 1) << 4) | (r[4] >> 1)
-                r[5] += 1
-        elif self.mapper == 4:
-            r = self.mmc3
-            k = ((a >> 12) & 6) | (a & 1)
-            if k == 0:
-                r[8] = v
-            elif k == 1:
-                r[r[8] & 7] = v & (0x3F if (r[8] & 7) >= 6 else 0xFF)
-            elif k == 2:
-                r[9] = v & 3
-            elif k == 3:
-                r[10] = v & 0xC0
-            elif k == 4:
-                r[11] = v
-            elif k in (6, 7):
-                r[12] = k & 1
+        if self.mapa is not None:
+            self.mapa.escribir(a, v)
 
     def mapper_exportar(self):
-        if self.mapper in (2, 3, 7, 180, 185):
-            return [self.map_ultimo] + [0] * 15
-        if self.mapper in (1, 155):
-            return self.mmc1 + [0] * 10
-        if self.mapper == 4:
-            return [x & 0xFF for x in self.mmc3] + [0] * 3
-        return [0] * 16
+        if self.mapa is None:
+            return [0] * 16
+        return [0 if x is None else x for x in self.mapa.exportar()]
 
     def ss_on(self):
         return self.mapper != 0xFF and bool(self.fpga.get(144, 0) & 1)
@@ -427,6 +409,10 @@ class Maquina:
                 self._ppu_wr(self.ppu_addr, v)
                 self._ppu_inc()
             return
+        if (0x4020 <= a < 0x8000 and self.mapper != 0xFF and not self.ss_os and not self.configurando
+                and not (0x4200 <= a < 0x4400 and self.fpga.get(144, 0) & 1)    # con el gancho: la M4K (n8_top.v)
+                and not (a < 0x4200 and self.NES_APU_CIEGA)):                    # NES: el dato de $4000-$41FF no llega
+            self.mapper_escribir(a, v)                       # registros del mapper en $4020-$7FFF (fase 3)
         if a < 0x4018 and (self.ss_juego() or self.mapper == 0xFF) and not self.NES_APU_CIEGA:
             self.m4k[0x1C0 + (a & 0x1F)] = v                # el espía de la APU
         if a == 0x4016 and self.ss_juego():

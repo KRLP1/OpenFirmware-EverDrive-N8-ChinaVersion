@@ -38,6 +38,10 @@ $(B)/ss_textos.inc: herramientas/ss_textos.py herramientas/fuente.py | $(B)
 	python3 -I herramientas/ss_textos.py $@
 
 $(B)/ss.o $(B)/ss_res.o: src/ss.inc
+# Las tablas de reposición de cada mapper (save states, fase 3): ss_tablas.py desde tools/bios/ss_mapas.py.
+$(B)/ss_tablas.inc: herramientas/ss_tablas.py ../tools/bios/ss_mapas.py | $(B)
+	python3 -I herramientas/ss_tablas.py $@
+$(B)/ss.o: $(B)/ss_tablas.inc
 $(B)/ss_res.o: $(B)/ss_textos.inc
 
 # Bloque del parche FDS (corre en $5000): lo incluye fds.s y lo usa tools/fds/probar_parche.py.

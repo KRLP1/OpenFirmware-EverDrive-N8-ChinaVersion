@@ -14,6 +14,10 @@ import argparse, os, pathlib, shutil, subprocess, sys
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / 'tools/bios'))
 from maquina import Maquina, SD   # noqa: E402
+import ss_mapas                    # noqa: E402
+sys.path.insert(0, str(RAIZ / 'hdl/tools'))
+import gen_ss_mapas               # noqa: E402  (las direcciones de los registros de cada mapper)
+import random                     # noqa: E402
 Maquina.ROJO = True                 # la fila elegida (registro 142) sale con ▶ en m.pantalla()
 
 p = argparse.ArgumentParser()
@@ -103,7 +107,7 @@ def rom_juego(mapper=0, semilla=0):
 
 # ------------------------------------------------------------------ la SD
 maprout = bytearray([0xFF]) * 512
-for mp in (0, 1, 2, 3, 4, 7):
+for mp in ss_mapas.ADMITIDOS:                  # (en la consola el FCG va al 103: aquí da igual, el RBF es de mentira)
     maprout[mp] = 100
 (t / 'edfc/MAPROUT.BIN').write_bytes(maprout)
 rbf100 = bytes((i * 7 + 1) & 0xFF for i in range(51200))
@@ -356,13 +360,13 @@ for nombre, mapper, valor in (('UX', 2, 0x05), ('AX', 7, 0x13)):
     lanzar(m, nombre)
     comprobar(m.fpga.get(144) == 1, f'{nombre}.NES (mapper {mapper}): gancho activo')
     m.correr(3000)
-    m.map_ultimo = valor                       # (el juego de prueba no escribe el registro: se pone a mano)
+    m.mapper_escribir(0x8000, valor)           # (el juego de prueba no escribe el registro: se pone a mano)
     fotogramas(m, 5)
     pulsar(m, 0x14)
-    m.map_ultimo = 0
+    m.mapper_escribir(0x8000, 0)
     fotogramas(m, 5)
     pulsar(m, 0x18)
-    comprobar(m.map_ultimo == valor, f'{nombre}.NES: al cargar, la salida escribe el registro del mapper (${m.map_ultimo:02X})')
+    comprobar(m.mapper_exportar()[0] == valor, f'{nombre}.NES: al cargar, la salida escribe el registro del mapper (${m.mapper_exportar()[0]:02X})')
 
 # ================================================================== 10. MMC1 y MMC3: sus registros vuelven al cargar
 img10 = imagen('ss10.img', {'MMC1.NES': rom_juego(1), 'MMC3.NES': rom_juego(4)}, states=True)
@@ -386,7 +390,8 @@ n0 = len(m.map_escrituras)
 pulsar(m, 0x18)
 comprobar(m.mmc1 == guardado, f'MMC1: al cargar, control, CHR 0, CHR 1, PRG y el serie a medias como al guardar '
           f'({m.mmc1} {guardado})')
-comprobar(len(m.map_escrituras) - n0 == 1 + 20 + 2, f'MMC1: 23 escrituras en la salida ({len(m.map_escrituras) - n0})')
+n_ = sum(1 for a_, _ in m.map_escrituras[n0:] if a_ >= 0x8000)
+comprobar(n_ == 1 + 20 + 2, f'MMC1: 23 escrituras en la salida ({n_})')
 
 m, _ = arrancar(img10)
 lanzar(m, 'MMC3')
@@ -410,6 +415,60 @@ pulsar(m, 0x18)
 comprobar(m.mmc3 == guardado, f'MMC3: al cargar, R0-R7, $8000, $A000, $A001, latch e IRQ como al guardar ({m.mmc3})')
 comprobar((0xC001, 0) in m.map_escrituras[-3:] or any(a_ == 0xC001 for a_, _ in m.map_escrituras[-4:]),
           'MMC3: la salida recarga el contador ($C001)')
+
+# ================================================================== 10b. fase 3: los mappers nuevos (tools/bios/ss_mapas.py)
+# Para cada uno: escrituras al azar en sus registros, guardar (el mapper no cambia), más escrituras y cargar: el programa de
+# salida (la tabla del OS) lo deja como al guardar. El 79 también en la NES (el dato de $4100 no llega: se repone en $5100).
+FASE3 = [n for n in sorted(ss_mapas.ADMITIDOS) if n not in (0, 1, 2, 3, 4, 7, 155)]
+def rom_sin_prgram(n):
+    # el juego de prueba escribe $6000 y $6001 (PRG-RAM): con los mappers que tienen ahí sus registros (86, 87, 140, 184,
+    # 37, 47, 115, 189) cambiaría el mapper en cada NMI. Aquí esas dos escrituras van a la RAM ($0700, $0701).
+    r = bytearray(rom_juego(n))
+    for x in (b'\x8D\x00\x60', b'\x8D\x01\x60'):
+        i = r.find(x, 16)
+        assert i > 0
+        r[i + 2] = 0x07
+    return bytes(r)
+imgs10b = {}                                    # (pocos juegos por SD: lanzar() solo baja el cursor por una página)
+for k in range(0, len(FASE3), 8):
+    img_ = imagen(f'ss10b{k}.img', {f'M{n}.NES': rom_sin_prgram(n) for n in FASE3[k:k + 8]}, states=True)
+    for n in FASE3[k:k + 8]:
+        imgs10b[n] = img_
+rnd = random.Random(0x3A)
+for n in FASE3 + ['79n']:
+    nes = n == '79n'
+    n = 79 if nes else n
+    Maquina.NES_APU_CIEGA = nes
+    m, _ = arrancar(imgs10b[n])
+    lanzar(m, f'M{n}')
+    comprobar(m.mapper == n, f'M{n}.NES: lanzado (mapper {m.mapper})')
+    nom = f'M{n}.NES' + (' en la NES' if nes else '')
+    if m.fpga.get(144) != 1:
+        comprobar(False, f'{nom}: gancho activo')
+        continue
+    m.correr(3000)
+    def azar(k):
+        for _ in range(k):
+            a_, msk = rnd.choice(gen_ss_mapas.DIRS[n])
+            v_ = rnd.randrange(256) & (0xFF if msk is None else msk)
+            m.mapper_escribir(a_, v_)
+    azar(60)
+    guardado = m.mapa.exportar()
+    fotogramas(m, 5)
+    pulsar(m, 0x14)
+    igual = lambda: [x for x in m.mapa.exportar() if x is not None] == [x for x in guardado if x is not None]
+    ok1 = igual()
+    azar(40)
+    fotogramas(m, 5)
+    n0 = len(m.map_escrituras)
+    pulsar(m, 0x18)
+    esperadas = ss_mapas.reponer(n, guardado)
+    hechas = [e for e in m.map_escrituras[n0:] if e[0] >= 0x8000 or e[0] < 0x6000 or e in esperadas]
+    comprobar(ok1 and igual() and hechas[:len(esperadas)] == esperadas,
+              f'{nom}: guardar no toca el mapper y cargar lo repone con su tabla ({len(esperadas)} escrituras)'
+              + ('' if ok1 and igual() and hechas[:len(esperadas)] == esperadas else
+                 f' {ok1} {igual()} {guardado} {m.mapa.exportar()} {hechas[:6]} {esperadas[:6]}'))
+Maquina.NES_APU_CIEGA = False
 
 # ================================================================== 11. mensajes, ranuras y el menú dentro del juego
 img11 = imagen('ss11.img', {'JUEGO.NES': rom_juego(0)}, states=True)

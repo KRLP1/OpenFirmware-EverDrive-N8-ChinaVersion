@@ -1236,26 +1236,64 @@ programa_salida:
         cmp     #B_B
         beq     :+
         jmp     @fin
-:       lda     r_reg+9
+:       ; la tabla del mapper (ss.s la copió a ss_tabla al lanzar; ver tools/bios/ss_mapas.py): por entrada dirección alta,
+        ; baja y origen ($00-$0F byte i, $10-$1F su nibble alto, $40-$7F constante, $80-$8F byte i | dirección baja, en
+        ; dirección alta:00); dirección alta $00 = condición: si (byte del origen & la baja) = 0, salta la entrada siguiente
+        ldx     #0
+        lda     ss_tabla+1
+        sta     m_nuevo
+        beq     @esp
+@e:     lda     ss_tabla+2,x
+        bne     @w
+        ldy     ss_tabla+4,x            ; condición
+        lda     obj+80,y
+        and     ss_tabla+3,x
+        bne     @sig
+        inx                             ; falsa: la siguiente no
+        inx
+        inx
+        dec     m_nuevo
+        beq     @esp
+        bne     @sig
+@w:     sta     e_hi
+        lda     ss_tabla+3,x
+        sta     e_lo
+        lda     ss_tabla+4,x
+        bmi     @or
+        cmp     #$40
+        bcs     @k
+        and     #$1F
+        cmp     #$10
+        and     #$0F
+        tay
+        lda     obj+80,y
+        bcc     @wr
+        lsr
+        lsr
+        lsr
+        lsr
+        bpl     @wr                     ; (siempre)
+@k:     and     #$3F
+        bpl     @wr                     ; (siempre)
+@or:    and     #$0F
+        tay
+        lda     obj+80,y
+        ora     e_lo
+        ldy     #0
+        sty     e_lo
+@wr:    jsr     escritura               ; (no toca X)
+@sig:   inx
+        inx
+        inx
+        dec     m_nuevo
+        bne     @e
+@esp:   lda     ss_tabla                ; lo especial: 1 MMC1 (el serie), 2 MMC3
         cmp     #1
-        beq     @j1
-        cmp     #155
-        bne     :+
-@j1:    jmp     @mmc1
-:       cmp     #4
+        beq     @mmc1
+        cmp     #2
         bne     :+
         jmp     @mmc3
-:       cmp     #0
-        bne     :+
-        jmp     @fin
-:
-        lda     #$80                    ; 2, 3, 7 (y 180, 185): un byte en $8000
-        sta     e_hi
-        lda     #0
-        sta     e_lo
-        lda     obj+80
-        jsr     escritura
-        jmp     @fin
+:       jmp     @fin
 @mmc1:  lda     #$80                    ; reinicia el serie
         sta     e_hi
         lda     #0
@@ -1422,3 +1460,7 @@ m_antes:    .res 1
 m_nuevo:    .res 1
 m_ocup:     .res 4
 tema:       .res 4              ; fondo, texto, fila elegida, línea de información (el tema del OS)
+ss_tabla:   .res 2 + 3 * 35     ; la tabla de reposición del mapper (ss.s la escribe al lanzar): la última, fuera de lo que
+                                ; `instalar` copia en páginas enteras desde SSRES
+        .export ss_tabla
+        .assert ss_tabla >= __SSRES_RUN__ + ((__SSRES_SIZE__ + 255) & $FF00), lderror, "ss_tabla dentro de la copia del residente"

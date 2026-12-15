@@ -18,6 +18,7 @@
 // referencia MIT de Krikzz (N8 PRO) solo para entenderlos. Todas las salidas son activo-alto.
 
 module mapper_namco108 (
+    output wire [79:0] sst,        // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (os/src/ss_tablas.s)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -120,5 +121,7 @@ module mapper_namco108 (
     assign ciram_a10 = M154 ? one_sc :
                        M95  ? (ppu_a[11] ? r1[5] : r0[5]) :
                        cfg[0] ? ppu_a[10] : ppu_a[11];   // mirroring de la cabecera
+
+    assign sst = {7'd0, one_sc, 5'd0, sel, 4'd0, r7, 4'd0, r6, 2'd0, r5, 2'd0, r4, 2'd0, r3, 2'd0, r2, 2'd0, r1, 2'd0, r0};
 
 endmodule

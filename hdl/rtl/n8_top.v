@@ -133,7 +133,10 @@ module n8_top (
     wire        ss_vista, ss_al_os; // save states: modo SS con la fuente del OS en la CHR; volver al menú del OS
     // Los mappers del juego no ven las escrituras de la CPU en el modo SS (fase 2): el OS corre ahí con su zona de trabajo en
     // $D580 (variables y código automodificable), que tocaría los registros del mapper (el serie del MMC1, el latch del MMC3).
-    wire        map_rw = cpu_rw | ss_os;
+    // Fase 3: tampoco ven, con el gancho activo, las escrituras en $4200-$43FF (la M4K del motor): el sondeo escribe $43F0 y
+    // $43F4 en cada fotograma, que NINA-03/06 (79, 146), HES (113), 115 y 189 tomarían por su registro de $4100/$4120.
+    wire        ss_m4k_w = ss_cfg[0] && cpu_romsel_n && (cpu_a[14:9] == 6'b100001);
+    wire        map_rw = cpu_rw | ss_os | ss_m4k_w;
 
     wire [18:10] os_prg_a, os_chr_a;
     wire        os_prg_rom_en, os_prg_ram_en, os_prg_wr;
@@ -172,6 +175,27 @@ module n8_top (
         .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
         .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
         .ciram_a10(BUS[1]), .irq(BUS[0]) );
+
+    // Igual que N8_MAPPER, con la exportación de los registros para los save states (sst: ss_motor.v, $43E8; el cable SST
+    // se declara antes) y, la variante _TP, con la pausa del modo SS (contadores y latches quietos mientras el OS lee la VRAM).
+`define N8_MAPPER_T(MOD, INST, BUS, SST) \
+    wire [26:0] BUS; \
+    assign BUS[26] = 1'b0; \
+    MOD INST ( \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
+        .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
+        .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
+        .ciram_a10(BUS[1]), .irq(BUS[0]), .sst(SST) );
+`define N8_MAPPER_TP(MOD, INST, BUS, SST) \
+    wire [26:0] BUS; \
+    assign BUS[26] = 1'b0; \
+    MOD INST ( \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2), \
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
+        .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
+        .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
+        .ciram_a10(BUS[1]), .irq(BUS[0]), .pausa(ss_os), .sst(SST) );
 
     // Igual que N8_MAPPER, con el submapper NES 2.0 (reg 141, bits 7-4).
 `define N8_MAPPER_SM(MOD, INST, BUS) \
@@ -353,23 +377,28 @@ module n8_top (
         .prg_wr(bus_004[5]), .chr_en(bus_004[4]), .chr_wr(bus_004[3]), .ciram_en(bus_004[2]),
         .ciram_a10(bus_004[1]), .irq(bus_004[0]), .chr_raw(bus_004[26]), .cpu_dout(do_004), .cpu_doe(doe_004),
         .pausa(ss_os), .sst(sst_004) );
-    // fase 3a: discretos y similares
-    `N8_MAPPER(mapper_colordreams, m011, bus_011)
-    `N8_MAPPER(mapper_taito33,     m033, bus_033)   // también 48
-    `N8_MAPPER(mapper_bnrom,       m034, bus_034)
-    `N8_MAPPER(mapper_gxrom,       m066, bus_066)
-    `N8_MAPPER(mapper_bandai70,    m070, bus_070)
-    `N8_MAPPER(mapper_camerica,    m071, bus_071)
-    `N8_MAPPER(mapper_nina03,      m079, bus_079)   // también 146
-    `N8_MAPPER(mapper_jaleco86,    m086, bus_086)
-    `N8_MAPPER(mapper_jaleco87,    m087, bus_087)
-    `N8_MAPPER(mapper_hes,         m113, bus_113)
-    `N8_MAPPER(mapper_jaleco140,   m140, bus_140)
-    `N8_MAPPER(mapper_sachen148,   m148, bus_148)
-    `N8_MAPPER(mapper_bandai152,   m152, bus_152)
-    `N8_MAPPER(mapper_sunsoft1,    m184, bus_184)
-    `N8_MAPPER(mapper_namco108,    m206, bus_206)   // también 76, 88, 95, 154
-    `N8_MAPPER(mapper_quattro,     m232, bus_232)
+    // fase 3a: discretos y similares (con la exportación de los save states: fase 3 de los save states)
+    wire [7:0]  sst_011, sst_066, sst_079, sst_086, sst_087, sst_113, sst_140, sst_148, sst_152, sst_184;
+    wire [15:0] sst_070, sst_071, sst_232;
+    wire [31:0] sst_034;
+    wire [79:0] sst_206;
+    wire [87:0] sst_033;
+    `N8_MAPPER_T(mapper_colordreams, m011, bus_011, sst_011)
+    `N8_MAPPER_TP(mapper_taito33,    m033, bus_033, sst_033)   // también 48
+    `N8_MAPPER_T(mapper_bnrom,       m034, bus_034, sst_034)
+    `N8_MAPPER_T(mapper_gxrom,       m066, bus_066, sst_066)
+    `N8_MAPPER_T(mapper_bandai70,    m070, bus_070, sst_070)
+    `N8_MAPPER_T(mapper_camerica,    m071, bus_071, sst_071)
+    `N8_MAPPER_T(mapper_nina03,      m079, bus_079, sst_079)   // también 146
+    `N8_MAPPER_T(mapper_jaleco86,    m086, bus_086, sst_086)
+    `N8_MAPPER_T(mapper_jaleco87,    m087, bus_087, sst_087)
+    `N8_MAPPER_T(mapper_hes,         m113, bus_113, sst_113)
+    `N8_MAPPER_T(mapper_jaleco140,   m140, bus_140, sst_140)
+    `N8_MAPPER_T(mapper_sachen148,   m148, bus_148, sst_148)
+    `N8_MAPPER_T(mapper_bandai152,   m152, bus_152, sst_152)
+    `N8_MAPPER_T(mapper_sunsoft1,    m184, bus_184, sst_184)
+    `N8_MAPPER_T(mapper_namco108,    m206, bus_206, sst_206)   // también 76, 88, 95, 154
+    `N8_MAPPER_T(mapper_quattro,     m232, bus_232, sst_232)
     // fase 3b: complejos (solo escrituras). Una instancia por familia: la variante sale de map_id.
     `N8_MAPPER(mapper_mmc2,        m009, bus_009)   // 9 y 10
     `N8_MAPPER_XSM(mapper_vrc24,    m021, bus_021)   // 21, 22, 23, 25; 27, 183, 252
@@ -729,8 +758,26 @@ module n8_top (
         8'd1, 8'd155: ss_map = {80'd0, sst_001};
         8'd2, 8'd180: ss_map = {120'd0, sst_002};
         8'd3, 8'd185: ss_map = {120'd0, sst_003};
-        8'd4:         ss_map = sst_004;
+        8'd4, 8'd118, 8'd37, 8'd47,
+        8'd115, 8'd189: ss_map = sst_004;
         8'd7:         ss_map = {120'd0, sst_007};
+        // fase 3a
+        8'd11, 8'd144: ss_map = {120'd0, sst_011};
+        8'd33, 8'd48: ss_map = {40'd0, sst_033};
+        8'd34:        ss_map = {96'd0, sst_034};
+        8'd66:        ss_map = {120'd0, sst_066};
+        8'd70:        ss_map = {112'd0, sst_070};
+        8'd71:        ss_map = {112'd0, sst_071};
+        8'd79, 8'd146: ss_map = {120'd0, sst_079};
+        8'd86:        ss_map = {120'd0, sst_086};
+        8'd87:        ss_map = {120'd0, sst_087};
+        8'd113:       ss_map = {120'd0, sst_113};
+        8'd140:       ss_map = {120'd0, sst_140};
+        8'd148:       ss_map = {120'd0, sst_148};
+        8'd152:       ss_map = {120'd0, sst_152};
+        8'd184:       ss_map = {120'd0, sst_184};
+        8'd206, 8'd76, 8'd88, 8'd95: ss_map = {48'd0, sst_206};
+        8'd232:       ss_map = {112'd0, sst_232};
 `endif
         default:      ss_map = 128'd0;
     endcase

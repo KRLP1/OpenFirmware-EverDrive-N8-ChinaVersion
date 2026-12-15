@@ -9,6 +9,7 @@
 // referencia MIT de Krikzz (N8 PRO) solo para entenderlos. Todas las salidas son activo-alto.
 
 module mapper_bandai70 (
+    output wire [15:0] sst,        // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (os/src/ss_tablas.s)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -60,5 +61,7 @@ module mapper_bandai70 (
     assign ciram_en  = ppu_a[13];
     assign irq       = 1'b0;
     assign ciram_a10 = mir_ctl ? nt : (cfg[0] ? ppu_a[10] : ppu_a[11]);
+
+    assign sst = {mir_ctl | nt, prg, chr, nt, prg, chr};
 
 endmodule

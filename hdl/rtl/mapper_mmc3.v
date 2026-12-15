@@ -1012,9 +1012,10 @@ module mapper_mmc3 #(
 
     // Save states (fase 2, ss_motor.v: $43E8-$43EF y $43D8-$43DF): bytes 0-7 = R0-R7; 8 = lo escrito en $8000 (inversión
     // CHR, modo PRG, MMC6, 0, bit 3, registro elegido); 9 = $A000 (bit 1 pantalla única del 199, bit 0 horizontal);
-    // 10 = $A001 (D7-D6); 11 = latch de IRQ; 12 = IRQ activa; 13 = contador (solo informativo: está en el dominio de clk).
+    // 10 = $A001 (D7-D6); 11 = latch de IRQ; 12 = IRQ activa; 13 = contador (solo informativo: está en el dominio de clk);
+    // fase 3: 14 = el registro exterior (37, 47, 115, 189), 15 = CHR A18 del 115.
     // El OS los restaura repitiendo las escrituras (os/src/ss.s).
-    assign sst = {16'd0, counter, 7'd0, irq_en, irq_latch, a001, 6'd0, 6'd0, mir_s, mir_h,
+    assign sst = {7'd0, ext_chr, ext, counter, 7'd0, irq_en, irq_latch, a001, 6'd0, 6'd0, mir_s, mir_h,
                   chr_inv, prg_mode, mmc6, 1'b0, sel3, sel, 2'd0, r7, 2'd0, r6, r5, r4, r3, r2, r1, r0};
 
 endmodule

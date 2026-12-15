@@ -16,6 +16,8 @@
 // referencia MIT de Krikzz (N8 PRO) solo para entenderlos. Todas las salidas son activo-alto.
 
 module mapper_taito33 (
+    input  wire        pausa,      // save states: modo SS (el OS lee la VRAM): el contador del 48 no ve A12
+    output wire [87:0] sst,        // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (os/src/ss_tablas.s)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -116,7 +118,7 @@ module mapper_taito33 (
     // ------------------------------------------------ IRQ del 48 (dominio clk)
     wire a12_clk, m2_fall;
     a12_filter #(.LOW_M2(4), .W(3)) flt (
-        .clk(clk), .m2(m2), .a12(ppu_a[12]), .a12_clk(a12_clk), .m2_fall(m2_fall));
+        .clk(clk), .m2(m2), .a12(ppu_a[12] && !pausa), .a12_clk(a12_clk), .m2_fall(m2_fall));
 
     localparam [4:0] IRQ_DELAY = 5'd22;
     reg [2:0] rel_s = 3'd0, ack_s = 3'd0;
@@ -141,7 +143,7 @@ module mapper_taito33 (
                 reload  <= 1'b0;
                 if (next == 8'd0 && en_s[1]) delay <= IRQ_DELAY;
             end
-            if (m2_fall && delay != 5'd0) begin
+            if (m2_fall && delay != 5'd0 && !pausa) begin
                 delay <= delay - 5'd1;
                 if (delay == 5'd1) pending <= 1'b1;
             end
@@ -150,5 +152,7 @@ module mapper_taito33 (
     end
 
     assign irq = pending;
+
+    assign sst = {7'd0, irq_en, ~irq_latch, 1'b0, mir_h, 6'd0, c5, c4, c3, c2, c1, c0, 2'd0, p1, 1'b0, mir_h, p0};
 
 endmodule

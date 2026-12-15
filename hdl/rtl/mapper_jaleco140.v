@@ -6,6 +6,7 @@
 // referencia MIT de Krikzz (N8 PRO) solo para entenderlos. Todas las salidas son activo-alto.
 
 module mapper_jaleco140 (
+    output wire [7:0] sst,        // save states (ss_motor.v): los registros tal como el OS los vuelve a escribir (os/src/ss_tablas.s)
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -51,5 +52,7 @@ module mapper_jaleco140 (
     assign ciram_en  = ppu_a[13];
     assign irq       = 1'b0;
     assign ciram_a10 = cfg[0] ? ppu_a[10] : ppu_a[11];   // mirroring de la cabecera
+
+    assign sst = {2'd0, prg, chr};
 
 endmodule

@@ -28,6 +28,7 @@
         .import arch_abrir, arch_contiguo, arch_lba, clus_a_lba
         .import dir_huecos, hc_n, hc_lba, hc_idx, lib_k, lib_ini, fat_libres, fat_fin_cadena, fat_grabar, fat_info_pista
         .import grabar_sector, leer_sector, ovl_entrada0
+        .import ss_tabla
 
 .macro copia4 destino, origen
         ldx     #3
@@ -48,9 +49,10 @@
         ovl_cabecera OVL_SS
         jmp     ss_preparar             ; $7010
 
-; Mappers que se admiten (155 = MMC1A, la misma instancia que el 1).
-admite: .byte   0, 1, 2, 3, 4, 7, 155
-ADMITE_N = 7
+; Mappers que se admiten y cómo se repone cada uno (tools/bios/ss_mapas.py; os/herramientas/ss_tablas.py): ss_mapas_num,
+; ss_mapas_lo/_hi y las tablas (especial, número de entradas, 3 bytes por entrada). La del juego se copia a ss_tabla, en la
+; zona de trabajo (ss_res.s), que el residente lee al cargar (programa_salida).
+        .include "ss_tablas.inc"
 
 ss_preparar:
         lda     l_n20                   ; mappers de 256 en adelante: no
@@ -63,8 +65,8 @@ ss_preparar:
         cmp     #64
         bcs     @no
         lda     l_mapper
-        ldx     #ADMITE_N - 1
-@m:     cmp     admite,x
+        ldx     #SS_MAPAS_N - 1
+@m:     cmp     ss_mapas_num,x
         beq     @si
         dex
         bpl     @m
@@ -124,9 +126,39 @@ ss_preparar:
         lda     #>pt_nom
         sta     sd_ptr+1
         jsr     mover_pt
+        jsr     tabla                   ; (después de mover_pt: GUARDA pisa ss_tabla)
         jsr     teclas                  ; las combinaciones al motor
         lda     #OVL_SS2                ; el overlay 5: el residente, los textos, el sondeo y el gancho (vuelve a lanzar.s)
         jmp     ovl_entrada0
+
+; La tabla de reposición del mapper (l_mapper, admitido) a ss_tabla: especial, n y 3 x n bytes.
+tabla:
+        lda     l_mapper
+        ldx     #SS_MAPAS_N - 1
+@m:     cmp     ss_mapas_num,x
+        beq     @si
+        dex
+        bpl     @m
+        rts
+@si:    lda     ss_mapas_lo,x
+        sta     pp
+        lda     ss_mapas_hi,x
+        sta     pp+1
+        ldy     #1
+        lda     (pp),y
+        sta     ss_tabla+1
+        asl
+        adc     ss_tabla+1              ; 3 x n (n <= 35: sin acarreo); se copian n y las entradas
+        tax
+@tb:    lda     (pp),y
+        sta     ss_tabla,y
+        iny
+        dex
+        bpl     @tb
+        ldy     #0
+        lda     (pp),y
+        sta     ss_tabla
+        rts
 
 ; N8OP +19..+22 (opciones.s): las tres combinaciones (índices de ss_combos_tabla, distintos, con su suma + $A5) a $43F9-$43FB;
 ; si no cuadran, las de fábrica.

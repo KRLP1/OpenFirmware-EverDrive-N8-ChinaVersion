@@ -1,6 +1,6 @@
 # Save states en el N8 China: viabilidad y diseño (issue #9)
 
-Estado: **plan de la fase 3 escrito, pendiente de aprobación** (2026-12-15; ver «Plan de la fase 3»). Fase 2 hecha y
+Estado: **fase 3 en curso: plan aprobado por el usuario** (2026-12-15; ver «Plan de la fase 3»). Fase 2 hecha y
 probada en la NES y en la Famicom (2026-12-15; ver «Fase 2: lo implementado»). Fase 1 hecha y
 probada (2026-12-14). Fase 0 hecha (2026-12-14).
 
@@ -418,7 +418,7 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
 - Fase 3: el resto de mappers del 100.RBF (VRC2/4, FME-7, Namco 108...) y medir el efecto de los 95 ciclos en juegos con el
   NMI justo.
 
-## Plan de la fase 3 (15-12-2026, PROPUESTA: pendiente de aprobación del usuario)
+## Plan de la fase 3 (15-12-2026, aprobado por el usuario: el Bandai FCG pasa al 103.RBF)
 Objetivo: llevar los save states al resto de mappers de juegos con registros solo de escritura (RBF 100 y el RAMBO-1 del
 101), en la NES y en la Famicom, con el mismo motor, el mismo formato de bloque (versión 2) y el mismo menú.
 
