@@ -240,4 +240,114 @@ cfg, CHR, PRG, sesión; +16 A X Y S, t, w|x, `$2000`, `$2001`; +32 paleta; +64 A
 ### Fase 2 (pendiente)
 Menú dentro del juego (ranuras 1-4, volver al menú), combinaciones elegibles (regs del motor), MMC1 y MMC3 (exportar sus
 registros y repetir sus escrituras: el programa de salida de la M4K admite más), mensajes en vez de colores, y medir en la
-consola el efecto de los 95 ciclos en juegos con el NMI justo.
+consola el efecto de los 95 ciclos en juegos con el NMI justo. Plan: «Plan de la fase 2», abajo.
+
+## Plan de la fase 2 (14-12-2026, PENDIENTE DE APROBACIÓN)
+Objetivo: menú dentro del juego con las ranuras 1-4, combinaciones elegibles en Opciones, mensajes de texto en lugar de
+colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES y en la Famicom.
+
+### 1. Uso (lo que ve el jugador)
+- **Tres combinaciones** (de fábrica): **Abajo+Start** guarda en la ranura actual, **Arriba+Start** carga de la ranura
+  actual, **Abajo+Select** abre el menú. Todas se cambian en Opciones (abajo). Disparan igual que en la fase 1 (segundo
+  fotograma seguido con la combinación exacta; mantenerla no repite).
+- **Menú dentro del juego** (pantalla negra con texto, en el idioma del OS):
+  ```
+  SAVE STATES                 (nombre del juego)
+  > Guardar en la ranura 1    ◀▶ cambia la ranura (1-4)
+    Cargar la ranura 1
+    Volver al juego
+    Volver al menú del OS
+  Ranura 1: ocupada  2: vacía  3: vacía  4: ocupada
+  ```
+  ▲▼ eligen, ◀▶ cambian la ranura, A hace, B o Start vuelven al juego. La ranura elegida pasa a ser la «actual» de las
+  teclas rápidas (hasta apagar; empieza en la 1). «Volver al menú del OS» hace lo mismo que el RESET largo (la partida de
+  la PRG-RAM se guarda al llegar al menú), sin tocar el botón.
+- **Mensajes en vez de colores**: tras guardar o cargar con las teclas, la pantalla negra enseña una línea ~0,7 s
+  («Guardado en la ranura 2», «Ranura 3 vacía», «Error de la SD», «Guardado solo en memoria: sin archivo») y vuelve el
+  juego. Los colores de la fase 1 desaparecen.
+
+### 2. FPGA
+**`ss_motor.v`**
+- **Combinaciones en registros**: tres bytes que el OS escribe al lanzar en `$43F9` (guardar), `$43FA` (cargar) y `$43FB`
+  (menú) (también en el modo OS; valen `$14`/`$18`/`$24` al configurar). Acción en `$43F8`: 1 guardar, 2 cargar, 3 menú.
+- **Registro de control `$43F7`** (solo en el modo SS): bit 0 = **vista de la fuente** (la PPU lee los patrones del banco
+  127 de la CHR, donde el menú del OS deja su fuente de color 1, en `$0000` y en `$1000`, sin escribir); bit 7 = **al menú
+  del OS** (pide a `n8_os_iface` el mismo reset del mapper que el RESET largo: modo OS sin parar M2; el OS entra luego por
+  su vector de RESET como en una VUELTA). Se pone a 0 al salir del modo SS.
+- **Exportación de 16 bytes**: `$43E8-$43EF` como ahora y `$43D8-$43DF` (APU espiada que no se usa: `$4018-$401F`) para
+  los bytes 8-15. `map_exp` pasa a 128 bits. Versión del motor: **2** (`$43E6`); el OS de la fase 2 exige la 2 y uno de la
+  fase 1 deja de activar el gancho con un RBF nuevo (no se mezclan).
+
+**`n8_top.v`** (para todos los RBF con `N8_SS`)
+- **Los mappers no ven las escrituras de la CPU en el modo SS** (`cpu_rw | ss_os` en sus macros). Hoy las ven: la zona
+  de trabajo del OS (`$D580`, código automodificable y variables) cae en `$8000-$FFFF`, así que el MMC1 desplazaría su
+  registro serie y el MMC3 cambiaría su latch de IRQ y sus bancos antes de leerlos. Con esto, **guardar no toca el
+  mapper** (la salida ya no escribe nada al guardar) y solo cargar repite sus escrituras.
+- **CHR lineal en el modo SS** (como las nametables): `$0000-$1FFF` = los 8 KiB de CHR-RAM del juego tal cual, sea cual
+  sea el banco que tenga el mapper (el MMC1 SNROM y el MMC3 TGROM ponen en bancos su CHR-RAM: leerla por el mapa del juego
+  la daría desordenada o incompleta). Escritura solo si la CHR es RAM (`cfg[7]`).
+- **El filtro de A12 del MMC3 se para en el modo SS** (entrada nueva `pausa` en `mapper_mmc3`): las lecturas de la
+  VRAM del OS mueven A12 y el contador de IRQ contaría scanlines falsas (y podría dejar la IRQ pendiente).
+
+**Mappers**
+- **MMC1** (`mapper_mmc1.v`, salida `sst`): control, CHR 0, CHR 1, PRG (5 bits cada uno), el registro serie y su cuenta.
+- **MMC3** (`mapper_mmc3.v`, salida `sst`, solo el mapper 4 del grupo 0; los wrappers 3b/3c la dejan sin usar): R0-R7,
+  `$8000` (`sel`, modo PRG, inversión CHR, MMC6), `$A000` (espejo), `$A001`, latch de IRQ, IRQ activa y el contador
+  (este último solo informativo).
+- Coste estimado: motor +50-70 LE, MMC1 +5, MMC3 +40 (el mux de 16 bytes). 100.RBF ~80 % (límite 85 %).
+
+### 3. OS (`os/src/ss.s` y `opciones.s`)
+- **Programa de salida general**: una lista de escrituras `lda #v / sta $dir` (5 bytes cada una) que el residente monta en
+  la M4K (`$4300-$43BF`, hasta 35) antes de salir: ninguna al guardar o al volver al juego; al cargar, la tabla del mapper:
+  - 2/3/7: `$8000` = el registro (como ahora).
+  - **MMC1**: `$80` a `$8000` (reinicia el serie), 5 escrituras de un bit a `$8000`, `$A000`, `$C000` y `$E000`, y luego los
+    bits que tuviera ya el registro serie (si el juego estaba a mitad de una escritura de 5). 25 como mucho.
+  - **MMC3**: para cada R0-R7, `$8000` = modo | i y `$8001` = Ri; `$8000` como estaba; `$A000`; `$A001`; `$C000` = latch,
+    `$C001` (recarga) y `$E000`/`$E001`. 22. El contador de IRQ no se puede escribir: arranca con el latch en la primera
+    scanline (el NMI del juego casi siempre lo programa otra vez; como mucho un fotograma con la barra corrida).
+- **Dos zonas en la PRG-RAM** (bloques de 24 KiB como en la fase 1):
+  - **A, bancos 9-11: el estado de ahora**, que se captura **al entrar siempre** (guardar, cargar o menú);
+  - **B, bancos 5-7: lo que se carga** (la ranura leída de la SD, o la copia sin archivo de esta sesión). Los juegos
+    admitidos solo usan el banco 0 de PRG-RAM (8 KiB).
+  Guardar = escribir A en la ranura; cargar = leer la ranura en B, comprobarla y restaurar B; si falla o está vacía, se
+  restaura A (el juego sigue como estaba). Cada salida restaura **entero** (nametables, paleta, CHR-RAM, PRG-RAM, OAM,
+  RAM...), porque el mensaje o el menú pisan las nametables y la paleta.
+- **Menú y mensajes**: residente en la zona de trabajo (`$D580`: hoy 1,9 KiB de 3,9; el menú y la lista caben). Textos en
+  inglés, español y portugués dentro de `ss.s` (el bloque de idioma del OS está lleno): al lanzar se copia al residente
+  solo el del idioma del OS. El menú lee el mando por `$4016` (la CPU lo lee directo en las dos consolas), espera el VBlank
+  leyendo `$2002` y lee las cabeceras de las 4 ranuras al abrirse para decir cuáles están ocupadas.
+- **Opciones**: la fila «Save states» abre con A (o ▶) una página como la de Volumen: **Save states Sí/No**, **Guardar**,
+  **Cargar** y **Menú**, cada combinación elegida de una lista (◀▶): Abajo+Start, Arriba+Start, Izquierda+Start,
+  Derecha+Start, Abajo+Select, Arriba+Select, Izquierda+Select, Derecha+Select, Select+A, Select+B (sin Select sola ni
+  Select+Start, para no chocar con el kit Lava ni con los resets de los juegos). Dos iguales no se permiten (◀▶ se salta
+  las que ya usan las otras). Se guardan en N8OP (`+19..+22`: los tres índices y su suma + `$A5`; sin ellos, de fábrica).
+  La página de Controles explica las tres teclas y el menú.
+- **Admite**: mappers 0, 1, 2, 3, 4 y 7 (sin 4 pantallas, sin CHR de 512 KiB, que pisaría la fuente del banco 127);
+  el 4 sin el MMC6 de StarTropics (su RAM interna de 1 KiB va en `$7000`: se guarda con la PRG-RAM igual, pero no lo
+  probaremos) y sin las variantes 37/47/115/118/119/189.
+- **Formato**: versión del bloque **2** (cabecera +96: 16 bytes del mapper en vez de 8). Un `.sst` de la versión 1 se ve
+  como «vacío» (no se carga). El archivo sigue siendo de 96 KiB.
+
+### 4. Pruebas
+- `tb_ss_motor.v`: combinaciones elegibles y la acción 3, `$43F7` (vista y al menú), exportación de 16 bytes, mapper sin
+  escrituras en el modo SS; bancos de MMC1 y MMC3 con su exportación y la restauración por la lista (el serie a medias).
+- `probar_ss.py` (+ el modelo del motor de `tools/bios/maquina.py`): las cuatro ranuras, la ranura actual, el menú
+  (guardar en 3, cargar de 3, volver al juego, volver al menú del OS), los mensajes, combinaciones cambiadas, MMC1 y MMC3
+  (bancos, serie a medias, IRQ) y un `.sst` de la versión 1.
+- `probar_os.py`: la página de Save states en Opciones (y N8OP).
+- `make -C hdl sim` entero y los 13 RBF con Quartus: **≤ 85 %** y tiempos.
+- Consola (NES y Famicom; SD respaldada antes y `contig_sd.py`): un MMC1 (Zelda o Mega Man 2... Mega Man 2 es MMC1; o
+  Metroid) y un MMC3 (Super Mario Bros. 3 o Kirby: barra de estado por IRQ), más uno de la fase 1 para ver que sigue
+  igual; el menú con las cuatro ranuras y «Volver al menú del OS».
+
+### 5. Orden de trabajo
+1. HDL: motor (combinaciones, `$43F7`, 16 bytes), `n8_top` (sin escrituras en el modo SS, CHR lineal, vista), MMC1 y MMC3;
+   bancos de pruebas.
+2. OS: salida por lista, zonas A/B, MMC1/MMC3; luego mensajes y menú; luego la página de Opciones. `probar_ss`/`probar_os`.
+3. RBF con Quartus (ocupación y tiempos); SD; consola con el usuario.
+
+### 6. Riesgos
+- El contador de IRQ del MMC3 al cargar (ver arriba): un fotograma raro en juegos que lo programan fuera del NMI.
+- Si un juego cambia el banco 127 de la CHR (solo con CHR de 512 KiB: excluidos) el menú saldría sin letras.
+- La zona de trabajo y la ranura de overlay 4 (4 KiB): si no caben el menú y la preparación, la preparación pasa a la
+  ranura 5 (libre).
