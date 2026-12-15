@@ -522,7 +522,7 @@ pausas ~20 LE: **~390 LE → 88 %**, no cabe. Propuesta, según la decisión de 
   demás sin cambios.
 - **Consola** (NES y Famicom; SD respaldada antes y `contig_sd.py`): un juego por familia, por ejemplo Color Dreams (11),
   Dragon Power (66), Micro Machines (71), Tiles of Fate o Krazy Kreatures (79), Argus (87), Dragon Spirit (206), Akira
-  (33), Don Doko Don 2 (48), Bubble Bobble 2 (Japón) o Rad Racer II... (MMC3 variantes, 118: Armadillo), Punch-Out!! (9) y
+  (33), Don Doko Don 2 (48), Armadillo (118) y un multijuego del 37/47 (variantes del MMC3), Punch-Out!! (9) y
   Fire Emblem (10), Contra Japón o Gradius II (23/25), Gimmick! o Batman: Return of the Joker (69, con el 5B y la IRQ), Dragon
   Ball Z (16) y un 159 en el 103.RBF, Rolling Thunder (64), Splatterhouse o Famista (210), y uno con DPCM (SMB3 o
   Batman RotJ). Guardar, jugar, cargar y comparar.
