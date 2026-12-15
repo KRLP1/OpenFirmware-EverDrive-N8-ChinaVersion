@@ -10,7 +10,10 @@
 //    El programa del sondeo lo escribe el OS en la M4K al lanzar el juego (os/src/ss.s); al acabar salta a ($FFFA),
 //    esta vez sin gancho: la CPU entra en el NMI del juego, como si no hubiera pasado nada (~90 ciclos más tarde).
 // 2. No rompe la lectura del mando del juego: espía el strobe ($4016 escrito) y cuenta las lecturas de $4016/$4017;
-//    si el juego está a mitad de leer el mando (o con el strobe a 1), ese NMI va sin gancho.
+//    si el juego está a mitad de leer el mando (o con el strobe a 1), ese NMI va sin gancho. Sin mirar el DATO escrito:
+//    en el N8 de NES el transceptor no deja pasar el bus de datos en $4000-$41FF (medido en la fase 0), así que cualquier
+//    escritura en $4016 cuenta como un strobe y hasta las 8 lecturas siguientes no hay gancho (el strobe a 1, entre las
+//    dos escrituras, queda dentro). Con el dato, en la NES el strobe parecía siempre a 1 y el gancho no se armaba nunca.
 // 3. El sondeo escribe cada lectura del mando en $43F4: aquí se arma el byte (bit 0 | bit 1, A primero) y se compara
 //    con las combinaciones: Abajo+Start = guardar, Arriba+Start = cargar. Solo dispara el segundo fotograma seguido con
 //    la combinación (un fallo de lectura de un fotograma no dispara; mantenerla pulsada tampoco repite). El sondeo lee la
@@ -22,7 +25,9 @@
 //    enteras. $43F6 vuelve al mapa del juego (el programa de salida, en la M4K, escribe luego los registros del mapper y
 //    salta a ($FFFA)).
 // 5. Espías (solo con el juego corriendo, no en el sondeo ni en el modo SS): $2000, $2001, el registro t, x y w de
-//    $2005/$2006 (como la PPU: $2002 leído pone w a 0) y las escrituras de la APU $4000-$4017 (en la M4K, $43C0-$43D7).
+//    $2005/$2006 (como la PPU: $2002 leído pone w a 0) y las escrituras de la APU $4000-$4017 (en la M4K, $43C0-$43D7;
+//    también en el modo OS, para que el OS compruebe si llegan: en el N8 de NES el dato de $4000-$41FF no llega y lo
+//    espiado no vale).
 // 6. Exportación de los registros del mapper (solo lectura): 8 bytes en $43E8-$43EF (map_exp, de n8_top).
 //
 // Mapa de $4200-$43FF (la M4K, 512 bytes; la CPU la lee en el sondeo, en el modo SS y en el modo OS):
@@ -68,7 +73,7 @@ module ss_motor (
     wire wr     = !cpu_rw;
 
     reg  [1:0]  est;
-    reg         strobe, pend;       // el juego: strobe a 1; strobe hecho y aún no leyó los 8 bits de $4016
+    reg         pend;               // el juego escribió $4016 (strobe) y aún no leyó los 8 bits de $4016
     reg  [3:0]  n16, n17;           // lecturas de $4016/$4017 desde el último strobe (se quedan en 8)
     reg  [7:0]  sh, pad_ant, accion;
     reg  [2:0]  nb;
@@ -79,13 +84,13 @@ module ss_motor (
     reg         w;
 
     initial begin
-        est = REPOSO; ss_os = 1'b0; strobe = 1'b0; pend = 1'b0; n16 = 4'd0; n17 = 4'd0;
+        est = REPOSO; ss_os = 1'b0; pend = 1'b0; n16 = 4'd0; n17 = 4'd0;
         sh = 8'd0; pad_ant = 8'd0; accion = 8'd0; nb = 3'd0; igual = 1'b0;
         r2000 = 8'd0; r2001 = 8'd0; t = 15'd0; x = 3'd0; w = 1'b0;
     end
 
     wire juego  = !os_mode && !ss_os && est == REPOSO;    // el juego corre: espías y vigilancia del mando
-    wire mando_ok = !strobe && !pend && (n17 == 4'd0 || n17 == 4'd8);
+    wire mando_ok = !pend && (n17 == 4'd0 || n17 == 4'd8);
     wire armado = ss_cfg[0] && !os_mode && !ss_os && mando_ok;
     wire [7:0] pad_nuevo = {sh[6:0], cpu_d[0] | cpu_d[1]};
 
@@ -93,7 +98,7 @@ module ss_motor (
         if (mem_off || os_mode) begin
             est   <= REPOSO;
             ss_os <= 1'b0;
-            strobe <= 1'b0; pend <= 1'b0; n16 <= 4'd0; n17 <= 4'd0;
+            pend <= 1'b0; n16 <= 4'd0; n17 <= 4'd0;
             accion <= 8'd0; nb <= 3'd0;
         end else begin
             // ---- el gancho
@@ -108,8 +113,7 @@ module ss_motor (
             endcase
             // ---- el mando del juego (fuera del sondeo)
             if (juego) begin
-                if (a_4016 && wr) begin
-                    strobe <= cpu_d[0];
+                if (a_4016 && wr) begin             // (sin mirar el dato: en la NES no llega)
                     pend   <= 1'b1;
                     n16    <= 4'd0;
                     n17    <= 4'd0;
@@ -162,7 +166,7 @@ module ss_motor (
     // ------------------------------------------------------------ M4K (512 x 8, en el dominio de clk)
     // La escritura se toma en la bajada de M2 (dirección y dato) y se hace en la M4K 2-3 ciclos de clk después.
     wire we_cpu = a_m4k && wr && (os_mode || ss_os || est == SONDEO);
-    wire we_apu = juego && a_apu && wr;
+    wire we_apu = (juego || os_mode) && a_apu && wr;
     reg  [8:0] wq_a;
     reg  [7:0] wq_d;
     reg        wq_t;

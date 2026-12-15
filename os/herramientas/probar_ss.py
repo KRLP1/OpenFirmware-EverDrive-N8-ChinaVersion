@@ -204,6 +204,7 @@ r = ss_reg(m)
 comprobar(r[:4] == b'N8SS' and r[4] == 1 and r[9] == 0 and r[12] == 0 and r[13] == 1,
           f'SS_REG en el banco 8: firma, archivo usable, mapper 0, CHR-RAM, PRG 16 KiB ({r.hex()})')
 comprobar(m.fpga.get(144) == 1, 'reg 144 = 1: el gancho activo')
+comprobar(r[15] == 1, 'SS_REG +15 = 1: la FPGA ve el dato de la APU (como en la Famicom)')
 comprobar(m.m4k[:3] == bytes([0x8D, 0xF0, 0x43]) and m.m4k[0x100:0x103] == bytes([0x8D, 0xF6, 0x43]),
           'la M4K tiene el sondeo ($4200) y la salida ($4300)')
 sst = bloque_sd(m)
@@ -336,6 +337,31 @@ for nombre, mapper, valor in (('UX', 2, 0x05), ('AX', 7, 0x13)):
 m, _ = arrancar(img8)
 lanzar(m, 'MMC1')
 comprobar(m.fpga.get(144) is None and m.mapper == 1, 'MMC1.NES (mapper 1): sin gancho (no lo admite la fase 1)')
+
+# ================================================================== 9. N8 de NES: el dato de la APU no llega a la FPGA
+Maquina.NES_APU_CIEGA = True
+m, _ = arrancar(img7)
+lanzar(m, 'JUEGO')
+comprobar(ss_reg(m)[15] == 0, 'NES (sin el dato de la APU): SS_REG +15 = 0')
+m.correr(3000)
+fotogramas(m, 5)
+m.m4k[0x1C0 + 0x15] = 0x77                     # lo que «vería» el espía en la NES: basura
+apu_escrito = []
+orig = m.wr
+def wr_vigilado(a_, v_):
+    if 0x4000 <= a_ <= 0x4017 and m.ss_os:
+        apu_escrito.append(a_)
+    orig(a_, v_)
+m.wr = wr_vigilado
+m.cpu.wr = wr_vigilado
+pulsar(m, 0x14)
+c = m.ram[0x12]
+fotogramas(m, 10)
+pulsar(m, 0x18)
+comprobar(m.ram[0x12] == c and not apu_escrito and bloque_sd(m)[11] == 0,
+          f'NES: guardar y cargar sin escribir la APU (lo espiado no vale) ({m.ram[0x12]:02X} {c:02X} {apu_escrito[:4]} '
+          f'{bloque_sd(m)[11]})')
+Maquina.NES_APU_CIEGA = False
 
 # ================================================================== 9. la opción en No: nada
 m, _ = arrancar(img8, ss=0)

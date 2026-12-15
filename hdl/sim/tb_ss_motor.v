@@ -112,6 +112,9 @@ module tb_ss_motor;
         cpu_read(16'hFFFA);
         check(last_cpu_d === 8'hzz, "OS: $FFFA sin gancho");
 
+        // el espía de la APU también en el modo OS (el OS comprueba así si llega el dato: en la NES no)
+        cpu_write(16'h4009, 8'hA5);
+        leer_esperar(16'h43C9, 8'hA5, "OS: el espía de la APU ve $4009");
         // ================================================= NROM sin la opción: ningún gancho, la M4K no se ve
         arrancar(8'd0, 8'h01, 8'h00);
         check(dut.os_mode == 0 && {mode1, mode0} == 2'b01, "juego: modo 01");
@@ -165,6 +168,12 @@ module tb_ss_motor;
         cpu_write(16'h4016, 8'h01);
         nmi_vector;
         check(vec_lo === 8'hzz, "strobe a 1: sin gancho");
+        // el dato de $4016 no cuenta (en la NES no llega a la FPGA): un strobe con el bus a $FF y sus 8 lecturas, gancho
+        cpu_write(16'h4016, 8'hFF);
+        cpu_write(16'h4016, 8'hFF);
+        for (i = 0; i < 8; i = i + 1) cpu_read(16'h4016);
+        fotograma(8'h00);
+        check(accion == 0, "strobe con el dato a $FF y 8 lecturas: gancho");
         juego_mando(8);
         for (i = 0; i < 3; i = i + 1) cpu_read(16'h4017);
         nmi_vector;

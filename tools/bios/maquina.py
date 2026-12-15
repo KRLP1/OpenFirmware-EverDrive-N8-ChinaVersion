@@ -135,6 +135,8 @@ class Maquina:
     # RBF con la ventana de las EEPROM del Bandai (hdl/rtl/mapper_bandaifcg.v): una función que recibe los bytes de la
     # configuración y dice si ese RBF la lleva. Sin ella, ningún RBF la tiene.
     RBF_EEPROM = None
+    # N8 de NES: el dato de las escrituras de $4000-$41FF no llega a la FPGA (el espía de la APU no ve nada)
+    NES_APU_CIEGA = False
     def __init__(self, bios, sd, prgram=None):
         if len(bios) != 0x4000:
             raise ValueError('la BIOS debe medir 16 KiB (ventana $C000-$FFFF)')
@@ -193,7 +195,7 @@ class Maquina:
         return self.mapper != 0xFF and not self.ss_os and self.ss_est == 0
 
     def ss_armado(self):
-        return (self.ss_on() and not self.ss_os and not self.ss_strobe and not self.ss_pend
+        return (self.ss_on() and not self.ss_os and not self.ss_pend
                 and self.ss_n17 in (0, 8))
 
     def ss_leer(self, a):
@@ -359,11 +361,10 @@ class Maquina:
                 self._ppu_wr(self.ppu_addr, v)
                 self._ppu_inc()
             return
-        if a < 0x4018 and self.ss_juego():
+        if a < 0x4018 and (self.ss_juego() or self.mapper == 0xFF) and not self.NES_APU_CIEGA:
             self.m4k[0x1C0 + (a & 0x1F)] = v                # el espía de la APU
         if a == 0x4016 and self.ss_juego():
-            self.ss_strobe = bool(v & 1)
-            self.ss_pend = True
+            self.ss_pend = True                              # (sin mirar el dato: en el N8 de NES no llega)
             self.ss_n16 = self.ss_n17 = 0
         if 0x4200 <= a < 0x4400:
             if self.mapper == 0xFF or self.ss_os or self.ss_est == 2:

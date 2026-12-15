@@ -25,7 +25,7 @@
 ;
 ; Bloque (= sectores 0-47 de la ranura en el archivo; en la PRG-RAM, banco 9 + sector / 16):
 ;   banco 9  $6000 cabecera (sector 0): +0 "N8ST", +4 versión (1), +5 mapper, +6 byte 8 NES 2.0, +7 cfg (reg 134),
-;                 +8 CHR de 8 KiB (0 = CHR-RAM), +9 PRG de 16 KiB, +10 sesión (SS_REG+14: la copia de la PRG-RAM solo vale en el
+;                 +8 CHR de 8 KiB (0 = CHR-RAM), +9 PRG de 16 KiB, +11 1 = la APU espiada vale, +10 sesión (SS_REG+14: la copia de la PRG-RAM solo vale en el
 ;                 lanzamiento que la hizo), +16 A, +17 X, +18 Y, +19 S, +20/+21 t de la PPU, +22 w (bit 7) y x, +23 $2000,
 ;                 +24 $2001, +32 paleta (32), +64 APU $4000-$401F (32, espiada), +96 registros del mapper (8)
 ;            $6100 OAM (256)   $6200 RAM de la consola (2 KiB)   $6A00 nametables (2 KiB, las dos páginas de la CIRAM)
@@ -51,7 +51,9 @@
 REG_RAM   = 129
 OPC_SS    = $6131               ; N8OP +17: save states (0/1) y +18 su suma + $A5 (opciones.s)
 SS_REG    = $6160               ; banco 8: "N8SS", +4 1 = archivo usable, +5..+8 su primer sector, +9 mapper, +10 byte 8,
-                                ; +11 cfg, +12 CHR, +13 PRG, +14 sesión (sube en cada lanzamiento), +15 (intentos)
+                                ; +11 cfg, +12 CHR, +13 PRG, +14 sesión (sube en cada lanzamiento), +15 1 = la FPGA ve
+                                ; el dato de las escrituras de la APU (Famicom; en el N8 de NES no llega: la APU no se
+                                ; restaura con lo espiado)
 SS_SONDEO = $4200               ; la M4K de la FPGA (ss_motor.v)
 SS_SALIDA = $4300
 SS_MAPV   = SS_SALIDA + 4       ; el valor del registro del mapper en el programa de salida (lda #v)
@@ -224,7 +226,14 @@ ss_preparar:
         bne     @mal
         dex
         bpl     @v
-        lda     #144                    ; el gancho, activo
+        lda     #0                      ; ¿la FPGA ve el dato de la APU? ($4009 no se usa: no suena)
+        sta     SS_REG+15
+        lda     #$A5
+        sta     $4009
+        cmp     SS_APU + 9
+        bne     :+
+        inc     SS_REG+15
+:       lda     #144                    ; el gancho, activo
         sta     REG_SEL
         lda     #1
         sta     REG_DAT
@@ -635,6 +644,8 @@ guardar:
         sta     HDR+5,x
         dex
         bpl     @m
+        lda     r_reg+15                ; ¿la APU espiada vale?
+        sta     HDR+11
         ldx     #REGS_TAM - 1
 @r:     lda     actual,x
         sta     H_REGS,x
@@ -707,6 +718,8 @@ guardar:
         bne     @col
 @err:   lda     #C_ROJO
 @col:   sta     color
+        lda     r_reg+15
+        sta     apu_ok
         lda     #0
         sta     completo
         lda     #<actual                ; los registros, la RAM y la OAM de ahora
@@ -749,6 +762,8 @@ cargar:
         cmp     r_reg+14
         bne     @no
 @bien:  banco   B_HDR
+        lda     HDR+11
+        sta     apu_ok
         lda     #C_VERDE
         sta     color
         lda     #1
@@ -759,7 +774,9 @@ cargar:
 @mal:   banco   B_HDR
         lda     #0
         sta     HDR
-@no:    lda     #C_ROJO
+@no:    lda     r_reg+15
+        sta     apu_ok
+        lda     #C_ROJO
         sta     color
         lda     #0
         sta     completo
@@ -986,7 +1003,9 @@ restaurar:
         sta     $2004
         inx
         bne     @oam
-        ; la APU: $4015, $4000-$4013 (sin $4014, el DMA de la OAM) y $4017
+        ; la APU: $4015, $4000-$4013 (sin $4014, el DMA de la OAM) y $4017; solo si lo espiado vale (en la NES no)
+        lda     apu_ok
+        beq     @sin_apu
         lda     obj+48+$15
         sta     APU_EST
         ldx     #0
@@ -997,6 +1016,7 @@ restaurar:
         bne     @apu
         lda     obj+48+$17
         sta     APU_CONT
+@sin_apu:
         ; el programa de salida: el registro del mapper, A, X e Y
         lda     obj+80
         sta     SS_MAPV
@@ -1116,6 +1136,7 @@ r_reg:      .res 16             ; SS_REG
 bufer:      .res 256            ; copiar
 color:      .res 1
 completo:   .res 1
+apu_ok:     .res 1
 s_i:        .res 1
 cp_sb:      .res 1
 cp_sp:      .res 1
