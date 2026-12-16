@@ -349,12 +349,17 @@ class Maquina:
                 self.ss_n16 += 1
                 if self.ss_n16 == 8:
                     self.ss_pend = False
-                if self.ss_on() and self.ss_espia():         # Famicom: el motor ve el dato
+                if self.ve_mando():                          # botones en las lecturas del juego: la FPGA ve el mando
+                    if v:
+                        self.n_strobe = min(self.n_strobe + 1, 3)
                     self.ss_sh_juego = ((self.ss_sh_juego << 1) | v) & 0xFF
                     if self.ss_n16 == 8:
-                        ac = self._accion_de(self.ss_sh_juego)
-                        if self.ss_accion == 0:
-                            self.ss_accion = ac
+                        if self.ss_on() and self.ss_espia():     # Famicom: la acción con las lecturas del juego
+                            ac = self._accion_de(self.ss_sh_juego)
+                            if self.ss_accion == 0:
+                                self.ss_accion = ac
+                        elif self.n_strobe == 3 and self.ss_sh_juego == 0:
+                            self.ve_dato = True              # al espía con el mando suelto
             return 0x40 | v
         if a == 0x4017:
             if self.ss_juego() and self.ss_n17 != 8:
@@ -474,14 +479,6 @@ class Maquina:
             self.oam_pag = v                                 # (la FPGA la saca de las lecturas de la DMA)
             for k in range(256):
                 self.oam[(self.oam_dir + k) & 0xFF] = self.ram[(v << 8 | k) & 0x7FF] if v < 0x20 else 0
-        if a == 0x4016 and self.ss_juego() and self.ve_mando():   # tres strobes «1, 0»: la FPGA ve el dato
-            if self.ult_strobe and not v & 1:
-                self.n_strobe = min(self.n_strobe + 1, 3)
-            elif self.n_strobe == 3:
-                self.ve_dato = True
-            self.ult_strobe = v & 1
-            if self.n_strobe == 3 and not v & 1:
-                self.ve_dato = True
         if a == 0x4016 and self.ss_juego():
             self.ss_pend = True                              # (sin mirar el dato: en el N8 de NES no llega)
             self.ss_n16 = self.ss_n17 = 0

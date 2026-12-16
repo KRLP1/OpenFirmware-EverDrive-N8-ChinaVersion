@@ -286,7 +286,7 @@ module tb_ss_motor;
         check(dut.mapper_id == 0, "modo SS: el reg 131 no se acepta");
         os_reg(8'd144, 8'd0);
         check(dut.ss_cfg == 1, "modo SS: el reg 144 no se acepta");
-        leer_esperar(16'h43E5, 8'h35, "modo SS: estado (vio un strobe a 0, cfg, sondeo, ss_os)");
+        leer_esperar(16'h43E5, 8'h15, "modo SS: estado (cfg, sondeo, ss_os)");
         // mirroring vertical en la cabecera; en el modo SS, lineal
         expect_a10(14'h2400, 1'b1, "modo SS: $2400 = página 1");
         expect_a10(14'h2800, 1'b0, "modo SS: $2800 = página 0");
@@ -516,11 +516,16 @@ module tb_ss_motor;
         leer_esperar(16'h43FE, 8'h40, "sin espía: $43FE bit 6 (el sondeo lee el mando)");
         sondeo(8'h00);
         salida;
-        // modo espía (Famicom): tras tres strobes «1, 0»; sin acción no hay gancho; con la combinación leída dos veces, sí
+        // modo espía (Famicom): tras ver botones en las lecturas del juego (cuatro); sin acción no hay gancho; con la
+        // combinación leída dos veces, sí
         juego_lee(8'h00); juego_lee(8'h00);
-        check(dut.ss.espia == 1'b0, "espía: aún no (dos strobes)");
-        juego_lee(8'h00); juego_lee(8'h00);
-        check(dut.ss.espia == 1'b1, "espía: tras tres strobes 1-0");
+        check(dut.ss.espia == 1'b0, "espía: aún no (sin botones)");
+        juego_lee(8'h80); juego_lee(8'h80);
+        check(dut.ss.espia == 1'b0, "espía: aún no (dos botones)");
+        juego_lee(8'h80); juego_lee(8'h80);
+        check(dut.ss.espia == 1'b0, "espía: aún no (con un botón pulsado)");
+        juego_lee(8'h00);
+        check(dut.ss.espia == 1'b1, "espía: tras ver botones, con el mando suelto");
         nmi_vector;
         check(vec_lo === 8'hzz, "espía: sin acción, sin gancho");
         juego_lee(8'h60);

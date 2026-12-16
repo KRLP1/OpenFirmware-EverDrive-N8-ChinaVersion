@@ -231,7 +231,7 @@ comprobar(ok and m.mapper == 0, f'JUEGO.NES se lanza (mapper {m.mapper})')
 r = ss_reg(m)
 comprobar(r[:4] == b'N8SS' and r[4] == 1 and r[9] == 0 and r[12] == 0 and r[13] == 1,
           f'SS_REG en el banco 8: firma, archivo usable, mapper 0, CHR-RAM, PRG 16 KiB ({r.hex()})')
-comprobar(m.fpga.get(144) == 3, 'reg 144 = 3: el gancho activo, en modo espía (Famicom: la FPGA ve el mando)')
+comprobar(m.fpga.get(144) == 1, 'reg 144 = 1: el gancho activo (sin el modo espía)')
 comprobar(r[15] == 1, 'SS_REG +15 = 1: la FPGA ve el dato de la APU (como en la Famicom)')
 comprobar(m.m4k[:3] == bytes([0x8D, 0xF0, 0x43]) and m.m4k[0x100:0x103] == bytes([0x8D, 0xF6, 0x43]),
           'la M4K tiene el sondeo ($4200) y la salida ($4300)')
@@ -254,11 +254,11 @@ if a.volcar:
 # ================================================================== 2. el juego corre con el gancho en cada NMI
 m.correr(3000)
 fotogramas(m, 10)
-g0, c0 = m.ganchos, m.ram[0x12]
+g0, k0, c0 = m.ganchos, m.sondeos_cortos, m.ram[0x12]
 fotogramas(m, 20)
-comprobar(m.ganchos - g0 == 0 and (m.ram[0x12] - c0) & 0xFF == 20 and m.ram[0x11] == 0,
-          f'Famicom (espía): 20 fotogramas sin combinación, ningún gancho (sin retraso, issue #34) y el NMI del juego 20 veces '
-          f'({m.ganchos - g0}, {(m.ram[0x12] - c0) & 0xFF})')
+comprobar(m.ganchos - g0 == 20 and m.sondeos_cortos - k0 == 20 and (m.ram[0x12] - c0) & 0xFF == 20 and m.ram[0x11] == 0,
+          f'20 fotogramas: 20 ganchos con el sondeo corto (4 lecturas: issue #34), el NMI del juego 20 veces, mando a 0 '
+          f'({m.ganchos - g0}, {m.sondeos_cortos - k0}, {(m.ram[0x12] - c0) & 0xFF})')
 fotogramas(m, 2, 0x81)
 comprobar(m.ram[0x11] == 0x81 and m.ss_accion == 0, 'el juego lee su mando (A+Derecha) igual que sin gancho; sin acción')
 
@@ -316,7 +316,7 @@ fotogramas(m, 10, 0x18)
 m.correr(4_000_000, lambda m: m.ppu_ctrl & 0x80 and m.cpu.pc >= 0xC000 and not m.ss_os, nmi_cada=NMI_CADA)
 g = m.ganchos
 fotogramas(m, 5, 0x18)
-comprobar(m.entradas - e == 1 and m.ganchos - g == 0, f'Arriba+Start mantenido 15 fotogramas: una sola carga ({m.entradas - e})')
+comprobar(m.entradas - e == 1 and m.ganchos - g == 5, f'Arriba+Start mantenido 15 fotogramas: una sola carga ({m.entradas - e})')
 
 # ================================================================== 6. otro arranque: el archivo vale tras apagar (sesión nueva)
 ram = bytearray(m.prgram)
@@ -640,8 +640,8 @@ m.correr(3000)
 fotogramas(m, 5)
 g0, k0 = m.ganchos, m.sondeos_cortos
 fotogramas(m, 10)
-comprobar(m.fpga.get(144) == 3 and not m.ve_dato and m.ganchos - g0 == 10 and m.sondeos_cortos - k0 == 10,
-          f'NES tomada por Famicom: reg 144 = 3 pero sin espía, gancho y sondeo corto en cada NMI ({m.ganchos - g0})')
+comprobar(m.fpga.get(144) == 1 and m.ganchos - g0 == 10 and m.sondeos_cortos - k0 == 10,
+          f'NES tomada por Famicom: sin espía, gancho y sondeo corto en cada NMI ({m.ganchos - g0})')
 fotogramas(m, 3, 0x28)
 comprobar('SAVE STATES' in pantalla_ss(m), 'NES tomada por Famicom: Arriba+Select abre el menú')
 Maquina.FPGA_VE_MANDO = None

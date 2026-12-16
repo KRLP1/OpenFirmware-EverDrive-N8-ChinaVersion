@@ -169,9 +169,9 @@ motor:
 @p:     sta     SS_PAL,x
         dex
         bpl     @p
-        lda     SS_REG+15               ; el gancho: bit 0, y bit 1 = espía (si el motor lo confirma)
-        asl
-        ora     #1
+        lda     #1                      ; el gancho (bit 0). El modo espía (bit 1) no se pide: en la NES la prueba de la APU
+                                        ; dice «Famicom» y el motor no distingue bien las consolas en mitad del juego (medido
+                                        ; en la consola, 15-12-2026); el sondeo vale en las dos
         ldx     #144
         stx     REG_SEL
         sta     REG_DAT

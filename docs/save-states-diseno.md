@@ -571,11 +571,15 @@ pausas ~20 LE: **~390 LE → 88 %**, no cabe. Propuesta, según la decisión de 
 - **Battletoads** (#34, temblores al ritmo de la música, la demo desincronizada): escribe `$4016` al arrancar y no lee el
   mando en ~1160 fotogramas (sin gancho; luego, con gancho en todos), y su NMI sube tiles a la CHR-RAM con el VBlank justo:
   los 95 ciclos del sondeo lo empujaban fuera. Ahora un strobe sin lecturas solo quita el gancho de un NMI y:
-  - **Famicom** (la FPGA ve el mando): **modo espía** (reg 144 bit 1), el motor arma el byte con las lecturas del propio
-    juego y solo engancha el NMI cuando hay acción: **sin retraso** en los demás fotogramas.
-  - **NES**: sondeo corto: tras A, B, Select y Start la FPGA dice si sigue (`$43F8` = `$80`); sin Select ni Start sale en
-    **63 ciclos** (antes 95). Queda un retraso fijo: si Battletoads sigue temblando en la NES, la opción es desactivar los
-    save states para ese juego.
+  - **Sondeo corto** en las dos consolas: tras A, B, Select y Start la FPGA dice si sigue (`$43F8` = `$80`); sin Select ni
+    Start sale en **~70 ciclos** (antes 95). Queda un retraso fijo por fotograma.
+  - **Modo espía** (Famicom: el motor lee el mando en las lecturas del juego y solo engancha con acción, sin retraso):
+    está en el motor pero el OS **no lo pide**. Medido en la NES del usuario (15-12-2026, con un OS de diagnóstico que
+    pintaba la pantalla): la prueba de la APU del OS (hecha en el modo OS) dice «Famicom» también en la NES, y en mitad
+    del juego el bit 0 de las escrituras en `$4016` a veces sigue al dato: con «un strobe a 0» y con «tres strobes 1, 0» la
+    NES entraba en el espía y no había gancho (el menú no salía). La última regla del motor (botones vistos en las
+    lecturas del juego y el mando suelto) pasaba el modelo de la NES pero no se ha probado en la consola: queda para
+    otra versión.
 - **Cobra Command** acababa en su menú de Select al cargar (#32): el juego veía el Start/Select de la combinación. Antes de
   volver, el OS espera (hasta 2 s) a que se suelten los botones.
 - **Colores con la PPU E de la Famicom y las clónicas** (#32, angel3231mx) y quizá **Zelda II** (#32): la FPGA lleva una copia

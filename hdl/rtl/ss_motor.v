@@ -116,20 +116,21 @@ module ss_motor (
     reg  [13:0] v;                  // fase 3: el v de la PPU (para la copia de la paleta)
     reg  [7:0]  oam_pag, oam_cand;  // fase 3: la página de la DMA de la OAM
     reg         oam_ok, oam_dma, oam_st;
-    reg         ve_dato;            // el motor vio el strobe del juego («1» y luego «0») tres veces: ve el bus de datos
-    reg         ult_strobe;         // el bit 0 de la última escritura en $4016
-    reg  [1:0]  n_strobe;           // strobes «1, 0» vistos (se queda en 3)
+    reg         ve_dato;            // el motor vio botones pulsados en las lecturas del juego de $4016: ve el mando
+    reg  [1:0]  n_visto;            // lecturas del juego con un botón (bit 0 o 1) vistas (se queda en 3)
     // Modo espía: lo pide el OS (reg 144 bit 1: su prueba de la APU, que en el modo OS dice «Famicom» también en la NES) y
-    // el motor lo confirma él mismo: en la NES el dato de $4000-$41FF no llega y lo que se ve en una escritura en $4016 es
-    // un resto del bus, siempre igual (en la consola, con el bit 0 a 0: con «un strobe a 0» la NES entraba en el espía y no
-    // había gancho). Un strobe de verdad es «1» y luego «0».
+    // el motor lo confirma él mismo cuando ve botones en las lecturas del juego. En la NES esas lecturas son bus abierto
+    // ($40: nunca un botón). Las escrituras en $4016 no sirven: en la NES su bit 0 a veces sigue al dato y a veces no
+    // (medido en la consola: con «un strobe a 0» y con «tres strobes 1, 0» la NES entraba en el espía y no había gancho).
+    // Hasta verlos, el sondeo lee el mando en cada NMI, que vale en las dos consolas; se pasa al espía en una lectura del
+    // mando entera sin botones (con una combinación a medias, el sondeo y el espía la evaluarían los dos y se perdería).
     wire        espia = ss_cfg[1] && ve_dato;
 
     initial begin
         est = REPOSO; ss_os = 1'b0; vhi = 1'b0; vcnt = 3'd0; pend = 1'b0; n16 = 4'd0; n17 = 4'd0;
         sh = 8'd0; pad_ant = 8'd0; accion = 8'd0; nb = 3'd0; igual = 1'b0;
         r2000 = 8'd0; r2001 = 8'd0; t = 15'd0; x = 3'd0; w = 1'b0;
-        ve_dato = 1'b0; ult_strobe = 1'b0; n_strobe = 2'd0; v = 14'd0; oam_pag = 8'd0; oam_cand = 8'd0; oam_ok = 1'b0; oam_dma = 1'b0; oam_st = 1'b0;
+        ve_dato = 1'b0; n_visto = 2'd0; v = 14'd0; oam_pag = 8'd0; oam_cand = 8'd0; oam_ok = 1'b0; oam_dma = 1'b0; oam_st = 1'b0;
     end
 
     wire juego  = !os_mode && !ss_os && est == REPOSO;    // el juego corre: espías y vigilancia del mando
@@ -153,7 +154,7 @@ module ss_motor (
             ctl   <= 8'd0;
             pend <= 1'b0; n16 <= 4'd0; n17 <= 4'd0;
             accion <= 8'd0; nb <= 3'd0; oam_ok <= 1'b0; oam_dma <= 1'b0; ve_dato <= 1'b0;
-            ult_strobe <= 1'b0; n_strobe <= 2'd0;
+            n_visto <= 2'd0;
         end else begin
             // ---- el gancho
             case (est)
@@ -180,22 +181,21 @@ module ss_motor (
             // ---- el mando del juego (fuera del sondeo)
             if (juego) begin
                 if (a_4016 && wr) begin             // (sin mirar el dato: en la NES no llega)
-                    ult_strobe <= cpu_d[0];
-                    if (ult_strobe && !cpu_d[0] && n_strobe != 2'd3) n_strobe <= n_strobe + 2'd1;
-                    if (n_strobe == 2'd3) ve_dato <= 1'b1;
                     pend   <= 1'b1;
                     n16    <= 4'd0;
                     n17    <= 4'd0;
                 end else if (a_4016 && cpu_rw && n16 != 4'd8) begin
                     n16 <= n16 + 4'd1;
+                    if (bit_mando && n_visto != 2'd3) n_visto <= n_visto + 2'd1;
                     if (n16 == 4'd7) pend <= 1'b0;
-                    if (espia) begin                // Famicom: el byte con las lecturas del juego
-                        sh <= pad_juego;
-                        if (n16 == 4'd7) begin
+                    sh <= pad_juego;                // (el sondeo lo vuelve a llenar entero con sus 8 lecturas)
+                    if (n16 == 4'd7) begin
+                        if (espia) begin            // Famicom: la acción con las lecturas del juego
                             pad_ant <= pad_juego;
                             igual   <= pad_juego == pad_ant;
                             if (accion == 8'd0) accion <= accion_de(pad_juego, pad_ant, igual);
-                        end
+                        end else if (n_visto == 2'd3 && pad_juego == 8'd0)
+                            ve_dato <= 1'b1;        // al espía con el mando suelto: ninguna combinación a medias
                     end
                 end else if (a_4017 && cpu_rw && n17 != 4'd8) begin
                     n17 <= n17 + 4'd1;
