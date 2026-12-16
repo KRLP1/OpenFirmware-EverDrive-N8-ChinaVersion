@@ -506,18 +506,21 @@ module tb_ss_motor;
         leer_esperar(16'h43FD, 8'h80, "OAM: vista");
         salida;
         back_to_menu;
-        // reg 144 = 3 pero sin ver un strobe a 0 (una NES que el OS tomó por Famicom): sondeo de siempre, gancho en cada NMI
+        // reg 144 = 3 en una NES (el OS la tomó por Famicom): el resto del bus en $4016, siempre igual ($40, bit 0 a 0, como en
+        // la consola): sin espía, sondeo de siempre, gancho en cada NMI
         arrancar(8'd0, 8'h01, 8'h03);
-        cpu_write(16'h4016, 8'h41); cpu_write(16'h4016, 8'h41);
+        for (i = 0; i < 6; i = i + 1) begin cpu_write(16'h4016, 8'h40); cpu_write(16'h4016, 8'h40); end
         for (i = 0; i < 8; i = i + 1) cpu_read(16'h4016);
         nmi_vector;
         check(vec_lo === 8'h00 && dut.ss.espia == 1'b0, "reg 144 = 3 sin strobe a 0: gancho en cada NMI, sin espía");
         leer_esperar(16'h43FE, 8'h40, "sin espía: $43FE bit 6 (el sondeo lee el mando)");
         sondeo(8'h00);
         salida;
-        // modo espía (Famicom): sin acción no hay gancho; con la combinación leída por el juego dos veces, sí
-        juego_lee(8'h00);
-        check(dut.ss.espia == 1'b1, "espía: tras ver un strobe a 0");
+        // modo espía (Famicom): tras tres strobes «1, 0»; sin acción no hay gancho; con la combinación leída dos veces, sí
+        juego_lee(8'h00); juego_lee(8'h00);
+        check(dut.ss.espia == 1'b0, "espía: aún no (dos strobes)");
+        juego_lee(8'h00); juego_lee(8'h00);
+        check(dut.ss.espia == 1'b1, "espía: tras tres strobes 1-0");
         nmi_vector;
         check(vec_lo === 8'hzz, "espía: sin acción, sin gancho");
         juego_lee(8'h60);

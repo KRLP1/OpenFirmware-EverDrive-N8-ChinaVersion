@@ -189,6 +189,8 @@ class Maquina:
         self.ss_sh_juego = 0           # fase 3, modo espía (Famicom): el byte con las lecturas del juego
         self.oam_pag = None            # fase 3: la página de la última DMA de la OAM ($4014)
         self.ve_dato = False           # fase 3: el motor vio un strobe del juego a 0
+        self.ult_strobe = 0
+        self.n_strobe = 0
         self.sondeos_cortos = 0        # NES: sondeos que salieron tras 4 lecturas (para las pruebas)
         self.ss_sh = self.ss_nb = self.ss_pad_ant = self.ss_accion = 0
         self.ss_igual = False
@@ -205,6 +207,8 @@ class Maquina:
         cfg = (self.fpga.get(133, 0) & 0x80) | (self.fpga.get(134, 0) & 0x7F)
         self.mapa = ss_mapas.modelo(self.mapper, cfg, self.fpga.get(141, 0) >> 4) if self.mapper != 0xFF else None
         self.ve_dato = False
+        self.ult_strobe = 0
+        self.n_strobe = 0
         self.map_escrituras = []       # las escrituras del juego que ve el mapper (dirección, dato)
 
     # compatibilidad con las pruebas de las fases 1 y 2: los registros del MMC1 y del MMC3 (listas del modelo)
@@ -470,8 +474,14 @@ class Maquina:
             self.oam_pag = v                                 # (la FPGA la saca de las lecturas de la DMA)
             for k in range(256):
                 self.oam[(self.oam_dir + k) & 0xFF] = self.ram[(v << 8 | k) & 0x7FF] if v < 0x20 else 0
-        if a == 0x4016 and self.ss_juego() and self.ve_mando() and not v & 1:
-            self.ve_dato = True
+        if a == 0x4016 and self.ss_juego() and self.ve_mando():   # tres strobes «1, 0»: la FPGA ve el dato
+            if self.ult_strobe and not v & 1:
+                self.n_strobe = min(self.n_strobe + 1, 3)
+            elif self.n_strobe == 3:
+                self.ve_dato = True
+            self.ult_strobe = v & 1
+            if self.n_strobe == 3 and not v & 1:
+                self.ve_dato = True
         if a == 0x4016 and self.ss_juego():
             self.ss_pend = True                              # (sin mirar el dato: en el N8 de NES no llega)
             self.ss_n16 = self.ss_n17 = 0

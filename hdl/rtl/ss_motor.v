@@ -116,16 +116,20 @@ module ss_motor (
     reg  [13:0] v;                  // fase 3: el v de la PPU (para la copia de la paleta)
     reg  [7:0]  oam_pag, oam_cand;  // fase 3: la página de la DMA de la OAM
     reg         oam_ok, oam_dma, oam_st;
-    reg         ve_dato;            // el motor vio un strobe del juego a 0 (dato de $4016 escrito): ve el bus de datos
-    // Modo espía: lo pide el OS (reg 144 bit 1: su prueba de la APU) y el motor lo confirma él mismo: en la NES el dato de
-    // $4000-$41FF no llega y una escritura en $4016 se ve siempre con el bit 0 a 1 (fase 1), así que nunca ve un strobe a 0.
+    reg         ve_dato;            // el motor vio el strobe del juego («1» y luego «0») tres veces: ve el bus de datos
+    reg         ult_strobe;         // el bit 0 de la última escritura en $4016
+    reg  [1:0]  n_strobe;           // strobes «1, 0» vistos (se queda en 3)
+    // Modo espía: lo pide el OS (reg 144 bit 1: su prueba de la APU, que en el modo OS dice «Famicom» también en la NES) y
+    // el motor lo confirma él mismo: en la NES el dato de $4000-$41FF no llega y lo que se ve en una escritura en $4016 es
+    // un resto del bus, siempre igual (en la consola, con el bit 0 a 0: con «un strobe a 0» la NES entraba en el espía y no
+    // había gancho). Un strobe de verdad es «1» y luego «0».
     wire        espia = ss_cfg[1] && ve_dato;
 
     initial begin
         est = REPOSO; ss_os = 1'b0; vhi = 1'b0; vcnt = 3'd0; pend = 1'b0; n16 = 4'd0; n17 = 4'd0;
         sh = 8'd0; pad_ant = 8'd0; accion = 8'd0; nb = 3'd0; igual = 1'b0;
         r2000 = 8'd0; r2001 = 8'd0; t = 15'd0; x = 3'd0; w = 1'b0;
-        ve_dato = 1'b0; v = 14'd0; oam_pag = 8'd0; oam_cand = 8'd0; oam_ok = 1'b0; oam_dma = 1'b0; oam_st = 1'b0;
+        ve_dato = 1'b0; ult_strobe = 1'b0; n_strobe = 2'd0; v = 14'd0; oam_pag = 8'd0; oam_cand = 8'd0; oam_ok = 1'b0; oam_dma = 1'b0; oam_st = 1'b0;
     end
 
     wire juego  = !os_mode && !ss_os && est == REPOSO;    // el juego corre: espías y vigilancia del mando
@@ -149,6 +153,7 @@ module ss_motor (
             ctl   <= 8'd0;
             pend <= 1'b0; n16 <= 4'd0; n17 <= 4'd0;
             accion <= 8'd0; nb <= 3'd0; oam_ok <= 1'b0; oam_dma <= 1'b0; ve_dato <= 1'b0;
+            ult_strobe <= 1'b0; n_strobe <= 2'd0;
         end else begin
             // ---- el gancho
             case (est)
@@ -175,7 +180,9 @@ module ss_motor (
             // ---- el mando del juego (fuera del sondeo)
             if (juego) begin
                 if (a_4016 && wr) begin             // (sin mirar el dato: en la NES no llega)
-                    if (!cpu_d[0]) ve_dato <= 1'b1;
+                    ult_strobe <= cpu_d[0];
+                    if (ult_strobe && !cpu_d[0] && n_strobe != 2'd3) n_strobe <= n_strobe + 2'd1;
+                    if (n_strobe == 2'd3) ve_dato <= 1'b1;
                     pend   <= 1'b1;
                     n16    <= 4'd0;
                     n17    <= 4'd0;
