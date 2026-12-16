@@ -6,8 +6,10 @@ La versión sale de la última etiqueta v<x.y.z>[-algo] y del número de compila
   - 4 commits después:                     0.6.6.4
   - con cambios sin confirmar:             0.6.6.4*
 Sin git (o sin etiquetas) sale «0.0.0». El archivo solo se reescribe si cambia, para que make no recompile de más.
+Con N8_VERSION_OS=x.y.z[.n] se fija a mano (las betas llevan el número de la compilación probada: v1.3.0-beta3 = 1.3.0.9).
 Cabe en el título: «OpenFirmware N8 v» + 13 letras como mucho = 30 columnas.
 """
+import os
 import pathlib
 import re
 import subprocess
@@ -17,6 +19,11 @@ RAIZ = pathlib.Path(__file__).resolve().parents[2]
 
 
 def version():
+    fija = os.environ.get('N8_VERSION_OS', '')
+    if fija:
+        if not re.fullmatch(r'\d+\.\d+\.\d+(\.\d+)?', fija) or len(fija) > 13:
+            sys.exit(f'N8_VERSION_OS no vale: {fija}')
+        return fija
     try:
         d = subprocess.run(['git', '-C', str(RAIZ), 'describe', '--tags', '--long', '--match', 'v[0-9]*', '--dirty=*'],
                            capture_output=True, text=True, check=True).stdout.strip()

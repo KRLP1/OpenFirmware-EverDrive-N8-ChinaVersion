@@ -50,7 +50,10 @@ def main():
     m_ver = re.match(r"v?(\d+\.\d+\.\d+)", ver)
     inc_f = ROOT / "os/build/version.inc"
     inc = re.search(r'VERSION_OS\s+"([^"]*)"', inc_f.read_text()) if inc_f.exists() else None
-    if not m_ver or not inc or inc.group(1) != m_ver.group(1):
+    # Una beta puede llevar el número de la compilación probada (N8_VERSION_OS=1.3.0.9 al compilar el OS).
+    beta = "-" in ver
+    if not m_ver or not inc or not (inc.group(1) == m_ver.group(1) or
+                                    (beta and re.fullmatch(re.escape(m_ver.group(1)) + r"\.\d+", inc.group(1)))):
         sys.exit(f"os/build/version.inc dice {inc.group(1) if inc else '?'} y la etiqueta {ver} pide "
                  f"{m_ver.group(1) if m_ver else '?'}: etiqueta este commit con {ver} y recompila (make -C os)")
     commit = git("rev-parse", "--short", "HEAD")
