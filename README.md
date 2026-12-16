@@ -13,11 +13,12 @@ here: **our own OS** (menu in English, Spanish and Portuguese, battery saves, Fa
 **199 mappers** in Verilog. Clean-room implementation, validated against the Mesen2 emulator with synthetic-ROM
 fuzzing, simulation testbenches and real games on the console.
 
-> 🧪 **Latest version: v1.3.0-beta2 (15 Dec 2026).** **Save states (beta 2)**: an in-game menu (Up+Select) with 4 slots
-> and «back to the OS menu», Down+Start / Up+Start for the current slot, short messages, **MMC1 and MMC3** besides mappers
-> 0, 2, 3 and 7, and the buttons can be chosen in Options (tested on a real NES and Famicom). Also fixed: occasional freezes
-> with DPCM games on a NES and a wrong backdrop colour after saving on some consoles. All game RBF files change: copy the
-> whole `EDFC` folder again. Download it from
+> 🧪 **Latest version: v1.3.0-beta3 (16 Dec 2026).** **Save states (beta 3)** now work with **49 mappers** (about 91% of a
+> typical collection: MMC2/MMC4, VRC2/VRC4, FME-7, Namco 108/175/340, Bandai FCG, RAMBO-1, Jaleco, Taito, discrete boards…),
+> the Save and Load shortcut buttons can be turned off in Options, and fixes from issues #32 and #34 (Metroid, buttons held
+> after loading, colours on Famicom E-revision and clone PPUs, a shorter check each frame). Known limit: Battletoads still
+> acts oddly in its demo with save states on. The Bandai FCG mappers move to 103.RBF and all game RBF files change: copy
+> the whole `EDFC` folder again. Download it from
 > [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); details in
 > [CHANGELOG.md](CHANGELOG.md).
 >
@@ -565,13 +566,14 @@ sus dos versiones: **Famicom y NES**. Todo lo que el cartucho lee de la microSD 
 Verilog. Implementación clean room, validada contra el emulador Mesen2 con fuzz de ROMs sintéticas, bancos de
 simulación y juegos reales en la consola.
 
-> 🧪 **Última versión: v1.3.0-beta2 (15-12-2026).** **Save states (beta 2)**: menú dentro del juego (Arriba+Select) con 4
-> ranuras y «volver al menú del OS», Abajo+Start / Arriba+Start para la ranura actual, mensajes cortos, **MMC1 y MMC3**
-> además de los mappers 0, 2, 3 y 7, y botones a elegir en Opciones (probado en una NES y una Famicom reales). Además se
-> arreglan los cuelgues ocasionales con juegos con DPCM en una NES y un color de fondo mal tras guardar en algunas
-> consolas. Cambian todos los RBF de juegos: copia de nuevo la carpeta `EDFC` entera. Descárgala en
-> [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); el detalle en
-> [CHANGELOG.md](CHANGELOG.md).
+> 🧪 **Última versión: v1.3.0-beta3 (16-12-2026).** Los **save states (beta 3)** funcionan ya en **49 mappers** (cerca del
+> 91 % de una colección típica: MMC2/MMC4, VRC2/VRC4, FME-7, Namco 108/175/340, Bandai FCG, RAMBO-1, Jaleco, Taito, placas
+> discretas…), las teclas rápidas de Guardar y Cargar se pueden desactivar en Opciones, y arreglos de los issues #32 y #34
+> (Metroid, botones pulsados tras cargar, colores con la PPU E de la Famicom y las clónicas, una comprobación más corta en
+> cada fotograma). Límite conocido: Battletoads sigue haciendo cosas raras en su demo con los save states activos. Los
+> mappers Bandai FCG pasan al 103.RBF y cambian todos los RBF de juegos: copia de nuevo la carpeta `EDFC` entera.
+> Descárgala en [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); el detalle
+> en [CHANGELOG.md](CHANGELOG.md).
 >
 > 🚀 **v1.2.1 (11-12-2026), revisión menor.** El **reproductor NSF** suena a la velocidad que pide el
 > archivo, con el **VRC7** (`108.RBF`) y el **FDS** (`109.RBF`), pantalla nueva en gris y sin basura en pantalla
