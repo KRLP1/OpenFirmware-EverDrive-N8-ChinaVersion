@@ -541,7 +541,7 @@ pausas ~20 LE: **~390 LE → 88 %**, no cabe. Propuesta, según la decisión de 
 - Los juegos de MMC2 con los latches mal un fotograma si la lectura por `$2007` no los deja bien.
 - Tiempos del 100.RBF con el `case` de `ss_map` más ancho (hoy holgados).
 
-## Fase 3: lo implementado (15-12-2026; falta la prueba en la consola)
+## Fase 3: lo implementado (15-12-2026; en la consola, solo una primera prueba en la NES)
 
 ### Mappers
 - **3a** (100.RBF): 180, 185, 11/144, 66, 71, 79/146, 87, 34, 70, 86, 140, 152, 184, 232, 113, 148, Namco 108 (206, 76, 88,
@@ -591,6 +591,14 @@ pausas ~20 LE: **~390 LE → 88 %**, no cabe. Propuesta, según la decisión de 
   corto, espía, paleta, OAM), `make -C hdl sim`; `probar_ss` (mappers de la fase 3, NES y Famicom, teclas desactivadas,
   paleta y OAM sin leer la PPU, esperar a soltar), `probar_os` (página de Opciones con «Desactivada»).
 
+### Consola (15-12-2026, NES del usuario, commit 838d450)
+- Menú dentro del juego (en esa NES, Izquierda+Start), guardar y cargar: bien (Battletoads, ranura 1).
+- Battletoads (#34) sigue raro en la demo (lo vio el usuario): queda el retraso fijo del sondeo (~70 ciclos por NMI).
+
 ### Queda
-- Probar en la NES y en la Famicom (un juego por familia, uno con DPCM, Metroid, Battletoads, Cobra Command, Zelda II).
+- Decidir cómo quitar el retraso de Battletoads (#34): elegir la consola en Opciones, probar en la consola la detección
+  actual del espía, acortar más el sondeo o una lista de juegos sin gancho. Idea a más largo plazo: un CPLD propio
+  (JTAG con una Pi Pico) si el transceptor de `$4000-$41FF` en la NES depende de él.
+- Probar en la NES y en la Famicom: Metroid, Cobra Command, Zelda II, SMB3 (DPCM) y un juego por familia nueva (`SS3/`).
 - Zelda II: sin reproducir; comprobar en la consola si lo arreglan la copia de la paleta y la OAM.
+- Repetir `probar_os.py` y `make -C hdl sim` con la versión final; CHANGELOG y README antes de publicar.
