@@ -1,7 +1,7 @@
 # Reproductor NSF
 
-Abrir un archivo `.nsf` desde el menú lo reproduce en la consola, con los chips de sonido de expansión que declare
-(VRC6, MMC5, Namco 163 y Sunsoft 5B en el 107.RBF; el VRC7 en el 108.RBF; el FDS en el 109.RBF) y una pantalla con el título, el autor, el reloj, una barra de volumen por canal,
+Abrir un archivo `.nsf` o `.nsfe` desde el menú lo reproduce en la consola, con los chips de sonido de expansión que declare
+(VRC6, MMC5, Namco 163 y Sunsoft 5B en el 107.RBF; el VRC7 en el 108.RBF; el FDS en el 109.RBF; el VRC7 o el FDS junto a otros chips en el 124.RBF, que lleva los seis) y una pantalla con el título, el autor, el reloj, una barra de volumen por canal,
 avance automático y pausa. Probado en una Famicom con el cartucho (salida de audio del cartucho) y en el emulador
 EmuDrive N8, que reproduce el 107.RBF registro a registro.
 
@@ -15,14 +15,15 @@ Controles en la pantalla del reproductor: ◀ ▶ pista anterior o siguiente, �
 | 107.RBF | `hdl/rtl/mapper_nsf.v`, `snd_n163.v`, `nsf_niveles.v` | mapper 31 con los chips de sonido, RAM del reproductor y niveles de canal |
 | 108.RBF | `hdl/rtl/mapper_nsf_vrc7.v` (`mapper_nsf.v` con `VRC7 = 1`), `vrc7_fm.v` | lo mismo con el VRC7 en lugar de los otros cuatro chips |
 | 109.RBF | `hdl/rtl/mapper_nsf_fds.v` (`mapper_nsf.v` con `FDS = 1`), `snd_fds.v` | lo mismo con el FDS, RAM en `$6000-$DFFF` y bancos en `$5FF6/$5FF7` |
+| 124.RBF | `hdl/rtl/mapper_nsf_multi.v` (`mapper_nsf.v` con `MULTI = 1`) | los seis chips a la vez, con la memoria del 107 (`vrc7_fm_m.v`, `snd_fds_m.v`, `ram_sdp.v`) |
 | Reproductor | `os/nsf/nsfplay.s` (+ `gen_pantalla.py`) | el programa que corre en la consola mientras suena el NSF |
 | Lanzador | `os/src/nsf.s` (ROM del OS) y `os/src/nsf_ovl.s` (en `NSFPLAY.BIN`) | reconoce el NSF, elige el 107.RBF, el 108.RBF o el 109.RBF y lo carga todo |
-| Pruebas | `hdl/sim/tb_nsf.v`, `tb_nsf_vrc7.v`, `tb_nsf_fds.v`, `tb_nsf_niveles.v` | en `make sim` |
+| Pruebas | `hdl/sim/tb_nsf.v`, `tb_nsf_vrc7.v`, `tb_nsf_fds.v`, `tb_nsf_multi.v`, `tb_nsf_niveles.v` | en `make sim` |
 
 En la SD: `EDFC/MAPS/107.RBF`, `EDFC/MAPS/108.RBF`, `EDFC/MAPS/109.RBF` y `EDFC/NSFPLAY.BIN`. Ninguno de los tres
 entra en `MAPROUT.BIN` (`gen_maprout.py`, `SOLO_OS`): los juegos del mapper 31 siguen en el 102.RBF; el 107, el 108 y el
-109 solo los carga el OS al abrir un `.nsf`: el 109 si el NSF declara el FDS (los otros chips que declare no suenan),
-el 108 si declara el VRC7 y ningún otro chip, el 107 en los demás casos.
+109 solo los carga el OS al abrir un `.nsf` (y el 124): el 109 si
+declara solo el FDS, el 108 si declara solo el VRC7, el 124 si declara uno de esos dos junto a otro chip, el 107 en los demás casos.
 
 ## Cómo se lanza
 
@@ -54,11 +55,11 @@ como manda el formato; 0 sin el FDS) y, si el NSF no tiene bancos y carga por en
 
 La ROM del OS de la 1.1.1 tenía unos 40 bytes libres. En la ROM solo va `nsf.s`: reconocer la firma `NESM` (también
 para la fila de información del menú, que enseña el título) y leer el resto del lanzador. Ese resto (`nsf_ovl.s`,
-segmento `NSFOVL`) se enlaza con el OS para correr en `$D580`, pero ld65 lo deja en `build/NSFOVL.BIN` (1 KiB) y el
+segmento `NSFOVL`) se enlaza con el OS para correr en `$D580`, pero ld65 lo deja en `build/NSFOVL.BIN` (2 KiB) y el
 Makefile lo pone **al principio de `EDFC/NSFPLAY.BIN`**, delante del reproductor en los siete idiomas del menú:
 
 ```
-NSFPLAY.BIN (58368 bytes) = NSFOVL.BIN (2 sectores: el lanzador)
+NSFPLAY.BIN (59392 bytes) = NSFOVL.BIN (4 sectores: el lanzador)
                           + nsf_XX/banco.bin de en, es, pt, de, fr, pl y ru (16 sectores cada uno: los bancos 126,
                             la fuente, y 127, el reproductor)
 ```
@@ -75,7 +76,7 @@ canal está al máximo: los tiles `LLENO + 4` y `LLENOD + 4`) y botones rellenos
 redondeadas y el icono en blanco. `gen_pantalla.py` arma cada tile con un estilo (color de cada plano: `modo0` y
 `modo1` en `nsfplay.s`); la banda usa dos dibujos seguidos, uno por plano, porque lleva tres colores.
 
-`nsf_prep` y `nsf_carga` leen esos 2 sectores a la zona de trabajo (`$D580`, la del índice del orden alfabético) y
+`nsf_prep` y `nsf_carga` leen esos 4 sectores a la zona de trabajo (`$D580`, la del índice del orden alfabético) y
 saltan a ellos. Si el lanzamiento falla, `principal.s` vuelve a recorrer la carpeta (lo hace tras cualquier fallo) y
 el índice se rehace. Como `NSFOVL.BIN` sale del mismo enlace que `OS.BIN`, cada OS va con su `NSFPLAY.BIN`.
 
@@ -160,6 +161,33 @@ ventana de PLAY desde `$6000` para la pantalla en vivo (el banco del reproductor
 las demás). Para que el banco siga cabiendo en todos los idiomas, el arranque ya no pone a cero el sonido de la consola
 (lo hace el principio de cada pista).
 
+## El 124.RBF (los seis chips)
+
+`mapper_nsf.v` con `MULTI = 1` (`mapper_nsf_multi.v`): VRC6, VRC7, FDS, MMC5, N163 y 5B a la vez, para los NSF que
+declaran el VRC7 o el FDS junto a otro chip. La memoria es la del 107:
+
+- `$8000-$FFFF` es de solo lectura. El formato pide RAM en `$6000-$DFFF` con el FDS, pero el VRC6 tiene sus registros en
+  `$9000-$B002`: con los dos a la vez cada nota escribiría en la canción. Por lo mismo no hay copia limpia ni
+  `$5FF6/$5FF7`, y el NSF puede medir lo mismo que en el 107.
+- Cada chip mira solo sus direcciones exactas (`$9000-$9003` el VRC6, `$9010/$9030` el VRC7, `$C000/$E000` el 5B, `$F800`
+  y `$4800` el N163) y solo si el NSF lo declara.
+- El VRC7 (`vrc7_fm_m.v`) y el FDS (`snd_fds_m.v`) guardan su estado en bloques M4K en vez de registros. Suenan igual que
+  los del 108 y el 109: `tb_vrc7_m`, muestra a muestra; `tb_fds_m`, ciclo a ciclo.
+- Mezcla: cada chip con la ganancia de su juego, sobre un nivel de reposo de 328, con un solo multiplicador que recorre
+  los chips en 8 ciclos de clk.
+- Barras: hasta 29. Con más de 15, un tile por barra y las dos letras del nombre una debajo de la otra; con más de dos
+  chips, sus nombres van en la fila 12 y el nombre de la pista (NSFe) en la 10.
+
+`tools/ftm2nsf` convierte los `.ftm` en `.nsf`. **El 124.RBF todavía no está compilado ni probado en la consola.**
+
+## NSFe
+
+El lanzador (`nsfe`, en `nsf_ovl.s`) recorre los trozos del archivo y arma con ellos una cabecera NSF: `INFO`, `BANK`,
+`RATE`, `auth` y `DATA`. `time` (la duración de cada pista) y `tlbl` (los nombres) van al banco 125 (`0x7D000`: 1 KiB de
+duraciones y 3 KiB de nombres); por eso los datos de un NSFe llegan hasta `0x7D000`. El byte de versión de la cabecera
+(`$05`) a 0 le dice al reproductor que ese banco existe. Con la duración, el avance automático es el de cada pista. Los
+trozos que no conoce se saltan (`plst`, `fade` y `text` no se usan).
+
 ## El reproductor
 
 Banco de 4 KiB en `$F000`. Mientras suena, `$8000-$FFFF` es del NSF: el núcleo (en `$5400`) pone los bancos, llama a
@@ -203,12 +231,14 @@ del fotograma siguiente (un PLAY muy pesado, como el del N163 de 8 canales en al
 y la música va un poco más lenta ahí (en EmuDrive, *Hopeless Romantic* da 3,725 llamadas por fotograma de media en
 65 s, un 0,1 % por debajo).
 
+Mientras el banco del reproductor ocupa la ventana de PLAY, las interrupciones están cerradas: hay NSF que usan la IRQ del
+DMC para sus voces y su vector está en `$FFFE`, dentro de esa ventana.
+
 ## Limitaciones
 
-- FDS junto a otro chip: va al 109.RBF y el otro chip no suena (sale en rojo). Muy pocos NSF lo hacen.
+- FDS junto a otro chip: el NSF no puede escribir en `$8000-$DFFF` (ver el 124.RBF).
 - FDS: las lecturas de sus registros no llegan a la CPU en el N8 de NES (los NSF casi nunca las usan).
-- VRC7 junto a otro chip: va al 107.RBF y suena sin el VRC7 (sale en rojo en la pantalla). Ningún NSF conocido lo hace.
-- Un NSF que use dos chips que no caben en el mismo RBF (muy pocos).
+- NSFe: sin lista de reproducción (`plst`) ni fundidos (`fade`).
 
 ## Pruebas
 
@@ -229,6 +259,10 @@ y la música va un poco más lenta ahí (en EmuDrive, *Hopeless Romantic* da 3,7
   referencia salvo 1 y 16416 µs, que dan 8320); el reproductor en EmuDrive con *Hopeless Romantic* (3 o 4 llamadas
   por fotograma, reloj 1:04 a los 65 s) y la misma canción con la velocidad cambiada: 0, 16417, 16639, 16666 y 16917 µs
   dan exactamente una llamada por fotograma; 16400 y 17000, 60,98 y 58,82 Hz; 33333, una de cada dos; 8333, dos.
+- `tb_nsf_multi`: el 124.RBF. Cada chip suena como en su RBF, y varios a la vez, como la suma; la memoria no se escribe en
+  `$8000-$FFFF`; barras y pausa. `tb_vrc7_m` y `tb_fds_m`: los dos motores en RAM contra los originales.
+- 124 en EmuDrive, con el OS real: dos canciones que declaran cinco y seis chips.
+- NSFe: `probar_os.py` (trozos, nombres, duraciones) y EmuDrive con una de 17 pistas.
 - `tb_nsf_niveles`: los 22 niveles de `$5810-$5837` en 400 muestras de una secuencia de escrituras (envolventes,
   duración, triángulo, DMC con y sin bucle, chips) contra un modelo de referencia independiente (el de EmuDrive N8).
 - En la consola y en EmuDrive: *Akumajou Densetsu* (VRC6), *Gimmick!* (5B), *Super Mario Bros. 3*, `db_mmc5`,

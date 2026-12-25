@@ -3863,6 +3863,17 @@ GG_ON[0] = False
 # ------------------------------------------------------------------ reproductor NSF: el banco del idioma del menú
 NSF_1 = b'NESM\x1a\x01\x01\x01' + bytes([0x00, 0x80, 0x00, 0x80, 0x03, 0x80]) + b'PRUEBA'.ljust(96, b'\0') + bytes([0x1A, 0x41]) \
     + bytes(8) + bytes([0x20, 0x4E]) + bytes(6) + bytes([0x4C, 0x00, 0x80, 0x60]) + bytes(range(200))
+# NSFe: los mismos datos en bloques. Con DATA en medio de un sector y cadenas largas; con los nombres detrás de DATA y sin
+# duraciones; y sin DATA (no vale)
+def bloque(n, d): return len(d).to_bytes(4, 'little') + n + d
+NSFE_D = bytes((7 * i + (i >> 8)) & 0xFF for i in range(70000))
+NSFE_I = bloque(b'INFO', bytes([0x23, 0x91, 0x34, 0x92, 0x45, 0x93, 0x00, 0x11, 3, 1]))
+NSFE_T = b''.join(x.to_bytes(4, 'little') for x in (90500, 5000, 0xFFFFFFFF))
+NSFE_L = b'Uno\0Dos y medio\0Tres\0'
+NSFE_1 = b'NSFE' + NSFE_I + bloque(b'BANK', bytes(range(8))) + bloque(b'zzzz', b'x' * 700) + bloque(b'auth', b'T' * 40 + b'\0Autor\0\xa9 2026\0Yo\0') \
+    + bloque(b'time', NSFE_T) + bloque(b'tlbl', NSFE_L) + bloque(b'DATA', NSFE_D) + bloque(b'NEND', b'')
+NSFE_2 = b'NSFE' + NSFE_I + bloque(b'DATA', NSFE_D[:512 - 26]) + bloque(b'tlbl', NSFE_L) + bloque(b'NEND', b'')
+NSFE_3 = b'NSFE' + NSFE_I + bloque(b'tlbl', NSFE_L) + bloque(b'NEND', b'')
 nsfplay = (pathlib.Path(RUTA_OS).parent / 'NSFPLAY.BIN').read_bytes()
 def imagen_nsf():
     img = t / 'nsf.img'
@@ -3870,13 +3881,13 @@ def imagen_nsf():
     dest = f'{img}@@{8192 * 512}'
     mapr = bytearray(maprout)
     mapr[31] = 107                                        # (el NSF se lanza como mapper 31)
-    for n, datos in (('EDFC/NSFPLAY.BIN', nsfplay), ('EDFC/MAPROUT.BIN', bytes(mapr)), ('EDFC/MAPS/107.RBF', rbf100), ('MUSICA.NSF', NSF_1)):
+    for n, datos in (('EDFC/NSFPLAY.BIN', nsfplay), ('EDFC/MAPROUT.BIN', bytes(mapr)), ('EDFC/MAPS/107.RBF', rbf100), ('MUSICA.NSF', NSF_1), ('MUSICB.NSF', NSFE_1), ('MUSICC.NSF', NSFE_2), ('MUSICD.NSF', NSFE_3)):
         f = t / 'tmp.bin'
         f.write_bytes(datos)
         subprocess.run(['mcopy', '-o', '-i', dest, str(f), f'::{n}'], check=True)
     return img
 img_nsf = imagen_nsf()
-comprobar(len(nsfplay) == 1024 + 7 * 8192 and len({nsfplay[1024 + 8192 * i:][:8192] for i in range(7)}) == 7,
+comprobar(len(nsfplay) == 2048 + 7 * 8192 and len({nsfplay[2048 + 8192 * i:][:8192] for i in range(7)}) == 7,
           f'NSFPLAY.BIN: el lanzador y siete bancos distintos ({len(nsfplay)} bytes)')
 for n, idioma in enumerate(IDIOMAS):
     m, _ = arrancar(img_nsf, diag=False, idioma=n)
@@ -3884,10 +3895,28 @@ for n, idioma in enumerate(IDIOMAS):
     ir_a_nombre(m, visto('MUSICA.NSF'))
     ok = lanzar(m)
     b_ = bytes(m.prgrom[0x7E000:0x80000])
-    e_ = nsfplay[1024 + 8192 * n:][:8192]
+    e_ = nsfplay[2048 + 8192 * n:][:8192]
     dif = [k for k in range(8192) if b_[k] != e_[k]]
     # (la cabecera del NSF va a $FE80 y los datos del lanzador detrás: 0x1E80 en adelante)
     comprobar(ok and len(b_) == 8192 and all(k >= 0x1E80 for k in dif), f'NSF ({idioma}): los bancos 126 y 127 son los de su idioma ({ok}, {len(dif)} bytes de otro sitio, {[hex(k) for k in dif[:3]]})')
+
+for nombre_, datos_, tiempos_, titulo_, bancos_ in (('MUSICB.NSF', NSFE_D, NSFE_T, b'T' * 31, bytes(range(8))), ('MUSICC.NSF', NSFE_D[:512 - 26], b'', b'', bytes(8))):
+    m, _ = arrancar(img_nsf, diag=False, idioma=1)
+    m.correr(PASOS, nmi_cada=9000)
+    ir_a_nombre(m, visto(nombre_))
+    ok = lanzar(m)
+    p_ = bytes(m.prgrom); c_ = p_[0x7FE80:0x7FF00]
+    comprobar(ok and p_[0x123:0x123 + len(datos_)] == datos_, f'NSFe {nombre_}: los datos, desde carga & $FFF')
+    comprobar(c_[:5] == b'NESM\x1a' and c_[5] == 0 and c_[6:8] == bytes([3, 2]) and c_[8:14] == bytes([0x23, 0x91, 0x34, 0x92, 0x45, 0x93]) and c_[0x7B] == 0x11
+              and c_[0x70:0x78] == bancos_, f'NSFe {nombre_}: la cabecera para el reproductor ({c_[:16].hex()} {c_[0x70:0x7C].hex()})')
+    comprobar(c_[0x0E:0x2E].rstrip(b'\0') == titulo_ and (not titulo_ or (c_[0x2E:0x4E].rstrip(b'\0') == b'Autor' and c_[0x4E:0x6E].rstrip(b'\0') == b' 2026')),
+              f'NSFe {nombre_}: título, autor y derechos ({c_[0x0E:0x6E]})')
+    comprobar(p_[0x7D000:0x7D400] == tiempos_ + b'\xff' * (1024 - len(tiempos_)) and p_[0x7D400:0x7E000] == NSFE_L + bytes(3072 - len(NSFE_L)),
+              f'NSFe {nombre_}: duraciones y nombres en el banco 125')
+m, _ = arrancar(img_nsf, diag=False, idioma=1)
+m.correr(PASOS, nmi_cada=9000)
+ir_a_nombre(m, visto('MUSICD.NSF'))
+comprobar(not lanzar(m), 'NSFe sin DATA: no se lanza')
 
 # ------------------------------------------------------------------ NES 2.0: mappers 256-767 y submapper (reg 141)
 # MAPROUT.BIN de 1 KiB: el sector 1 tiene los RBF de los mappers 256-767 (índice = mapper - 256). El de 512 bytes (el de

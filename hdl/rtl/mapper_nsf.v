@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 // mapper_nsf.v — Reproductor NSF con chips de sonido de expansión (107.RBF; con VRC7 = 1, 108.RBF; con FDS = 1,
-// 109.RBF).
+// 109.RBF; con MULTI = 1, 124.RBF).
 // GPL-3.0-or-later.
 //
 // Es el mapper 31 del reproductor (bancos de 4 KiB elegidos en $5FF8-$5FFF, PRG-RAM de 8 KiB en $6000, CHR-RAM)
@@ -51,7 +51,17 @@
 //   $4040-$408A  el sonido del FDS ($4040-$407F la onda); sus lecturas no llegan a la CPU en el N8 de NES
 //   $583E        (lectura) nivel 0-3 del canal del FDS: la ganancia de la envolvente de volumen (0 con la onda parada)
 // Salida: el nivel del FDS (0-63) x 16, como mapper_fds.v; el top le aplica la ganancia del FDS.
-module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
+//
+// Con el parámetro MULTI = 1 (124.RBF, mapper_nsf_multi.v) suenan a la vez los seis chips: VRC6, VRC7, FDS, MMC5, N163 y
+// 5B. El OS lo carga con los NSF que usan varios chips y no caben en el 107. Los bits de cfg son los del 107; el FDS y el
+// VRC7 están siempre encendidos (sin escrituras, callados). Para que quepan, el FDS (snd_fds_m.v) y el VRC7
+// (vrc7_fm_m.v) guardan su estado en bloques M4K y la mezcla usa un solo multiplicador: suenan igual que en el 109 y el
+// 108. Cada chip escucha solo sus direcciones exactas ($9000-$9003 no es $9010). La memoria es la del 107: $8000-$FFFF
+// solo se lee y $6000-$7FFF es la PRG-RAM; con el FDS y otro chip a la vez, $9000-$BFFF serían a la vez RAM y registros,
+// así que el driver de FamiTracker no escribe en su memoria. No hay $5FF6/$5FF7.
+// Mezcla: cada chip con la ganancia de su juego x 1 (con seis chips no hay sitio para el volumen entero) sobre un reposo
+// de 328; ver docs/reproductor-nsf.md.
+module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0, parameter MULTI = 0) (
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -80,7 +90,7 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
     output wire [7:0]  cpu_doe,
     output wire [9:0]  snd
 );
-    localparam EXP = !VRC7 && !FDS;                                               // el 107: los cuatro chips
+    localparam EXP = !VRC7 && !FDS;                                               // el 107 (y el 124): los cuatro chips
     wire e_vrc6 = EXP && cfg[2], e_mmc5 = EXP && cfg[4], e_n163 = EXP && cfg[5], e_5b = EXP && cfg[6];
 
     // ---------------------------------------------------------------- bancos ($5FF8-$5FFF) y multiplicador
@@ -138,23 +148,35 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
     wire [9:0] s_mmc5; wire [7:0] do_mmc5, doe_mmc5;
     wire [9:0] s_n163; wire [7:0] do_n163; wire doe_n163;
     wire [7:0] act_n163; wire [15:0] niv_n163;
+    wire signed [11:0] fm12;                                                      // el VRC7 del 124 (muestra / 16)
     wire [9:0] s_fm; wire [5:0] act_fm; wire [11:0] niv_fm;
     wire [5:0] s_fds, gan_fds;
     generate if (FDS) begin : fds
     assign s_vrc6 = 6'd0; assign s_5b = 10'd0; assign s_mmc5 = 10'd0; assign do_mmc5 = 8'd0; assign doe_mmc5 = 8'd0;
     assign s_n163 = 10'd0; assign do_n163 = 8'd0; assign doe_n163 = 1'b0; assign act_n163 = 8'd0; assign niv_n163 = 16'd0;
-    assign s_fm = 10'd512; assign act_fm = 6'd0; assign niv_fm = 12'd0;
+    assign s_fm = 10'd512; assign act_fm = 6'd0; assign niv_fm = 12'd0; assign fm12 = 12'sd0;
     // como en mapper_fds.v, pero sin $4023: escrituras en $4040-$40FF
     wire [5:0] lee_fds;
     snd_fds sfd (.m2(m2), .rst(rst), .wr(!cpu_rw && romsel_n && cpu_a[14:8] == 7'h40 && cpu_a[7:6] != 2'b00),
                  .a(cpu_a[7:0]), .d(cpu_d), .out(s_fds), .lee(lee_fds), .gan(gan_fds), .pausa(1'b0),
                  .ss_v_gan(), .ss_m_gan(), .ss_m_pos(), .ss_cont(), .ss_onda(), .ss_tabla(), .ss_env());
     end else if (!VRC7) begin : exp
-    assign s_fds = 6'd0; assign gan_fds = 6'd0;
-    snd_vrc6 sv6 (.m2(m2), .rst(rst), .wr(e_vrc6 && rom_wr), .page(cpu_a[14:12]), .r(cpu_a[1:0]), .d(cpu_d),
+    // Con todos los chips a la vez cada uno solo escucha sus direcciones exactas: si no, el $9010 del VRC7 le llegaría al VRC6
+    // ($9000) y el $F800 del N163 al 5B ($E000).
+    wire exacta  = !MULTI || cpu_a[12:0] == 13'd0;
+    wire exacta6 = !MULTI || cpu_a[11:2] == 10'd0;
+    snd_vrc6 sv6 (.m2(m2), .rst(rst), .wr(e_vrc6 && rom_wr && exacta6), .page(cpu_a[14:12]), .r(cpu_a[1:0]), .d(cpu_d),
                   .out(s_vrc6));
+    if (MULTI) begin : todos                                                     // y el FDS y el VRC7, siempre encendidos
+        snd_fds_m sfd (.clk(clk), .m2(m2), .rst(rst), .wr(!cpu_rw && romsel_n && cpu_a[14:8] == 7'h40 && cpu_a[7:6] != 2'b00),
+                       .a(cpu_a[7:0]), .d(cpu_d), .out(s_fds), .gan(gan_fds));
+        nsf_vrc7 fm (.clk(clk), .m2(m2), .rst(rst), .wr(rom_wr && cpu_a[14:6] == 9'h040 && cpu_a[4:0] == 5'h10), .dato(cpu_a[5]),
+                     .d(cpu_d), .fm(fm12), .act(act_fm), .niv(niv_fm));
+    end else begin : solo_exp
+        assign s_fds = 6'd0; assign gan_fds = 6'd0; assign fm12 = 12'sd0; assign act_fm = 6'd0; assign niv_fm = 12'd0;
+    end
     snd_5b s5b (.clk(clk), .m2(m2), .rst(rst),
-                .wr_sel(e_5b && rom_wr && cpu_a[14:13] == 2'd2), .wr_dat(e_5b && rom_wr && cpu_a[14:13] == 2'd3),
+                .wr_sel(e_5b && rom_wr && cpu_a[14:13] == 2'd2 && exacta), .wr_dat(e_5b && rom_wr && cpu_a[14:13] == 2'd3 && exacta),
                 .d(cpu_d), .out(s_5b));
     wire irq_mmc5;
     snd_mmc5 sm5 (.cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(romsel_n), .cpu_rw(cpu_rw || !e_mmc5), .m2(m2),
@@ -162,11 +184,11 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
                   .pausa(1'b0), .ss_pcm(), .ss_suena());
     snd_n163 sn1 (.clk(clk), .m2(m2), .rst(rst), .en(e_n163), .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(romsel_n),
                   .cpu_rw(cpu_rw), .snd(s_n163), .cpu_dout(do_n163), .cpu_doe(doe_n163), .act(act_n163), .niv(niv_n163));
-    assign s_fm = 10'd512; assign act_fm = 6'd0; assign niv_fm = 12'd0;
+    assign s_fm = 10'd512;
     end else begin : fm
     assign s_vrc6 = 6'd0; assign s_5b = 10'd0; assign s_mmc5 = 10'd0; assign do_mmc5 = 8'd0; assign doe_mmc5 = 8'd0;
     assign s_n163 = 10'd0; assign do_n163 = 8'd0; assign doe_n163 = 1'b0; assign act_n163 = 8'd0; assign niv_n163 = 16'd0;
-    assign s_fds = 6'd0; assign gan_fds = 6'd0;
+    assign s_fds = 6'd0; assign gan_fds = 6'd0; assign fm12 = 12'sd0;
     // VRC7 (como mapper_vrc7.v): puerto y divisor de muestra en el dominio M2, pasados a clk con conmutadores
     // sincronizados; vrc7_fm encola las escrituras (8) y las aplica entre muestras.
     wire fm_port = rom_wr && cpu_a[14:12] == 3'd1 && cpu_a[4];                    // $9010 / $9030
@@ -228,7 +250,7 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
             b5sel <= 0; b5mix <= 6'h3F; b5v0 <= 0; b5v1 <= 0; b5v2 <= 0;
             m5c0 <= 0; m5c1 <= 0; m5en <= 0; m5pcm <= 0;
         end else begin
-            if (e_vrc6 && rom_wr) case ({cpu_a[14:12], cpu_a[1:0]})
+            if (e_vrc6 && rom_wr && (!MULTI || cpu_a[11:2] == 10'd0)) case ({cpu_a[14:12], cpu_a[1:0]})
                 5'b001_00: v6v1 <= cpu_d[3:0];
                 5'b001_10: v6e[0] <= cpu_d[7];
                 5'b001_11: v6h <= cpu_d[0];
@@ -238,8 +260,8 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
                 5'b011_10: v6e[2] <= cpu_d[7];
                 default: ;
             endcase
-            if (e_5b && rom_wr && cpu_a[14:13] == 2'd2) b5sel <= cpu_d[3:0];
-            if (e_5b && rom_wr && cpu_a[14:13] == 2'd3) case (b5sel)
+            if (e_5b && rom_wr && cpu_a[14:13] == 2'd2 && (!MULTI || cpu_a[12:0] == 13'd0)) b5sel <= cpu_d[3:0];
+            if (e_5b && rom_wr && cpu_a[14:13] == 2'd3 && (!MULTI || cpu_a[12:0] == 13'd0)) case (b5sel)
                 4'd7: b5mix <= cpu_d[5:0];
                 4'd8: b5v0 <= cpu_d[4:0];
                 4'd9: b5v1 <= cpu_d[4:0];
@@ -298,28 +320,55 @@ module mapper_nsf #(parameter VRC7 = 0, parameter FDS = 0) (
     wire [7:0] d_act = (cpu_a[1:0] == 2'd0) ? act0 : (cpu_a[1:0] == 2'd1) ? {7'd0, e_mmc5 && m5pcm} :
                        (cpu_a[1:0] == 2'd2) ? act_n163 : {2'd0, act_fm};
 
-    // mezcla (dominio clk, registrada; los niveles cambian con M2)
     reg  [9:0] mix = 10'd0;
+    generate if (MULTI) begin : mezcla6
+    // 124.RBF: los seis chips, uno por ciclo de clk con un solo multiplicador (una vuelta cada 8 ciclos)
+    reg  [2:0] paso = 3'd0;
+    reg signed [11:0] ma = 0; reg [9:0] mb = 0;
+    reg signed [22:0] mp = 0;
+    reg signed [23:0] suma = 0;
+    wire signed [15:0] niv6 = suma[23:8];
+    always @(posedge clk) begin
+        paso <= paso + 3'd1;
+        case (paso)
+            3'd0: begin ma <= e_vrc6 ? $signed({3'b000, s_vrc6, 3'b000}) : 12'sd0; mb <= 10'd339; end
+            3'd1: begin ma <= e_5b   ? $signed({2'b00, s_5b})   : 12'sd0;          mb <= 10'd537; end
+            3'd2: begin ma <= e_mmc5 ? $signed({2'b00, s_mmc5}) : 12'sd0;          mb <= 10'd760; end
+            3'd3: begin ma <= e_n163 ? $signed({2'b00, s_n163}) - 12'sd240 : 12'sd0; mb <= 10'd341; end
+            3'd4: begin ma <= $signed({6'd0, s_fds});                              mb <= 10'd688; end
+            3'd5: begin ma <= fm12;                                                mb <= 10'd547; end
+            default: begin ma <= 12'sd0; end
+        endcase
+        mp <= ma * $signed({1'b0, mb});
+        // (el producto del paso k está en mp en el k + 2; en el 1 acaba la vuelta anterior: el reposo y a empezar)
+        if (paso == 3'd1) begin
+            suma <= 24'sd83968;
+            mix  <= (niv6 < 0) ? 10'd0 : (niv6 > 16'sd1023) ? 10'd1023 : niv6[9:0];
+        end else suma <= suma + mp;
+    end
+    end else begin : mezcla4
+    // mezcla (dominio clk, registrada; los niveles cambian con M2)
     wire signed [21:0] t_vrc6 = $signed({1'b0, s_vrc6, 3'b000}) * 22'sd339;
-    wire signed [21:0] t_5b   = $signed({1'b0, s_5b})   * 22'sd537;
+    wire signed [21:0] t_5b   = $signed({1'b0, s_5b}) * 22'sd537;
     wire signed [21:0] t_mmc5 = $signed({1'b0, s_mmc5}) * 22'sd760;
-    wire signed [21:0] t_n163 = ($signed({1'b0, s_n163}) - 22'sd240) * 22'sd341 + 22'sd131072;   // + 512 x 256
+    wire signed [21:0] t_n163 = ($signed({1'b0, s_n163}) - 22'sd240) * 22'sd341 + 22'sd131072;                     // + 512 x 256
     // dos etapas (productos y suma) para que la mezcla no sea un camino largo a 50 MHz
     reg signed [21:0] p_vrc6 = 0, p_5b = 0, p_mmc5 = 0, p_n163 = 0;
     always @(posedge clk) begin
         p_vrc6 <= e_vrc6 ? t_vrc6 : 22'sd0;
-        p_5b   <= e_5b   ? t_5b   : 22'sd0;
+        p_5b   <= e_5b ? t_5b : 22'sd0;
         p_mmc5 <= e_mmc5 ? t_mmc5 : 22'sd0;
         p_n163 <= e_n163 ? t_n163 : 22'sd0;
     end
     wire signed [21:0] t_sum  = p_vrc6 + p_5b + p_mmc5 + p_n163;
     wire signed [13:0] t_niv  = t_sum >>> 8;
     always @(posedge clk) mix <= (t_niv < 0) ? 10'd0 : (t_niv > 14'sd1023) ? 10'd1023 : t_niv[9:0];
+    end endgenerate
     // el silencio de la pausa (dos registros: `mudo` cambia con M2): el nivel sin ningún canal sonando, para que
     // no haya salto al seguir; el N163 en reposo (240) da 512 en la mezcla, como el VRC7 (512 + 0 / 16)
     reg  [1:0] mudo_s = 2'b00;
     always @(posedge clk) mudo_s <= {mudo_s[0], mudo};
-    wire [9:0] reposo = FDS ? 10'd0 : (VRC7 || e_n163) ? 10'd512 : 10'd0;
+    wire [9:0] reposo = FDS ? 10'd0 : MULTI ? 10'd328 : (VRC7 || e_n163) ? 10'd512 : 10'd0;
     wire [9:0] salida = FDS ? {s_fds, 4'b0000} : VRC7 ? s_fm : mix;
     assign snd = mudo_s[1] ? reposo : salida;
 

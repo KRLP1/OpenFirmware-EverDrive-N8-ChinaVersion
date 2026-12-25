@@ -1794,12 +1794,18 @@ info_de_ent:
 @fin:   rts
 
 ; Un NSF: su título (el de la cabecera; las demás comprobaciones, al lanzarlo).
+; Un NSFe lo lleva en un bloque que puede estar en cualquier sitio: «NSFE».
 info_nsf:
-        lda     #<(sector + $0E)
-        sta     src
-        lda     #>(sector + $0E)
-        sta     src+1
         ldy     #0
+        lda     #<(sector + $0E)
+        ldx     sector+3
+        cpx     #'E'
+        bne     :+
+        sty     sector+4                ; (detrás de las cuatro letras)
+        lda     #<sector
+:       sta     src
+        lda     #>sector
+        sta     src+1
         jmp     copia_src
 
 ; «Disco FDS  2 caras  SMB r0» (el código y la revisión del bloque 1, si el código son letras o cifras).

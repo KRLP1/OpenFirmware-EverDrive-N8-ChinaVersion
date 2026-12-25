@@ -11,8 +11,9 @@
 ; suenan con él y nsf_volv = el volumen del primero. El RBF es el 108 (el reproductor con el VRC7, siempre encendido:
 ; l_cfg = 0) si el NSF declara el VRC7 y ningún otro chip; si no, el 107 (VRC6, MMC5, N163 y 5B; mapper_nsf.v los lee
 ; en el reg 134: bits 2, 4, 5 y 6; volumen del primero de VRC6, 5B, N163, MMC5), y un VRC7 junto a otros no suena.
-; Con el FDS, el 109 (el reproductor con el FDS, siempre encendido: l_cfg = 0; volumen el del FDS), y los otros chips
-; que declare no suenan.
+; Con el FDS solo, el 109 (el reproductor con el FDS, siempre encendido: l_cfg = 0; volumen el del FDS); con el FDS y
+; alguno de VRC6, MMC5 y N163, el 124 (los cuatro a la vez, con la memoria y los bits del 107; el FDS, siempre
+; encendido), y un VRC7 o un 5B que también declare no suenan.
 ; nsf_carga: con el 107.RBF o el 108.RBF ya en el FPGA (modo OS), copia a la SRAM PRG el reproductor (8 KiB, a los bancos
 ; 126, la fuente desde 0x7E100, y 127 = 0x7F000), la cabecera del NSF (a 0x7FE80, donde el reproductor la lee), en 0x7FF00 los chips que suenan (el
 ; reproductor los prepara y los enseña) y los datos del NSF desde 0x00000 + (dirección de carga & $FFF).
@@ -35,10 +36,11 @@
         .include "os.inc"
 
         .import sector, arch_ini, arch_reabrir, arch_leer, arch_avanzar, arch_abrir, dir_buscar, fat_error
+        .importzp E_FIN
         .import abrir_edfc, n_nsfplay, r_ini, l_prg16, l_chr8, l_cfg, pt_eep_tam, vol_reg, idioma_cargado
         .importzp nombre, l_mapper, l_nsf, nsf_volv, ns_atam, ns_e
 
-NSFOVL_SEC = 2                  ; sectores de este trozo (nsf.s; n8os.cfg: NSFO mide NSFOVL_SEC * 512)
+NSFOVL_SEC = 4                  ; sectores de este trozo (nsf.s; n8os.cfg: NSFO mide NSFOVL_SEC * 512)
 REG_PRG = 128                   ; banco de 2 KiB de la SRAM PRG en $4800-$4FFF
 VENTANA = $4800
 CABV = VENTANA + $680            ; la cabecera del NSF en la ventana del banco 0x7F800 (0x7FE80)
@@ -64,26 +66,24 @@ ns_tam0: .res 3                 ; bytes de datos del NSF (ns_tam se gasta al cop
         jmp     carga
 
 ; ---- nsf_prep: el NSF otra vez desde el principio (la cabecera a `sector`) y las comprobaciones
-prep:   ldx     #3
-@r:     lda     r_ini,x
-        sta     arch_ini,x
-        dex
-        bpl     @r
-        jsr     arch_reabrir
-        jsr     arch_leer
+prep:   lda     #0
+        sta     e_guarda
+        jsr     cabeza                  ; la cabecera (la del NSF, o una igual hecha con los bloques del NSFe) a `cab`
         bcc     :+
-        jmp     @sd
-:       lda     sector+6                ; pistas
+        tax
         beq     @mal1
-        lda     sector+$7B              ; chips de expansión
+        jmp     @sd
+:       lda     cab+6                ; pistas
+        beq     @mal1
+        lda     cab+$7B              ; chips de expansión
         sta     ns_chip
         jsr     chips
         lda     #0
         sta     ns_nb
-        lda     sector+9                ; carga en $8000-$FFFF (con el FDS, $6000-$FFFF)
+        lda     cab+9                ; carga en $8000-$FFFF (con el FDS, $6000-$FFFF)
         and     #$0F
         sta     ns_ofs
-        lda     sector+9
+        lda     cab+9
         bmi     @c_ok
         ldx     ns_k
         cpx     #109
@@ -96,37 +96,28 @@ prep:   ldx     #3
         bne     :+
         ldx     #7
         lda     #0
-@bs:    ora     sector+$70,x
+@bs:    ora     cab+$70,x
         dex
         bpl     @bs
         tax
         bne     :+
-        lda     sector+9
+        lda     cab+9
         sec
         sbc     #$60
         sta     ns_ofs
-:       sec                             ; datos = tamaño - 128
-        lda     ns_atam
-        sbc     #128
-        sta     ns_tam
-        lda     ns_atam+1
-        sbc     #0
-        sta     ns_tam+1
-        lda     ns_atam+2
-        sbc     #0
-        sta     ns_tam+2
-        lda     ns_atam+3
-        sbc     #0
-        bcc     @mal                    ; menos de 128 bytes
-        bne     @grande
+:       lda     d_tam+3
+        beq     :+
+        jmp     @grande
+:
         ldx     #2
-:       lda     ns_tam,x
+:       lda     d_tam,x
+        sta     ns_tam,x
         sta     ns_tam0,x
         dex
         bpl     :-
         clc                             ; fin = datos + desplazamiento: hasta 0x7E000 (FDS: 0x3D000)
         lda     ns_tam
-        adc     sector+8
+        adc     cab+8
         lda     ns_ofs
         adc     ns_tam+1
         tax
@@ -138,6 +129,10 @@ prep:   ldx     #3
         cmp     #$07
         bcc     @vale
         bne     @grande
+        cpx     #$D0                    ; (0x7D000 en un NSFe: el banco 125 lleva los nombres y las duraciones)
+        bcc     @vale
+        lda     cab+5                   ; (la versión: 0 = NSFe)
+        beq     @grande
         cpx     #$E0                    ; (0x7E000: los bancos 126 y 127 son del reproductor)
         bcs     @grande
         bcc     @vale
@@ -242,13 +237,9 @@ carga:
         dec     ns_k
         bne     @s
         ; ---- el NSF desde el principio: la cabecera a $FE80 del reproductor
-        ldx     #3
-@r:     lda     r_ini,x
-        sta     arch_ini,x
-        dex
-        bpl     @r
-        jsr     arch_reabrir
-        jsr     arch_leer
+        lda     #1                      ; (y, en un NSFe, los nombres y las duraciones al banco 125)
+        sta     e_guarda
+        jsr     cabeza
         bcc     :+
         jmp     @sd
 :
@@ -258,9 +249,9 @@ carga:
         sta     ns_dst
         lda     #>(VENTANA + $680)
         sta     ns_dst+1
-        lda     #<sector
+        lda     #<cab
         sta     ns_src
-        lda     #>sector
+        lda     #>cab
         sta     ns_src+1
         lda     #128
         sta     ns_n
@@ -276,16 +267,19 @@ carga:
 :       cpx     #109
         bne     :+
         lda     #$04                    ; 109: el FDS
+:       cpx     #124
+        bne     :+
+        lda     #$3F                    ; 124: todos
 :       and     ns_chip
         ldy     #0
         sta     (ns_dst),y              ; (ns_dst = la ventana + $700, justo detrás de la cabecera)
         ; ---- la cabecera para el reproductor: $7C, $7D, $6E/$6F y, con el FDS sin bancos, la carga
         ; $7E/$7F = la velocidad de PLAY NTSC ($6E/$6F, µs) en unidades de 2 µs; 8320 (un fotograma) si es 0 o está
         ; a ±1,5 % de 60 Hz (16417-16917 µs = 8208-8458 = $2010-$210A), como el 16666 de casi todos
-        lda     sector+$6F
+        lda     cab+$6F
         lsr
         tay
-        lda     sector+$6E
+        lda     cab+$6E
         ror
         tax
         cpy     #$20
@@ -313,9 +307,9 @@ carga:
         cmp     #0
         beq     @c7c
         ldx     #$60
-        lda     sector+$76
+        lda     cab+$76
         sta     CABV + $6E
-        lda     sector+$77
+        lda     cab+$77
         sta     CABV + $6F
         lda     ns_ofs
         cmp     #$10
@@ -379,13 +373,22 @@ ceros:  jsr     ventana_ini
 ; datos: los datos del NSF desde el banco A de 2 KiB + el desplazamiento (el archivo otra vez desde el principio).
 ; Acarreo = 1 si falla la SD.
 datos:  sta     ns_base
-        ldx     #3
-@r:     lda     r_ini,x
-        sta     arch_ini,x
-        dex
-        bpl     @r
-        jsr     arch_reabrir
-        jsr     arch_leer
+        jsr     abre_nsf
+        lda     d_sec                   ; los sectores de delante (NSFe: los datos pueden estar en cualquier sitio)
+        sta     e_sec
+        lda     d_sec+1
+        sta     e_sec+1
+@as:    lda     e_sec
+        ora     e_sec+1
+        beq     @al
+        jsr     arch_avanzar
+        bcs     @f
+        lda     e_sec
+        bne     :+
+        dec     e_sec+1
+:       dec     e_sec
+        jmp     @as
+@al:    jsr     arch_leer
         bcs     @f
         ldx     #2
 :       lda     ns_tam0,x
@@ -403,15 +406,21 @@ datos:  sta     ns_base
         and     #$07
         ora     #>VENTANA
         sta     ns_dst+1
-        lda     sector+8
+        lda     cab+8
         sta     ns_dst
-        lda     #<(sector + 128)
+        clc                             ; del primer sector, desde d_ofs
+        lda     #<sector
+        adc     d_ofs
         sta     ns_src
-        lda     #>(sector + 128)
+        lda     #>sector
+        adc     d_ofs+1
         sta     ns_src+1
-        lda     #<384
+        sec
+        lda     #<512
+        sbc     d_ofs
         sta     ns_n
-        lda     #>384
+        lda     #>512
+        sbc     d_ofs+1
         sta     ns_n+1
         jsr     trozo
 @sig:   lda     ns_tam
@@ -428,19 +437,24 @@ datos:  sta     ns_base
 @f:     rts
 
 ; nsf_cfg y nsf_vol desde ns_chip. Bits de la cabecera: 0 VRC6, 1 VRC7, 2 FDS, 3 MMC5, 4 N163, 5 5B. Volumen: el
-; primero en este orden: VRC6, 5B, N163, MMC5 (sitios 1, 3, 4 y 5 de vol_reg). Y l_nsf = el RBF: el 109 si declara
-; el FDS (nsf_cfg = 0, volumen el del FDS: sitio 0); si no, el 108 si el único chip es el VRC7 (nsf_cfg = 0, volumen
+; primero en este orden: VRC6, 5B, N163, MMC5 (sitios 1, 3, 4 y 5 de vol_reg). Y l_nsf = el RBF: el 124 si declara
+; el FDS y VRC6, MMC5 o N163 (nsf_cfg y volumen los de esos chips); el 109 si declara el FDS (nsf_cfg = 0, volumen el del FDS: sitio 0); si no, el 108 si el único chip es el VRC7 (nsf_cfg = 0, volumen
 ; el del VRC7: sitio 2); si no, el 107. Lo deja en ns_k: prep lo pasa a l_nsf
 ; solo si el NSF vale.
 chips:  ldx     #107
         lda     ns_chip
         and     #$3F                    ; VRC6, VRC7, FDS, MMC5, N163 y 5B
-        cmp     #$02
+        cmp     #$02                    ; el VRC7 solo, el 108; el FDS solo, el 109
         bne     :+
-        ldx     #108
-:       and     #$04                    ; con el FDS, el 109
-        beq     :+
+        inx
+:       cmp     #$04
+        bne     :+
         ldx     #109
+:       cpx     #107
+        bne     :+
+        and     #$06                    ; el VRC7 o el FDS con otros: el 124, con los seis
+        beq     :+
+        ldx     #124
 :       stx     ns_k
         lda     #0
         sta     nsf_cfg
@@ -489,16 +503,9 @@ pon_ventana:
 
 ; Los 512 bytes de `sector` a la ventana (sector_entero), o hasta lo que quede del NSF (sector_entero_tam).
 sector_entero:
-        lda     #<sector
-        sta     ns_src
-        lda     #>sector
-        sta     ns_src+1
-        lda     #0
-        sta     ns_n
-        lda     #2
-        sta     ns_n+1
+        jsr     del_sector
         jmp     copiar
-sector_entero_tam:
+del_sector:
         lda     #<sector
         sta     ns_src
         lda     #>sector
@@ -507,6 +514,9 @@ sector_entero_tam:
         sta     ns_n
         lda     #2
         sta     ns_n+1
+        rts
+sector_entero_tam:
+        jsr     del_sector
         ; sigue en trozo
 ; ns_n = el mínimo de ns_n y ns_tam; ns_tam -= ns_n; copia.
 trozo:  lda     ns_tam+2
@@ -565,6 +575,436 @@ copiar: ldy     #0
         bne     @b
         rts
 
+
+; ---- La cabecera a `cab` y dónde están los datos (d_sec, d_ofs, d_tam). Acarreo = 1 si no se puede: A = 0 no es un NSF,
+; 1 falla la SD.
+; NSF: los 128 bytes del principio. NSFe: bloques [largo de 4 bytes][nombre de 4 letras][datos] en cualquier orden; de ellos
+; salen INFO, BANK, DATA, RATE y `auth`, y, con e_guarda = 1, `time` (duraciones, ms, 4 bytes por pista) al principio del
+; banco 125 (0x7D000, 1 KiB, $FF si no hay) y `tlbl` (los nombres, cada uno acabado en 0) detrás (3 KiB, ceros si no hay).
+; Los demás se saltan. La versión (cab+5) a 0 le dice al reproductor que es un NSFe.
+abre_nsf:
+        ldx     #3
+@r:     lda     r_ini,x
+        sta     arch_ini,x
+        dex
+        bpl     @r
+        jmp     arch_reabrir
+cabeza: jsr     abre_nsf
+        jsr     arch_leer
+        bcs     @sd
+        ldx     #3                      ; «NSFE»
+@f1:    lda     sector,x
+        cmp     f_nsfe,x
+        bne     @nsf
+        dex
+        bpl     @f1
+        jmp     nsfe
+@nsf:   ldx     #4                      ; «NESM» $1A
+@f2:    lda     sector,x
+        cmp     f_nsf,x
+        bne     @mal
+        dex
+        bpl     @f2
+        ldx     #127
+@c:     lda     sector,x
+        sta     cab,x
+        dex
+        bpl     @c
+        lda     cab+5                   ; (un NSF con la versión a 0 no es un NSFe)
+        bne     :+
+        inc     cab+5
+:       lda     #0
+        sta     d_sec
+        sta     d_sec+1
+        sta     d_ofs+1
+        lda     #128
+        sta     d_ofs
+        sec                             ; datos = tamaño - 128
+        lda     ns_atam
+        sbc     #128
+        sta     d_tam
+        lda     ns_atam+1
+        sbc     #0
+        sta     d_tam+1
+        lda     ns_atam+2
+        sbc     #0
+        sta     d_tam+2
+        lda     ns_atam+3
+        sbc     #0
+        sta     d_tam+3
+        bcc     @mal                    ; menos de 128 bytes
+        clc
+        rts
+@mal:   lda     #0
+        sec
+        rts
+@sd:    lda     #1
+        sec
+        rts
+
+nsfe:   ldx     #127                    ; la cabecera en blanco: una pista, la primera, NTSC a 60 Hz, sin bancos
+        lda     #0
+@z:     sta     cab,x
+        dex
+        bpl     @z
+        ldx     #4
+:       lda     f_nsf,x
+        sta     cab,x
+        dex
+        bpl     :-
+        lda     #0
+        sta     d_sec
+        sta     d_sec+1
+        sta     d_hay
+        sta     e_sec
+        sta     e_sec+1
+        sta     e_ofs+1
+        lda     #4
+        sta     e_ofs
+        lda     e_guarda
+        beq     nsfe_bl
+        lda     #$FA                    ; el banco 125: 1 KiB a $FF y 3 KiB a 0
+        jsr     ventana_ini
+        ldx     #$FF
+        ldy     #4
+        jsr     llena
+        ldx     #0
+        ldy     #12
+        jsr     llena
+nsfe_bl:
+        ldx     #0                      ; largo y nombre
+@h:     stx     e_x
+        lda     #$FF                    ; (sin límite de bloque)
+        sta     e_n+3
+        jsr     byte
+        bcc     :+
+        jmp     nsfe_fin                ; el archivo se acaba sin NEND: vale si estaba lo necesario
+:       ldx     e_x
+        sta     e_h,x
+        inx
+        cpx     #8
+        bne     @h
+        ldx     #3
+:       lda     e_h,x
+        sta     e_n,x
+        dex
+        bpl     :-
+        ldy     #0                      ; ¿cuál es?
+@b:     ldx     #0
+@l:     lda     bl_nom,y
+        beq     nsfe_sig                ; ninguno
+        cmp     e_h+4,x
+        bne     @o
+        iny
+        inx
+        cpx     #4
+        bne     @l
+        lda     bl_dir,y                ; (la dirección va detrás de las letras)
+        sta     ns_src
+        lda     bl_dir+1,y
+        sta     ns_src+1
+        jmp     (ns_src)
+@o:     iny                             ; el siguiente: 6 bytes cada uno
+        inx
+        cpx     #6
+        bne     @o
+        beq     @b
+nsfe_sig:
+        jsr     salta
+        bcs     @err
+        jmp     nsfe_bl
+@err:   lda     fat_error               ; fin del archivo a mitad de un salto: como el fin
+        cmp     #<E_FIN
+        beq     nsfe_fin
+        lda     #1
+        sec
+        rts
+nsfe_fin:
+        lda     #0
+        sta     fat_error
+        lda     d_hay                   ; hacen falta INFO y DATA
+        cmp     #3
+        bne     @mal
+        clc
+        rts
+@mal:   lda     #0
+        sec
+        rts
+
+; ---- los bloques. Acaban en nsfe_sig, que salta lo que quede.
+b_info: ldx     #0                      ; carga, INIT, PLAY (6 bytes), región, chips, pistas, la primera (0 = la primera)
+@i:     stx     e_x
+        jsr     byte
+        bcs     @f
+        ldx     e_x
+        ldy     info_a,x
+        sta     cab,y
+        inx
+        cpx     #10
+        bne     @i
+@f:     inc     cab+7                   ; en el NSF cuentan desde 1
+        lda     e_x
+        cmp     #7
+        bcc     @no
+        cmp     #8                      ; sin número de pistas: una
+        bcs     :+
+        lda     #1
+        sta     cab+6
+:       lda     d_hay
+        ora     #1
+        sta     d_hay
+@no:    jmp     nsfe_sig
+b_bank: ldx     #$70
+        ldy     #8
+        bne     a_cab
+b_rate: ldx     #$6E
+        ldy     #2
+a_cab:  sty     e_k                     ; Y bytes del bloque a cab+X
+@i:     stx     e_x
+        jsr     byte
+        bcs     @f
+        ldx     e_x
+        sta     cab,x
+        inx
+        dec     e_k
+        bne     @i
+@f:     jmp     nsfe_sig
+b_auth: ldx     #$0E                    ; título, autor y derechos: cadenas acabadas en 0, hasta 31 letras
+@s:     stx     e_y
+@i:     stx     e_x
+        jsr     byte
+        bcs     @f
+        ldx     e_x
+        cmp     #$A9                    ; «©»: la fuente del reproductor no lo lleva
+        beq     @i
+        cmp     #0
+        beq     @fin
+        sta     cab,x
+        inx
+        txa
+        sec
+        sbc     e_y
+        cmp     #32
+        bcc     @i
+        dex                             ; no cabe más: se lee sin guardar
+        lda     #0
+        sta     cab,x
+        beq     @i
+@fin:   lda     e_y
+        clc
+        adc     #32
+        tax
+        cpx     #$6E
+        bcc     @s
+@f:     jmp     nsfe_sig
+b_data: lda     e_sec                   ; dónde empieza y cuánto mide
+        sta     d_sec
+        lda     e_sec+1
+        sta     d_sec+1
+        lda     e_ofs
+        sta     d_ofs
+        lda     e_ofs+1
+        sta     d_ofs+1
+        cmp     #2                      ; justo al final de un sector: el siguiente
+        bcc     :+
+        lda     #0
+        sta     d_ofs+1
+        inc     d_sec
+        bne     :+
+        inc     d_sec+1
+:       ldx     #3
+:       lda     e_n,x
+        sta     d_tam,x
+        dex
+        bpl     :-
+        lda     d_hay
+        ora     #2
+        sta     d_hay
+        jmp     nsfe_sig
+b_time: lda     #0                      ; al banco 125: 1 KiB como mucho
+        ldy     #4
+        bne     a_125
+b_tlbl: lda     #4                      ; y detrás, 3 KiB menos uno (el 0 del final)
+        ldy     #12
+a_125:  ldx     e_guarda
+        beq     @f
+        sty     e_k                     ; páginas
+        pha
+        lda     #$FA
+        jsr     ventana_ini
+        pla
+        clc
+        adc     #>VENTANA
+        sta     ns_dst+1
+@i:     jsr     byte
+        bcs     @f
+        jsr     pon1
+        lda     ns_dst
+        cmp     #$FF                    ; (el último byte de cada página: ¿era la última?)
+        bne     @i
+        ldx     e_k
+        dex
+        beq     @f                      ; se queda el último sin escribir
+        stx     e_k
+        jsr     byte
+        bcs     @f
+        jsr     pon1
+        jmp     @i
+@f:     jmp     nsfe_sig
+b_nend: jmp     nsfe_fin
+
+; A = el siguiente byte del bloque (e_n = los que quedan). Acarreo = 1 si no quedan o falla la lectura. Conserva Y y no X.
+byte:   lda     e_n
+        ora     e_n+1
+        ora     e_n+2
+        ora     e_n+3
+        beq     @no
+        lda     e_ofs+1                 ; ¿el sector siguiente?
+        cmp     #2
+        bcc     @ya
+        jsr     otro_sec
+        bcs     @no
+@ya:    clc
+        lda     #<sector
+        adc     e_ofs
+        sta     ns_src
+        lda     #>sector
+        adc     e_ofs+1
+        sta     ns_src+1
+        inc     e_ofs
+        bne     :+
+        inc     e_ofs+1
+:       ldx     #0                      ; e_n - 1
+:       lda     e_n,x
+        bne     :+
+        dec     e_n,x
+        inx
+        bne     :-
+:       dec     e_n,x
+        ldx     #0
+        lda     (ns_src,x)
+        clc
+        rts
+@no:    sec
+        rts
+; El sector siguiente a `sector` (e_ofs = 0). Conserva Y.
+otro_sec:
+        tya
+        pha
+        jsr     avanza_sec
+        bcs     @f
+        jsr     arch_leer
+@f:     pla
+        tay
+        lda     #0
+        sta     e_ofs
+        sta     e_ofs+1
+        rts
+avanza_sec:
+        jsr     arch_avanzar
+        bcs     @f
+        inc     e_sec
+        bne     @f
+        inc     e_sec+1
+        clc
+@f:     rts
+; Se salta los e_n bytes que quedan del bloque. Acarreo = 1 si falla o se acaba el archivo.
+salta:  clc
+        lda     e_n
+        adc     e_ofs
+        sta     e_ofs
+        lda     e_n+1
+        adc     e_ofs+1
+        sta     e_n+1                   ; e_n+1..3 = la posición / 256
+        lda     e_n+2
+        adc     #0
+        sta     e_n+2
+        lda     e_n+3
+        adc     #0
+        sta     e_n+3
+        lda     e_n+1                   ; dentro del sector: 0 o 1; lo demás, sectores
+        and     #1
+        sta     e_ofs+1
+        lsr     e_n+3
+        ror     e_n+2
+        ror     e_n+1
+        lda     e_n+1
+        ora     e_n+2
+        ora     e_n+3
+        beq     @no                     ; el mismo sector
+@s:     jsr     avanza_sec
+        bcs     @f
+        lda     e_n+1
+        bne     @2
+        lda     e_n+2
+        bne     @1
+        dec     e_n+3
+@1:     dec     e_n+2
+@2:     dec     e_n+1
+        lda     e_n+1
+        ora     e_n+2
+        ora     e_n+3
+        bne     @s
+        jmp     arch_leer
+@no:    clc
+@f:     rts
+; Y páginas de la ventana (desde ns_dst, con ns_dst = 0) llenas de X.
+llena:  stx     e_y
+        sty     e_k
+@b:     lda     e_y
+        jsr     pon1
+        lda     ns_dst
+        bne     @b
+        dec     e_k
+        bne     @b
+        rts
+; A en (ns_dst), y al siguiente (con el paso al banco siguiente al final de la ventana).
+pon1:   ldy     #0
+        sta     (ns_dst),y
+        inc     ns_dst
+        bne     @f
+        inc     ns_dst+1
+        lda     ns_dst+1
+        cmp     #>(VENTANA + $800)
+        bne     @f
+        lda     #>VENTANA
+        sta     ns_dst+1
+        inc     ns_ban
+        lda     ns_ban
+        jsr     pon_ventana
+@f:     rts
+f_nsfe: .byte   "NSFE"
+f_nsf:  .byte   "NESM", $1A
+info_a: .byte   8, 9, 10, 11, 12, 13, $7A, $7B, 6, 7
+.macro  bloque_ n, d
+        .byte   n
+        .word   d
+.endmacro
+bl_nom: bloque_ "INFO", b_info
+        bloque_ "BANK", b_bank
+        bloque_ "DATA", b_data
+        bloque_ "RATE", b_rate
+        bloque_ "auth", b_auth
+        bloque_ "time", b_time
+        bloque_ "tlbl", b_tlbl
+        bloque_ "NEND", b_nend
+        .byte   0
+bl_dir = bl_nom
+
+; Variables: en la zona de trabajo, detrás del sitio de este trozo ($D600 + NSFOVL_SEC sectores)
+cab     = $E000                 ; 128 bytes: la cabecera
+d_sec   = $E080                 ; sector del archivo donde empiezan los datos (2 bytes)
+d_ofs   = $E082                 ; y byte en él (2)
+d_tam   = $E084                 ; cuántos son (4)
+d_hay   = $E088                 ; NSFe: bit 0 INFO, bit 1 DATA
+e_guarda = $E089                ; 1: `time` y `tlbl` al banco 125
+e_sec   = $E08A                 ; por dónde va la lectura: sector (2)
+e_ofs   = $E08C                 ; y byte (2; 512 = hay que pasar al siguiente)
+e_n     = $E08E                 ; bytes que quedan del bloque (4)
+e_h     = $E092                 ; largo y nombre del bloque (8)
+e_x     = $E09A
+e_y     = $E09B
+e_k     = $E09C
 
 ; (tablas) de menos a más prioridad para el volumen (el último que se encuentra manda): MMC5, N163, 5B, VRC6
 ch_bit:     .byte $08, $10, $20, $01

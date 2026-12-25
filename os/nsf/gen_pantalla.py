@@ -66,6 +66,7 @@ GRAF = {
     'vacioi':  [0xFF, 0x80, 0x80, 0x80, 0x80, 0x80, 0xFF, 0x00],
     'vaciom':  [0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00],
     'vaciod':  [0xFC, 0x04, 0x04, 0x04, 0x04, 0x04, 0xFC, 0x00],
+    'vacio1':  [0xFC, 0x84, 0x84, 0x84, 0x84, 0x84, 0xFC, 0x00],     # barra de un tile (más de 15 canales)
     'bloque':  [0x00, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x00],
     'arriba':  [0x10, 0x38, 0x38, 0x7C, 0x7C, 0xFE, 0x00, 0x00],
     'abajo':   [0x00, 0xFE, 0x7C, 0x7C, 0x38, 0x38, 0x10, 0x00],
@@ -113,6 +114,7 @@ for g in ('vacioi', 'vaciom'): tile(('G', g), True, g, 0)
 for g in ('lleno', 'llenod'): tile(('GR', g), True, g, 1)
 tile(('G', 'vaciod'), True, 'vaciod', 0)
 tile(('G', 'banda'), True, 'banda', 6)
+tile(('G', 'vacio1'), True, 'vacio1', 0)
 assert cod[('G', 'lleno')] % 8 == 0 and cod[('GR', 'lleno')] == cod[('G', 'lleno')] + 4 and cod[('GR', 'llenod')] == cod[('G', 'lleno')] + 5
 for d in '0123456789': cblanco(d)
 for nom in ('play', 'pausa', 'izq', 'der'):
@@ -121,6 +123,7 @@ for g in ('m_si', 'm_sd', 'm_ii', 'm_id', 'pleno'): tile(('G', g), True, g, 0)
 tile(('BW', 'bloque'), True, 'bloque', 2)
 tile(('BR', 'bloque'), True, 'bloque', 3)
 NEGRO = cblanco(' ')
+cblanco(':')                        # la duración de la pista (NSFe) en «Auto»
 
 # ---- textos: lista de trozos (estilo, texto): 'b' blanco, 'r' rojo, 'cb' / 'cr' en recuadro
 def cod_texto(trozos):
@@ -227,7 +230,7 @@ nombres = {('G', g): g for g in GRAF}
 for (k, c) in cod.items():
     if k[0] == 'G': L.append(f'T_{k[1].upper():<9} = ${c:02X}')
 L += [f'T_CIFRA   = ${cod[("BW", "0")]:02X}             ; cifras 0-9 en el recuadro (seguidas)',
-      f'T_NEGRO   = ${NEGRO:02X}', f'T_BLQ_V   = ${cod[("BW", "bloque")]:02X}', f'T_BLQ_G   = ${cod[("BR", "bloque")]:02X}',
+      f'T_NEGRO   = ${NEGRO:02X}', f'T_DOSP    = ${cod[("BW", ":")]:02X}', f'T_BLQ_V   = ${cod[("BW", "bloque")]:02X}', f'T_BLQ_G   = ${cod[("BR", "bloque")]:02X}',
       f'T_PLAY    = ${cod[("G", "play0")]:02X}             ; 4 tiles: ▶ (y luego los 4 de ❚❚)', f'T_PAUSA   = ${cod[("G", "pausa0")]:02X}',
       f'T_MIN_M   = ${min_[0]:02X}', f'T_MIN_I   = ${min_[1]:02X}', f'T_MIN_N   = ${min_[2]:02X}',
       f'T_NO_1    = ${no_[0]:02X}', f'T_NO_2    = ${no_[1]:02X}', f'T_NO_3    = ${no_[2]:02X}']
