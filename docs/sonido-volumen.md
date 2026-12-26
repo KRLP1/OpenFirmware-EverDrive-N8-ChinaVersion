@@ -138,10 +138,19 @@ introducción del juego), comparándolos con la consola y el VRC6 sintetizados p
 | N8 Pro | 0 ms | 0,39 |
 | N8 China con la v1.2.1 | 0 ms | 0,20 |
 
+La misma introducción grabada el mismo día en nuestra Famicom AV (OS 1.3.0.7, capturadora), medida igual:
+
+| Volumen del VRC6 en Opciones | Retraso | VRC6 / APU |
+|---|---|---|
+| −4 | 0 ms | 0,45 |
+| 0 (calibrado) | 0 ms | 1,67-1,76 |
+| +4 | 0 ms | 6,74 |
+
 - **No hay retraso** (pasos de 10 ms). En esa música el pulso 1 del APU es el eco del VRC6, 22 fotogramas después: con el VRC6 unos 12 dB más
   flojo que en el cartucho original, se oye el eco más que la nota.
-- La ganancia del VRC6 no ha cambiado desde la v1.2.1, y en nuestra Famicom AV la proporción medida es 1,5 (la de Mesen2). Que allí sea 0,20 apunta a la
-  mezcla analógica (consola o placa del cartucho) o a un volumen bajado en las opciones: sin confirmar.
-- El paso +4 da los 12 dB que faltan, pero recorta en los pasajes fuertes (con +1 el máximo ya llega al 89 % del fondo de escala).
+- La ganancia del VRC6 no ha cambiado desde la v1.2.1. En nuestra Famicom AV el VRC6 en −4 suena más del doble de fuerte que en su Twin Famicom, así que un
+  volumen bajado en las opciones no lo explica por sí solo: queda la mezcla analógica (la consola o la placa de su cartucho). Sin confirmar.
+- La polaridad del VRC6 es la misma que la del APU (en −4 y +4 encaja mejor la suma que la resta): las notas iguales no se anulan.
+- El paso +4 da los 12 dB que faltan. En la introducción no recorta; en los pasajes fuertes puede (con +1 el máximo ya llega al 89 % del fondo de escala).
 - Método: comprobado con mezclas sintéticas (recupera proporciones de 0,15, 0,5 y 1,5 y un retraso de 40 ms). Las cifras de los videos son aproximadas:
   están grabados con un teléfono.
