@@ -1436,4 +1436,7 @@ Decisión del usuario: solo los que no han dado ningún error. Se toma como crit
   que apila cae debajo de la pila del juego. La OAM se escribe ahora al final, porque la espera es de un fotograma entero.
 - **Pruebas.** `probar_ss.py`, apartado 7c: un juego con el mismo cerrojo se cuelga al guardar, al cargar y al salir del menú con el OS de
   antes, y sigue corriendo con el de ahora. El modelo (`maquina.py`) lleva la bandera como la PPU: a 1 en el NMI hasta la primera lectura.
-  `tb_ss_motor`: escribir `$FFFA` y un NMI entero en el modo SS. El juego real no se puede ejecutar en el modelo: falta la consola.
+  `tb_ss_motor`: escribir `$FFFA` y un NMI entero en el modo SS. El juego real no se puede ejecutar en el modelo.
+- **En la Famicom (25-12-2026, OS 1.3.0.69, la compilación publicada).** Minky Momo guarda, carga dos veces y vuelve del menú dos veces sin
+  colgarse. Siguen bien Super Mario Bros., Mega Man 2, Contra, Gradius, SMB3, Battletoads-Double Dragon, Castlevania III, Just Breed, Megami
+  Tensei II, Akumajou Densetsu, Gimmick!, Lagrange Point y SMB2 de FDS; el NSF suena con 107, 108 y 109. En la NES aún no ha corrido.
