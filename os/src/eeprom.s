@@ -13,7 +13,8 @@
 ; emuladores (Mesen2 los llama .eeprom256 y .eeprom128; el de 384, en dos archivos).
 ;
 ; La ranura 2 lleva además, en sus últimos 1024 bytes (OVL_FUENTE = $7C00, segmento FUENTEOVL), los glifos de $80-$FF de la
-; fuente (los de $20-$7F van en la ROM): principal.s (fuente_alta) carga la ranura tras montar la tarjeta y los sube a la PPU.
+; fuente (los de $20-$7F van en la ROM): principal.s carga la ranura tras montar la tarjeta y
+; tras cargar el idioma, y fuente_alta los sube a la PPU, o, con el polaco y el ruso, los de su fuente de LANG.BIN.
 ;
 ; Es el overlay 2 (segmento EEPOVL: overlay.s lo lee de la tarjeta al banco 8, $7000, justo antes de cada llamada; ahí
 ; eep_cargar, eep_volcar y eep_aviso de overlay.s son los trampolines): se llama con el banco 8 en la ventana. Entradas
@@ -29,13 +30,16 @@
         .include "textos_ids.inc"
 
         .import ppu_dir, cadena, espacio, sin_scroll, txt_ptr
+        .importzp tmp2
         .importzp ptr
         .import ss_preparar
+        .import lang_sector, arch_avanzar, arch_leer, sector, cp_tabla, idioma_cargado, sf_tiles, reg_chr, fat_error, pt_err
 
 EEP     = $5400
 EEP_X   = $5500
 EEP_ID  = $5580
 FIRMA   = $A5
+CP_N    = 27                    ; entradas de la tabla de nombres de la fuente normal (fuente.py)
 BUF_E   = $6E00
 FILA_MSJ = $2000 + 26 * 32 + 1    ; la fila de información del menú (principal.s)
 
@@ -45,6 +49,7 @@ FILA_MSJ = $2000 + 26 * 32 + 1    ; la fila de información del menú (principal
         jmp     eep_cargar              ; $7013
         jmp     eep_volcar              ; $7016
         jmp     eep_aviso               ; $7019
+        jmp     fuente_alta             ; $701C
 
 eep_cargar:
         ldx     #0
@@ -122,6 +127,45 @@ eep_aviso:
         lda     #0
         sta     PPUMASK
         rts
+
+; La mitad alta de la fuente, al arrancar: la normal (de esta ranura) y, si el idioma del menú lleva la suya, encima la de LANG.BIN
+; (si no se puede leer, queda la normal). Pantalla apagada.
+fuente_alta:
+        ldx     #CP_N                   ; su tabla de nombres (aquí sin el relleno)
+        stx     cp_tabla
+@c:     lda     cp_normal - 1,x
+        sta     cp_tabla + 2 - 1,x
+        lda     cp_normal + CP_N - 1,x
+        sta     cp_tabla + 2 + CP_MAX - 1,x
+        lda     cp_normal + 2 * CP_N - 1,x
+        sta     cp_tabla + 2 + 2 * CP_MAX - 1,x
+        dex
+        bne     @c
+        stx     cp_tabla + 1            ; (X = 0: no es la rusa)
+        lda     #<OVL_FUENTE
+        sta     ptr
+        lda     #>OVL_FUENTE
+        sta     ptr+1
+        ldx     #128
+        lda     #$08
+        jsr     fuente_tres
+        lda     idioma_cargado
+        cmp     #IDI_POLACO
+        bcc     @r
+        cmp     #IDIOMAS
+        bcs     @r
+        jsr     fuente_idi
+        bcc     @r
+        lda     #0                      ; (que no quede como un error de la tarjeta)
+        sta     fat_error
+        sta     pt_err
+@r:     rts
+cp_normal:
+        .incbin "nombres.bin", 2, CP_N
+        .incbin "nombres.bin", 2 + CP_MAX, CP_N
+        .incbin "nombres.bin", 2 + 2 * CP_MAX, CP_N
+
+        .include "fuente_idi.inc"
 
         .segment "FUENTEOVL"
         .incbin "fuente_alta.glf"       ; 128 glifos de 8 bytes: los códigos $80-$FF (fuente.py)

@@ -29,9 +29,11 @@
 
         .export principal, nmi, ppu_dir, cadena, info_de_ent, dec16, fila_blanca, copia_src, fuente
         .export vol_reg, textos_fijos, espacio, sin_scroll, repetir, subir_filas, releer_lista
+        .export sf_tiles, reg_chr
+        .exportzp tmp2
         .export fila_roja, fila_info, reencender, firma_opc, opc_bits, opc_idi, opc_rst, pintar_fijos, compon_ayuda, temas
         .exportzp antes, nuevos, fila_sub, filas_pend, sel_ant
-        .import txt_src, txt_ptr, idioma_arranque, ovl_localizar, ovl_cargar
+        .import txt_src, txt_ptr, idioma_arranque, ovl_localizar, ovl_cargar, fuente_alta
         .exportzp ptr, dst, src, botones, nmis, mando_on, w16
         .import banco
         .import tipo_arranque, arranques, resets, vueltas
@@ -117,7 +119,7 @@ mando_lo:   .res 1              ; byte bajo de la dirección de la PPU donde van
 vol_reg:    .res 6              ; volumen del sonido de expansión de cada chip: FDS, VRC6, VRC7, 5B, N163, MMC5; 0-8 (4 = calibrado),
                                 ; el valor del reg 137 al lanzar un juego con ese chip (lanzar.s)
 opc_rst:    .res 1              ; RESET reinicia el juego (1; de fábrica 0): N8OP +15 (y +16 = su suma + $A5); lanzar.s, reg 136
-opc_idi:    .res 1              ; idioma elegido (0-5: os.inc, IDIOMAS): N8OP +23 (y +24 = su suma con +7)
+opc_idi:    .res 1              ; idioma elegido (0-6: os.inc, IDIOMAS): N8OP +23 (y +24 = su suma con +7)
 opc_bits:   .res 1              ; opciones: bit 0 = diagnóstico a la vista (de fábrica, 0); bit 1 = 1: no abrir el último juego al
                                 ; encender (de fábrica, 0 = sí); bits 2-3 = tema de colores (0 = clásico); bits 4-5 = idioma
                                 ; (solo al guardar y al cargar; el que vale es opc_idi); bit 6 = 1: tras RESET en un juego, el menú
@@ -192,14 +194,14 @@ principal:
         bcc     :+
         jmp     @error_fat
 :       jsr     ovl_localizar           ; EDFC/OS.BIN: de ahí se leen los overlays (overlay.s)
-        jsr     fuente_alta             ; y de ahí mismo, la mitad alta de la fuente ($80-$FF)
         lda     #0                      ; el idioma guardado a la ranura (si no está ya); si falla, su aviso va el último
         sta     idi_fallo
         jsr     idioma_arranque
         bcc     :+
         lda     #L_SINLANG
         sta     idi_fallo
-:       jsr     partida_pendiente       ; la partida del último juego (vuelta de juego o encendido con pila)
+:       jsr     fuente_alta             ; la mitad alta de la fuente ($80-$FF), la del idioma
+        jsr     partida_pendiente       ; la partida del último juego (vuelta de juego o encendido con pila)
         sta     msj_ini
         jsr     fds_pend                ; y su disco FDS (solo al volver: la SRAM PRG no tiene pila)
         cmp     #0
@@ -2452,40 +2454,6 @@ sf_ceros:
         dey
         bne     @c
         rts
-
-; Los glifos $80-$FF desde la ranura 2 de overlays (la lee de la tarjeta; sin tarjeta o sin OS.BIN válido no se sube nada y
-; el OS sigue sin ellos). Con la pantalla apagada, tras ovl_localizar.
-fuente_alta:
-        lda     #OVL_EEP
-        jsr     ovl_cargar
-        bcc     @ok
-        lda     #0                      ; (sin mensaje: que el error del overlay no quede como error de la tarjeta)
-        sta     fat_error
-        sta     pt_err
-        rts
-@ok:    lda     #0
-        jsr     @tabla
-        lda     #1
-        jsr     @tabla
-        lda     #1                      ; y la del color 3, en el banco siguiente (como en subir_fuente)
-        jsr     reg_chr
-        lda     #2
-        jsr     @tabla
-        lda     #0
-        jmp     reg_chr
-@tabla: sta     tmp2
-        lda     #$08                    ; el tile $80 de la tabla: $0800 o $1800
-        ldy     tmp2
-        beq     :+
-        lda     #$18
-:       ldx     #0
-        jsr     ppu_dir
-        lda     #<OVL_FUENTE
-        sta     ptr
-        lda     #>OVL_FUENTE
-        sta     ptr+1
-        ldx     #128
-        jmp     sf_tiles
 
 ; La paleta entera con el tema guardado (bits 2-3 de opc_bits): las 8 paletas (fondo y sprites) iguales.
 paleta:

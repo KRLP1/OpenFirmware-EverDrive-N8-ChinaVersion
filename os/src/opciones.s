@@ -1,7 +1,7 @@
 ; opciones.s — pantalla de opciones del menú (Select+Start). GPL-3.0-or-later, código propio.
 ;
 ; Once opciones; ▲ o ▼ eligen una (la elegida, en rojo —la FPGA sirve la fuente roja en sus filas: REG_ROJA—; da la vuelta) y ◀ ▶ la cambian:
-;  - Idioma («Language / Idioma», igual en los tres): inglés, español, portugués de Brasil, alemán, francés o polaco (de fábrica, inglés). Cargar
+;  - Idioma («Language / Idioma», igual en los tres): inglés, español, portugués de Brasil, alemán, francés, polaco o ruso (de fábrica, inglés). Cargar
 ;    un idioma lee su bloque de EDFC/LANG.BIN (idioma.s); si no se puede, se queda el de antes, la pantalla avisa
 ;    (L_SINLANG) y el valor no cambia. Tras cambiarlo, la pantalla se repinta entera con la pantalla apagada y, al salir de
 ;    las opciones, principal.s vuelve a recorrer la carpeta (releer_lista: la lectura de LANG.BIN usó la zona de trabajo).
@@ -61,7 +61,9 @@
         .include "textos_ids.inc"
 
         .import compon_ayuda, vol_reg, opc_bits, opc_idi, ppu_dir, textos_fijos, espacio, sin_scroll, repetir, subir_filas, reencender
+        .import lang_sector, arch_avanzar, arch_leer, sector, cp_tabla, idioma_cargado, sf_tiles, reg_chr
         .import opc_rst, firma_opc, pintar_fijos, temas, cadena, txt_ptr, idioma_cargar, releer_lista, fila_roja, fila_info
+        .importzp tmp2
         .importzp ptr, nmis, botones, antes, nuevos, fila_sub, filas_pend, sel_ant
 
 NT       = $2000
@@ -125,7 +127,6 @@ opc_tmp:    .res 1
 opc_fresco: .res 1              ; lo pulsado de nuevo en este fotograma, sin las repeticiones
 opc_nuevo:  .res 1              ; idioma al que se cambia
 opc_idi_cambio: .res 1          ; 1 = se ha cambiado de idioma: al salir hay que volver a recorrer la carpeta
-opc_k:      .res 1              ; txt_x: la línea del texto propio
 opc_fallo:  .res 1              ; 1 = no se pudo cargar el idioma: la próxima vez que se pinta, el aviso
 opc_ss:     .res 1              ; save states: 0 No, 1 Sí (N8OP +17)
 opc_sm:     .res 1              ; 1 = sin los mensajes de guardar y cargar (N8OP +25)
@@ -192,7 +193,12 @@ opc_pantalla:
         sta     opc_sk,x
         dex
         bpl     :-
-@sk:    lda     #3                      ; el título (fila 3, las cinco páginas) en el color de la línea de información; la fila
+@sk:    lda     idioma_cargado          ; los textos propios en el idioma del menú (los del overlay son los ingleses)
+        beq     :+
+        cmp     #IDIOMAS
+        bcs     :+
+        jsr     opc_lee
+:       lda     #3                      ; el título (fila 3, las cinco páginas) en el color de la línea de información; la fila
         jsr     fila_info               ; 26 es la ayuda
         lda     #0
         sta     opc_sel
@@ -434,19 +440,35 @@ txt_x:  cpx     #T_PROPIO
         txa
         and     #3
         tax
-; ptr = el texto propio X en el idioma actual (ovl_textos.py): 0-3 los de T_PROPIO; 4-13, los de la página de save states.
-txt_p:  sty     opc_k
-        txa
-        ldy     opc_idi
-        clc
-        adc     prop_x,y
+; ptr = el texto propio X (ovl_textos.py): 0-3 los de T_PROPIO; 4-17, los de la página de save states; PROP_NOM, el nombre del idioma. No
+; toca Y.
+txt_p:  txa
+        asl
         tax
-        ldy     opc_k
-txt_t:  lda     prop_lo,x
+        lda     opc_txt,x
+        clc
+        adc     #<opc_txt
         sta     ptr
-        lda     prop_hi,x
+        lda     opc_txt + 1,x
+        adc     #>opc_txt
         sta     ptr+1
         rts
+
+; Los textos propios del idioma A, de EDFC/LANG.BIN, encima de los que haya. Acarreo = 1 si no se puede.
+opc_lee:
+        clc
+        adc     #LG_OPC
+        jsr     lang_sector
+        bcs     @r
+        ldx     #0
+@c:     lda     sector,x
+        sta     opc_txt,x
+        lda     sector + 256,x
+        sta     opc_txt + 256,x
+        inx
+        bne     @c
+        clc
+@r:     rts
 
 ; Enciende la pantalla (pintada con ella apagada) en un VBlank; lo que esté pulsado ahora no cuenta.
 encender:
@@ -575,6 +597,13 @@ opc_idioma:
         bcs     @falla
         lda     opc_nuevo
         sta     opc_idi
+        jsr     opc_lee
+        bcs     @falla
+        lda     #0                      ; la fuente del idioma, con la pantalla apagada (la vuelve a encender el repintado)
+        sta     PPUMASK
+        lda     opc_idi
+        jsr     fuente_idi
+        bcs     @falla
         rts
 @falla: lda     #1
         sta     opc_fallo
@@ -708,11 +737,8 @@ opc_idiv:
         lda     #C_IZQ
         jsr     pon
         jsr     espm
-        lda     opc_idi
-        clc
-        adc     #PROP_NOM
-        tax
-        jsr     txt_t
+        ldx     #PROP_NOM
+        jsr     txt_p
         jsr     cadm
         jsr     cola
         rts
@@ -1146,8 +1172,9 @@ val_hi:     .byte   >(opc_idiv - 1), >(opc_diag - 1), >(opc_color - 1), >(opc_ul
 desc:       .byte   $FF, T_O_DN, $FF, T_O_UN, T_O_URN, T_O_GGN, T_PROPIO + 1, T_PROPIO + 3, T_O_VD1, T_O_PAG, T_O_PAG
             .byte   $FF, $FF, $FF, $FF, $FF, $FF
             .byte   $FF, $FF, $FF, $FF, $FF
-idi_bits:   .byte   $00, $10, $20, $00, $00, $00
-; Los textos propios (txt_x, txt_s) y los nombres de los idiomas, en los seis: ovl_textos.py
+idi_bits:   .byte   $00, $10, $20, $00, $00, $00, $00
+; Los textos propios (txt_x, txt_s) y el nombre del idioma: ovl_textos.py. El inglés; los demás los pone encima opc_lee
+opc_txt:
         .include "opc_textos.inc"
 ssp_suf:    .byte   "+Start", 0, "+Select", 0, "Select+B", 0
 ; Página de volumen: dónde está la fila de cada chip (7, 9, ... 17, desde la columna 2) y su nombre (seis letras)
@@ -1159,6 +1186,9 @@ pag_tr_lo:  .byte   <regs_ctl, <regs_acd
 pag_tr_hi:  .byte   >regs_ctl, >regs_acd
 pag_fj_lo:  .byte   <fijos_ctl, <fijos_acd
 pag_fj_hi:  .byte   >fijos_ctl, >fijos_acd
+
+        .include "fuente_idi.inc"
+        .segment "OPCOVL"
 
 ; Los textos de la pantalla de opciones que no cambian con la opción elegida
 regs_opc:

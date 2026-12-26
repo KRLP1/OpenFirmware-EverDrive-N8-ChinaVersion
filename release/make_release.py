@@ -4,7 +4,7 @@ BIOS del cartucho lee de la tarjeta sale de este repositorio (nada de Krikzz).
 
   SD/EDFC/OS.BIN              el OS propio (os/build/OS.BIN)
   SD/EDFC/NSFPLAY.BIN         el reproductor NSF (os/build/NSFPLAY.BIN): el OS lo copia a la SRAM al abrir un .nsf
-  SD/EDFC/LANG.BIN            los idiomas del OS (os/build/LANG.BIN): inglés, español, portugués de Brasil, alemán, francés y polaco. Sin él el OS
+  SD/EDFC/LANG.BIN            los idiomas del OS (os/build/LANG.BIN): inglés, español, portugués de Brasil, alemán, francés, polaco y ruso. Sin él el OS
                               va en inglés (el inglés está dentro de OS.BIN) y avisa si el idioma guardado es otro
   SD/EDFC/MAPS/255.RBF        el RBF del modo OS (hdl/out/255.RBF), el que la BIOS carga al encender
   SD/EDFC/MAPS/100-106.RBF    los mappers (hdl/out)
@@ -85,13 +85,13 @@ def main():
     if not os_bin.exists() or os_bin.stat().st_mtime < ultima:
         sys.exit(f"{os_bin} falta o es más antiguo que sus fuentes: make -C os")
     # LANG.BIN solo depende de los textos y de sus herramientas (make no lo rehace si cambia el código del OS)
-    ultima_lang = max(p.stat().st_mtime for p in fuentes[-4:])
+    ultima_lang = max(p.stat().st_mtime for p in fuentes[-5:])
     if not lang_bin.exists() or lang_bin.stat().st_mtime < ultima_lang:
         sys.exit(f"{lang_bin} falta o es más antiguo que sus fuentes: make -C os")
     if os_bin.stat().st_size != 0xE000:
         sys.exit(f"{os_bin} mide {os_bin.stat().st_size} bytes y tendría que medir 57344 (24 KiB de overlays y 32 KiB de imagen)")
     (stage / "SD/EDFC/OS.BIN").write_bytes(os_bin.read_bytes())
-    (stage / "SD/EDFC/LANG.BIN").write_bytes(lang_bin.read_bytes())    # EDFC/LANG.BIN: los seis idiomas
+    (stage / "SD/EDFC/LANG.BIN").write_bytes(lang_bin.read_bytes())    # EDFC/LANG.BIN: los siete idiomas
     nsf_bin = ROOT / "os/build/NSFPLAY.BIN"                             # el reproductor NSF (os/nsf)
     ultima_nsf = max(p.stat().st_mtime for p in list((ROOT / "os/nsf").iterdir()) + [ROOT / "os/herramientas/fuente.py"])
     if not nsf_bin.exists() or nsf_bin.stat().st_mtime < ultima_nsf:

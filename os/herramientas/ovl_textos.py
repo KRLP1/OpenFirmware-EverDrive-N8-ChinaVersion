@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """ovl_textos.py SALIDA/ — los textos de los overlays que no caben en el bloque de idioma del OS (127 textos como mucho): los de
-la pantalla de trucos (gg.s: gg_textos.inc) y los de Opciones (opciones.s: opc_textos.inc), en los seis idiomas, con los
-códigos de la fuente (fuente.py). GPL-3.0-or-later.
+la pantalla de trucos (gg.s: gg_textos.inc) y los de Opciones (opciones.s: opc_textos.inc), con los códigos de la fuente de
+cada idioma (fuente.py). GPL-3.0-or-later.
 
-El orden de los idiomas es el de textos.py (IDIOMAS). Un texto repetido se guarda una sola vez.
+En cada overlay va un hueco de tamaño fijo con el inglés; los demás idiomas están en EDFC/LANG.BIN (textos.py: un sector por
+idioma y overlay) y se copian encima al abrir la pantalla. Un hueco es una tabla de desplazamientos (2 bytes por texto, desde su
+principio) y las cadenas de 0 terminado; un texto repetido se guarda una sola vez.
 """
 import os
 import sys
@@ -28,7 +30,10 @@ GG = {
            'Codes actifs : #', 'Non valides : #', 'Fichier sans codes'),
     'pl': ('Kody: ', 'aktywny', 'brak', 'błędny', 'Góra/dół  A: wł./wył.', 'Start: graj  B: wróć',
            'Aktywne kody: #', 'Błędne: #', 'Brak kodów w pliku'),
+    'ru': ('Коды: ', 'применён', 'не найден', 'неверный', 'Вверх/вниз  A: вкл/выкл', 'Start: играть  B: назад',
+           'Включено кодов: #', 'Неверных: #', 'В файле нет кодов'),
 }
+GG_TAM = 256
 # 0 y 1 etiqueta y descripción de «RESET reinicia el juego», 2 y 3 las de «Save states»; la página de save states: 4-7 Abajo,
 # Arriba, Izquierda, Derecha, 8-10 guardar, cargar y menú, 11 y 12 la nota, 13 desactivada (una combinación), 14 y 15 activado o desactivado, 16 y 17 los
 # mensajes de guardar y cargar (etiqueta y nota)
@@ -46,17 +51,23 @@ OPC = {
            'Bas', 'Haut', 'Gauche', 'Droite', 'Sauver', 'Charger', 'Menu', 'Menu : menu en jeu', '(slots 1-4)', 'Désactivé', 'Activé', 'Désactivé', 'Message', 'Message : sauver et charger'),
     'pl': ('RESET restartuje grę', 'Trzymaj RESET 3 s: do menu', 'Save states', 'A: włącz i wybierz klawisze',
            'Dół', 'Góra', 'Lewo', 'Prawo', 'Zapisz', 'Wczytaj', 'Menu', 'Menu: menu w grze', '(sloty 1-4)', 'Wyłączone', 'Włączone', 'Wyłączone', 'Komunikaty', 'Komunikaty: zapis, wczytanie'),
+    'ru': ('RESET: игра заново', 'Держать RESET 3 с: в меню', 'Save states', 'A: включить и кнопки',
+           'Вниз', 'Вверх', 'Влево', 'Вправо', 'Запись', 'Загрузка', 'Меню', 'Меню: меню в игре', '(слоты 1-4)', 'Выключено', 'Включено', 'Выключено', 'Сообщения', 'Сообщения: запись, загрузка'),
 }
+OPC_TAM = 512
 
 
-def cod(t):
-    b = bytes(fuente.codigo(c) for c in t) + b'\0'
-    assert b.find(0) == len(t), t
-    return b
-
-
-def db(b):
-    return '        .byte   ' + ', '.join(f'${x:02X}' for x in b)
+def bloque(textos, idioma, tam):
+    """Tabla de desplazamientos y cadenas, hasta `tam` bytes (relleno con ceros)."""
+    tabla, cadenas, vistos = bytearray(), bytearray(), {}
+    for t in textos:
+        if t not in vistos:
+            vistos[t] = 2 * len(textos) + len(cadenas)
+            cadenas += bytes(fuente.codigo(c, idioma) for c in t) + b'\0'
+        tabla += vistos[t].to_bytes(2, 'little')
+    b = bytes(tabla + cadenas)
+    assert len(b) <= tam, (idioma, len(b), tam)
+    return b.ljust(tam, b'\0')
 
 
 def revisar(textos, maximos):
@@ -66,49 +77,24 @@ def revisar(textos, maximos):
             assert len(t) <= m, (i, t, len(t), m)
 
 
-def gg():
+def gg(idioma):
     revisar(GG, GG_MAX)
-    n = len(GG_MAX)
-    out = ['; generado por herramientas/ovl_textos.py: no editar',
-           '; el texto k del idioma i: base (gb_lo/hi,i) + goff[gx,i + k]', f'GG_TXT_N = {n}',
-           'gx:     .byte   ' + ', '.join(str(n * k) for k in range(len(IDIOMAS))),
-           'gb_lo:  .byte   ' + ', '.join(f'<gt_{i}' for i in IDIOMAS),
-           'gb_hi:  .byte   ' + ', '.join(f'>gt_{i}' for i in IDIOMAS), 'goff:']
-    datos = []
-    for i in IDIOMAS:
-        off, b = [], bytearray()
-        for t in GG[i]:
-            off.append(len(b))
-            b += cod(t)
-        assert len(b) <= 256, i
-        out.append('        .byte   ' + ', '.join(map(str, off)))
-        datos.append((i, b))
-    for i, b in datos:
-        out += [f'gt_{i}:', db(b)]
-    return out
+    return bloque(GG[idioma], idioma, GG_TAM)
 
 
-def opc():
+def opc(idioma):
+    """Los textos de Opciones y, el último (PROP_NOM), el nombre del idioma."""
     revisar(OPC, OPC_MAX)
-    n = len(OPC_MAX)
-    vistos = {}
-    for t in [t for i in IDIOMAS for t in OPC[i]] + list(NOMBRES):
-        vistos.setdefault(t, f'ot_{len(vistos)}')
-    todos = [vistos[t] for i in IDIOMAS for t in OPC[i]] + [vistos[t] for t in NOMBRES]
-    out = ['; generado por herramientas/ovl_textos.py: no editar',
-           '; el texto k del idioma i: prop_lo/hi[prop_x,i + k]; detrás, desde PROP_NOM, los nombres de los idiomas',
-           f'PROP_NOM = {n * len(IDIOMAS)}',
-           'prop_x: .byte   ' + ', '.join(str(n * k) for k in range(len(IDIOMAS)))]
-    for s, nombre in (('<', 'prop_lo:'), ('>', 'prop_hi:')):
-        out.append(nombre)
-        out += ['        .byte   ' + ', '.join(s + e for e in todos[k:k + n]) for k in range(0, len(todos), n)]
-    for t, e in vistos.items():
-        out += [f'{e}:', db(cod(t))]
-    return out
+    return bloque(OPC[idioma] + (NOMBRES[IDIOMAS.index(idioma)],), idioma, OPC_TAM)
+
+
+def inc(datos):
+    return ['; generado por herramientas/ovl_textos.py: no editar'] + [
+        '        .byte   ' + ', '.join(f'${x:02X}' for x in datos[k:k + 16]) for k in range(0, len(datos), 16)]
 
 
 def main():
-    for nombre, lineas in (('gg_textos.inc', gg()), ('opc_textos.inc', opc())):
+    for nombre, lineas in (('gg_textos.inc', inc(gg('en'))), ('opc_textos.inc', [f'PROP_NOM = {len(OPC_MAX)}'] + inc(opc('en')))):
         with open(os.path.join(sys.argv[1], nombre), 'w') as f:
             f.write('\n'.join(lineas) + '\n')
 

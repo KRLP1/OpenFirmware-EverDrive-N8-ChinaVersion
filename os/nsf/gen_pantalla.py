@@ -18,7 +18,7 @@ import pathlib
 import sys
 
 SALIDA = sys.argv[1] if len(sys.argv) > 1 else 'pantalla.inc'
-IDIOMA = sys.argv[2] if len(sys.argv) > 2 else 'es'       # en, es, pt, de, fr o pl: un banco del reproductor por idioma (Makefile)
+IDIOMA = sys.argv[2] if len(sys.argv) > 2 else 'es'       # en, es, pt, de, fr, pl o ru: un banco del reproductor por idioma (Makefile)
 
 # Los textos de cada idioma (el OS copia el banco del idioma del menú: nsf_ovl.s). «no» = el avance automático apagado
 # (3 casillas como mucho). Las mayúsculas van sin tilde (el espacio de tiles de más es justo).
@@ -35,7 +35,12 @@ TXT = {
                a_pista='piste', a_avance='durée', a_pausa='pause', a_nuevo='début', a_menu='retour au menu', no='non', reloj_pausa='PAUSE'),
     'pl': dict(titulo='TYTUŁ:', autor='AUTOR:', derechos='PRAWA:', pista='UTWÓR', auto='Auto',
                a_pista='utwór', a_avance='czas', a_pausa='pauza', a_nuevo='od nowa', a_menu='powrót do menu', no='nie', reloj_pausa='PAUZA'),
+    'ru': dict(titulo='ТРЕК:', autor='АВТОР:', derechos='ПРАВА:', pista='НОМЕР', auto='Авто',
+               a_pista='трек', a_avance='время', a_pausa='пауза', a_nuevo='заново', a_menu='выход в меню', no='нет', reloj_pausa='ПАУЗА'),
 }[IDIOMA]
+# las letras rusas con el mismo dibujo que una latina usan la latina: ahorran tiles de más
+if IDIOMA == 'ru':
+    TXT = {k: t.translate(str.maketrans('АВЕКМНОРСТХаеорсух', 'ABEKMHOPCTXaeopcyx')) for k, t in TXT.items()}
 
 # códigos de la fuente del OS (fuente.glf: $20-$FF, Windows-1252; herramientas/fuente.py)
 _ruta = pathlib.Path(__file__).resolve().parent.parent / 'herramientas' / 'fuente.py'
@@ -88,7 +93,7 @@ def tile(clave, graf, src, est):
     tiles.append((clave, graf, src, est)); cod[clave] = c
     return c
 def glifo(ch):                      # el código de la fuente del OS (los de $80 o más quedan registrados en `altas`)
-    c = FUENTE.codigo(ch)
+    c = FUENTE.codigo(ch, IDIOMA)
     return alta(c) if c >= 0x80 else c
 def visible(ch):                    # el tile con el que se ve en el texto: el mismo código en ASCII; $80 + índice en `altas` si no
     c = glifo(ch)
@@ -164,6 +169,8 @@ TB(25, 2, dos('◀▶', TXT['a_pista'], '▲ ▼', TXT['a_avance']))
 TB(26, 2, dos('B', TXT['a_pausa'], 'A', TXT['a_nuevo']))
 TB(27, 2, ayuda([('cb', 'RESET'), ('cb', ' '), ('cr', TXT['a_menu'])]))
 
+PAUSA = cod_texto([('b', TXT['reloj_pausa'])])
+
 # nombres de los chips en rojo (los que no suenan) y «PAL»
 CHIPS = ['VRC6', 'VRC7', 'FDS', 'MMC5', 'N163', '5B']
 rojos = [cod_texto([('r', n)]) for n in CHIPS]
@@ -176,10 +183,10 @@ no_ = cod_texto([('cb', (TXT['no'] + '   ')[:3])])
 # la columna izquierda del icono, con la tinta ~4,5 px a la izquierda del centro del símbolo.
 # Las mitades van como pseudo-glifos tras `altas` en `fuente` (el `glifo` del reproductor las encuentra por su
 # código en la tabla `altas`) y cada una es un tile de más de estilo 0 (color 1, como el texto 'b' normal).
-_glifos = FUENTE.glifos()
+_glifos = FUENTE.glifos(IDIOMA)
 propios = {}                                     # pseudo-código $80-$FF -> 8 bytes propios (no los usa ningún texto)
 def letra_par(ch):
-    c = FUENTE.codigo(ch)
+    c = FUENTE.codigo(ch, IDIOMA)
     assert 0x20 <= c < 0x7B, ch                  # glifo normal del banco, no un «alta»
     g = _glifos[(c - 0x20) * 8:(c - 0x20) * 8 + 8]
     ts = []
@@ -224,7 +231,7 @@ L += [f'T_CIFRA   = ${cod[("BW", "0")]:02X}             ; cifras 0-9 en el recua
       f'T_NO_1    = ${no_[0]:02X}', f'T_NO_2    = ${no_[1]:02X}', f'T_NO_3    = ${no_[2]:02X}']
 # la palabra del reloj en pausa (5 letras, códigos de la fuente: como las cifras del reloj), por idioma
 assert len(TXT['reloj_pausa']) == 5
-L += [f'PAUSA_{i + 1}   = ${ord(ch):02X}' for i, ch in enumerate(TXT['reloj_pausa'])]
+L += [f'PAUSA_{i + 1}   = ${c:02X}' for i, c in enumerate(PAUSA)]
 L.append('.segment "FUENTE"')
 L.append('fuente: .incbin "fuente.glf", 0, 728          ; $20-$7A (` { | } ~ no: sitio)')
 for a in altas:

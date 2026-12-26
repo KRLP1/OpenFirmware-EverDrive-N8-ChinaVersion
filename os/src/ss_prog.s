@@ -15,8 +15,8 @@
 ; Las tablas (ss_tablas.inc) salen de tools/bios/ss_mapas.py, que explica su codificación.
 
         .import obj, r_reg, pon_mapa, m_i, m_pad, m_nuevo, e_lo, e_hi, e_modo, ss_especial
-        .import fuente, prestada
-        .export prog_poner, prog_exram, prog_fuente
+        .import fuente, prestada, lang_sector, idioma_cargado
+        .export prog_poner, prog_exram, prog_fuente, prog_glifos
 
 O_MAP     = obj + 80            ; los 16 bytes del mapper que se reponen
 PREVIO_MAX = SS_APU - 4 - 30    ; un previo se cierra al pasar de aquí: el trozo más largo mide 29 bytes y el cierre, 4
@@ -409,20 +409,37 @@ prog_fuente:
         inc     pp+1
 :       dex
         bne     @t
-@a:     lda     ss_glifos,x             ; (X = 0) dirección y glifo: 10 bytes cada uno
+        lda     #<(ss_glifos + 1)
+        sta     pp
+        lda     #>(ss_glifos + 1)
+        sta     pp+1
+        ldx     ss_glifos               ; de la mitad alta, el código (su sitio en la PPU: código x 16) y los 8 bytes de cada uno
+@a:     ldy     #0
+        lda     (pp),y
+        lsr
+        lsr
+        lsr
+        lsr
         sta     PPUADDR
-        lda     ss_glifos+1,x
+        lda     (pp),y
+        asl
+        asl
+        asl
+        asl
         sta     PPUADDR
-        ldy     #8
-@b:     lda     ss_glifos+2,x
+@b:     iny
+        lda     (pp),y
         sta     PPUDATA
-        inx
-        dey
+        cpy     #8
         bne     @b
         jsr     @ceros
-        inx
-        inx
-        cpx     #ss_glifos_fin - ss_glifos
+        lda     pp
+        clc
+        adc     #9
+        sta     pp
+        bcc     :+
+        inc     pp+1
+:       dex
         bne     @a
 @r:     rts
 @ceros: lda     #0
@@ -431,10 +448,32 @@ prog_fuente:
         dey
         bne     @z
         rts
-ss_glifos:
         .include "ss_glifos.inc"
-ss_glifos_fin:
-        .assert ss_glifos_fin - ss_glifos < 256, error, "ss_glifos: no cabe en el indice"
+        .assert SS_GLI_MAX > 256 .and SS_GLI_MAX <= 512, error, "ss_glifos: prog_glifos copia entre 257 y 512 bytes"
+
+; Al lanzar (ss_res.s, r_programas): los glifos del idioma del menú, de EDFC/LANG.BIN, encima de los del inglés.
+prog_glifos:
+        lda     idioma_cargado
+        beq     @r
+        cmp     #IDIOMAS
+        bcs     @r
+        adc     #LG_GLI                 ; (acarreo = 0)
+        jsr     lang_sector
+        bcs     @mal
+        ldx     #0
+@c:     lda     sector,x
+        sta     ss_glifos,x
+        inx
+        bne     @c
+@d:     lda     sector + 256,x
+        sta     ss_glifos + 256,x
+        inx
+        cpx     #SS_GLI_MAX - 256
+        bne     @d
+@r:     rts
+@mal:   lda     #0
+        sta     fat_error
+        rts
 
 prog_exram:
         lda     r_reg+9

@@ -1,4 +1,4 @@
-; idioma.s — idiomas del OS (inglés, español, portugués de Brasil, alemán, francés y polaco). GPL-3.0-or-later, código propio.
+; idioma.s — idiomas del OS (inglés, español, portugués de Brasil, alemán, francés, polaco y ruso). GPL-3.0-or-later, código propio.
 ;
 ; Todos los textos que se ven en pantalla viven en un bloque de idioma (herramientas/textos.py los genera desde
 ; textos.json): una tabla de punteros (desplazamientos de 16 bits desde el principio del bloque, 2 bytes por texto) y las
@@ -10,10 +10,12 @@
 ; desde otro, están en EDFC/LANG.BIN (del zip de la release; formato en herramientas/textos.py). idioma_cargar lee el
 ; bloque a la zona de trabajo (TRABAJO), comprueba la cabecera y la suma y solo entonces lo copia a la ranura.
 ; `idioma_cargado` (zona de estado: llega a cero al encender, sobrevive a los resets y a la vuelta de un juego) dice
-; qué idioma hay en la ranura (0 inglés, 1 español, 2 portugués, 3 alemán, 4 francés, 5 polaco) o $FF mientras se copia: un reset a mitad de la copia
+; qué idioma hay en la ranura (0 inglés, 1 español, 2 portugués, 3 alemán, 4 francés, 5 polaco, 6 ruso) o $FF mientras se copia: un reset a mitad de la copia
 ; lo deja «sucio» y el arranque siguiente lo vuelve a cargar. El idioma que quiere el usuario es
 ; opc_idi (N8OP +23): al arrancar, idioma_arranque carga el suyo si no es el de la ranura; si no se puede (falta
 ; LANG.BIN, otra versión del OS o la suma no cuadra), el idioma queda el de la ranura y el menú lo dice (L_SINLANG).
+; LANG.BIN lleva además lo que cada overlay lee por su cuenta con lang_sector (LG_*: textos.py): los textos de Opciones, de los trucos y
+; de los save states, y las tres fuentes (fuente_idi.inc).
 ; Al cambiar de idioma desde las opciones se usa la zona de trabajo (que también guarda el índice del orden
 ; alfabético): principal.s vuelve a recorrer la carpeta al salir (releer_lista).
 
@@ -21,7 +23,7 @@
         .include "os.inc"
         .include "textos_ids.inc"
 
-        .export txt_src, txt_ptr, idioma_cargar, idioma_arranque, idioma_cargado, ranura, n_lang
+        .export txt_src, txt_ptr, idioma_cargar, idioma_arranque, idioma_cargado, ranura, lang_sector
         .import abrir_edfc, dir_buscar, arch_abrir, arch_leer, arch_avanzar, sector
         .import opc_idi
         .importzp nombre, src, ptr
@@ -37,7 +39,7 @@ idi_s:      .res 2              ; suma que dice la cabecera
 idi_t:      .res 2              ; suma de lo leído
 
         .segment "ESTADO"
-idioma_cargado: .res 1          ; 0-5 (os.inc: IDIOMAS); $FF = ranura a medio copiar
+idioma_cargado: .res 1          ; 0-6 (os.inc: IDIOMAS); $FF = ranura a medio copiar
 
         .segment "CODE"
 
@@ -80,19 +82,11 @@ idioma_arranque:
 @bien:  clc
         rts
 
-; A = idioma (0-5): su bloque de EDFC/LANG.BIN a la ranura. Acarreo = 1 si falla (la ranura queda como estaba).
+; A = idioma (0-6): su bloque de EDFC/LANG.BIN a la ranura. Acarreo = 1 si falla (la ranura queda como estaba).
 idioma_cargar:
         sta     idi_n
-        jsr     abrir_edfc
-        bcs     @m1
-        lda     #<n_lang
-        sta     nombre
-        lda     #>n_lang
-        sta     nombre+1
-        jsr     dir_buscar
-        bcs     @m1
-        jsr     arch_abrir
-        jsr     arch_leer               ; el sector 0: la cabecera
+        lda     #0
+        jsr     lang_sector             ; el sector 0: la cabecera
         bcs     @m1
         ldx     #CAB_N - 1              ; firma, formato, idiomas, huella, tamaño y sectores del bloque
 @h:     lda     sector,x
@@ -113,18 +107,15 @@ idioma_cargar:
 @m1:    sec                             ; (las ramas de arriba no llegan hasta el @mal del final)
         rts
 @sigue:
-        lda     #1                      ; sectores hasta el suyo: 1 + idioma * IDIOMA_SEC
+        lda     #1                      ; el primer sector del suyo: 1 + idioma * IDIOMA_SEC
         ldx     idi_n
-@m:     beq     @ir
-        clc
+        beq     @ir
+@m:     clc
         adc     #IDIOMA_SEC
         dex
-        jmp     @m
-@ir:    sta     idi_k                   ; (arch_avanzar cambia X)
-@a:     jsr     arch_avanzar
+        bne     @m
+@ir:    jsr     lang_sector
         bcs     @mal
-        dec     idi_k
-        bne     @a
         lda     #<TRAB
         sta     idi_p
         lda     #>TRAB
@@ -134,12 +125,12 @@ idioma_cargar:
         sta     idi_t + 1
         lda     #IDIOMA_SEC
         sta     idi_k
-@s:     jsr     arch_leer
-        bcs     @mal
-        jsr     copia_sector
+@s:     jsr     copia_sector
         dec     idi_k
         beq     @leido
         jsr     arch_avanzar
+        bcs     @mal
+        jsr     arch_leer
         bcs     @mal
         bcc     @s
 @leido: lda     idi_t
@@ -183,6 +174,26 @@ idioma_cargar:
 @mal:   sec
         rts
 
+; A = sector de EDFC/LANG.BIN -> leído en `sector`; el siguiente, con arch_avanzar y arch_leer. Acarreo = 1 si falla.
+lang_sector:
+        sta     idi_k
+        jsr     abrir_edfc
+        bcs     @r
+        lda     #<n_lang
+        sta     nombre
+        lda     #>n_lang
+        sta     nombre+1
+        jsr     dir_buscar
+        bcs     @r
+        jsr     arch_abrir
+@a:     lda     idi_k
+        beq     @l
+        dec     idi_k
+        jsr     arch_avanzar            ; (cambia X)
+        bcc     @a
+@r:     rts
+@l:     jmp     arch_leer
+
 ; El sector leído (`sector`) a (idi_p) (que avanza 512 bytes), sumando sus bytes en idi_t.
 copia_sector:
         ldy     #0
@@ -211,7 +222,7 @@ copia_sector:
         .segment "RODATA"
 n_lang: .byte   "LANG    BIN"
 ; lo que tiene que decir el principio de la cabecera de LANG.BIN: firma, formato, idiomas, huella, tamaño y sectores
-cab_ok: .byte   "N8LG", 2, IDIOMAS, <IDIOMA_HASH, >IDIOMA_HASH, <IDIOMA_TAM, >IDIOMA_TAM, IDIOMA_SEC
+cab_ok: .byte   "N8LG", 3, IDIOMAS, <IDIOMA_HASH, >IDIOMA_HASH, <IDIOMA_TAM, >IDIOMA_TAM, IDIOMA_SEC
 CAB_N   = * - cab_ok
 
 ; La ranura: el bloque inglés (relleno hasta IDIOMA_TAM); al cambiar de idioma se escribe encima.

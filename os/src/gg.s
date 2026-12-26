@@ -55,15 +55,16 @@
 
         .setcpu "6502"
         .include "os.inc"
+        .include "textos_ids.inc"
 
         .import abrir_edfc, dir_buscar, dir_siguiente, dir_abrir, arch_abrir, arch_avanzar, arch_lba, arch_tam
         .import lfn_val, igual_largo, igual_corto, pt_lfn, pt_corto, pt_nom, pt_len, l_prg16
         .importzp l_mapper, l_n20
         .import sd_leer_sector
-        .import opc_bits, opc_idi, ppu_dir, espacio, sin_scroll, repetir, subir_filas, reencender, pintar_fijos, compon_ayuda
+        .import opc_bits, ppu_dir, espacio, sin_scroll, repetir, subir_filas, reencender, pintar_fijos, compon_ayuda
         .import fila_roja, fila_info
         .importzp sd_lba, sd_ptr, nombre, dir_ent
-        .import ovl_entrada0
+        .import ovl_entrada0, lang_sector, sector, fat_error, idioma_cargado, ucs_a_fuente, lfn_lo
         .importzp ptr, nmis, botones, antes, nuevos, fila_sub, filas_pend, sel_ant
 
 REG_PRG  = 128
@@ -1146,19 +1147,35 @@ es_nes: ldy     #8
         bne     @l
 @r:     rts
 
-; A = texto -> ptr.
-gtxt:   ldx     opc_idi                 ; (Y no cambia)
-        clc
-        adc     gx,x
+; A = texto -> ptr. (Y no cambia)
+gtxt:   asl
         tax
-        lda     goff,x
-        ldx     opc_idi
+        lda     gg_txt,x
         clc
-        adc     gb_lo,x
+        adc     #<gg_txt
         sta     ptr
-        lda     #0
-        adc     gb_hi,x
+        lda     gg_txt + 1,x
+        adc     #>gg_txt
         sta     ptr + 1
+        rts
+
+; Los textos del idioma del menú (EDFC/LANG.BIN) encima de los ingleses. Si no se pueden leer, se quedan esos.
+gg_idioma:
+        lda     idioma_cargado
+        beq     @r
+        cmp     #IDIOMAS
+        bcs     @r
+        adc     #LG_GG                  ; (acarreo = 0)
+        jsr     lang_sector
+        bcs     @mal
+        ldx     #0
+@c:     lda     sector,x
+        sta     gg_txt,x
+        inx
+        bne     @c
+@r:     rts
+@mal:   lda     #0                      ; (que no quede como un error de la tarjeta)
+        sta     fat_error
         rts
 
 ; La clave, la máscara y si N8GG es de este juego (g_okreg).
@@ -1209,6 +1226,7 @@ gg_pantalla:
 @nada:  clc
         rts
 @hallado:
+        jsr     gg_idioma
         jsr     prepara_clave
         lda     #0
         sta     PPUMASK
@@ -1386,13 +1404,11 @@ titulo: ldx     #<(NT + 4 * 32 + 1)
         txa
         asl
         tay
-        lda     pt_nom + 1,y
-        bne     @q
         lda     pt_nom,y
-        cmp     #' '
-        bcs     @p
-@q:     lda     #'?'
-@p:     sta     PPUDATA
+        sta     lfn_lo
+        lda     pt_nom + 1,y
+        jsr     ucs_a_fuente            ; (X no cambia)
+        sta     PPUDATA
         inx
         bne     @l
 @corto: ldx     #0
@@ -1538,6 +1554,7 @@ gg_aviso:
         lda     g_on
         beq     @no                     ; ninguno activado: nada que decir
         sta     g_num
+        jsr     gg_idioma
         lda     #<(NT + 26 * 32 + 1)
         sta     g_pa
         lda     #>(NT + 26 * 32 + 1)
@@ -1679,5 +1696,7 @@ ext_tab: .byte   "txtsrm"
 nes_t:  .byte   "NES"
 cero:   .byte   0
 
-; Los textos de la pantalla de trucos, en los seis idiomas (ovl_textos.py; no caben en el bloque de idioma del OS: 127 textos como mucho)
+; Los textos de la pantalla de trucos (ovl_textos.py; no caben en el bloque de idioma del OS: 127 textos como mucho): el inglés; los demás los pone
+; encima gg_idioma
+gg_txt:
         .include "gg_textos.inc"

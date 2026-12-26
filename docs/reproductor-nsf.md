@@ -55,17 +55,17 @@ como manda el formato; 0 sin el FDS) y, si el NSF no tiene bancos y carga por en
 La ROM del OS de la 1.1.1 tenía unos 40 bytes libres. En la ROM solo va `nsf.s`: reconocer la firma `NESM` (también
 para la fila de información del menú, que enseña el título) y leer el resto del lanzador. Ese resto (`nsf_ovl.s`,
 segmento `NSFOVL`) se enlaza con el OS para correr en `$D580`, pero ld65 lo deja en `build/NSFOVL.BIN` (1 KiB) y el
-Makefile lo pone **al principio de `EDFC/NSFPLAY.BIN`**, delante del reproductor en los seis idiomas del menú:
+Makefile lo pone **al principio de `EDFC/NSFPLAY.BIN`**, delante del reproductor en los siete idiomas del menú:
 
 ```
-NSFPLAY.BIN (50176 bytes) = NSFOVL.BIN (2 sectores: el lanzador)
-                          + nsf_XX/banco.bin de en, es, pt, de, fr y pl (16 sectores cada uno: los bancos 126,
+NSFPLAY.BIN (58368 bytes) = NSFOVL.BIN (2 sectores: el lanzador)
+                          + nsf_XX/banco.bin de en, es, pt, de, fr, pl y ru (16 sectores cada uno: los bancos 126,
                             la fuente, y 127, el reproductor)
 ```
 
-El lanzador copia el banco del idioma que muestra el menú (`idioma_cargado`: 0 inglés, 1 español, 2 portugués, 3 alemán, 4 francés, 5 polaco; si
+El lanzador copia el banco del idioma que muestra el menú (`idioma_cargado`: 0 inglés, 1 español, 2 portugués, 3 alemán, 4 francés, 5 polaco, 6 ruso; si
 está a medio copiar, el inglés). `gen_pantalla.py SALIDA idioma` genera los textos de cada banco (tabla `TXT`); el
-código es el mismo en los seis. Para que quepan: los tiles de más van en `$A0-$FF` y `$10-$1F` (las repeticiones de
+código es el mismo en los siete y cada banco lleva la fuente de su idioma. Para que quepan: los tiles de más van en `$A0-$FF` y `$10-$1F` (las repeticiones de
 los textos, `$02-$0F`), la banda de la fila 2 la dibuja el código y la fuente del banco llega hasta `$7A` (`` ` { | } ~ ``
 salen como espacio en el título, el autor y los derechos).
 

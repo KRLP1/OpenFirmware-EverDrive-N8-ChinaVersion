@@ -1456,8 +1456,8 @@ La solución es prestar a la fuente los primeros 8 KiB de su CHR y reponerlos al
 
 ### En el OS
 - `capturar` guarda esos 8 KiB en el segundo banco de la zona A, el de la CHR-RAM: `hay_chr_ram` dice que sí también con 512 KiB de CHR-ROM.
-- `prog_fuente` (`ss_prog.s`, overlay 4) pone la fuente antes de cada pantalla: los glifos `$20-$7F` de la ROM del OS y los seis de la mitad alta que
-  usan los textos (`ss_glifos.inc`, que saca `ss_textos.py`).
+- `prog_fuente` (`ss_prog.s`, overlay 4) pone la fuente antes de cada pantalla: los glifos `$20-$7F` de la ROM del OS y los de la mitad alta que
+  usan los textos (`ss_glifos.inc`, que saca `ss_textos.py`: el inglés; al lanzar, `prog_glifos` copia encima los del idioma, de `LANG.BIN`).
 - El bit 3 sigue a 1 desde que se escribe la fuente hasta que `restaurar` ha repuesto la CHR, también mientras espera a que se suelten los botones.
 - `restaurar` repone siempre la copia de la zona A, no la del `.sst`: un estado de otra versión de la ROM no puede estropear los gráficos.
 - Los `.sst` no cambian de formato; en estos juegos llevan 8 KiB de su CHR-ROM en el sitio de la CHR-RAM.

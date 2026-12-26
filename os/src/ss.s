@@ -18,6 +18,7 @@
         .setcpu "6502"
         .include "os.inc"
         .include "ss.inc"
+        .include "textos_ids.inc"
 
         .importzp sd_lba, sd_ptr
         .importzp nombre, dir_ent, clus, pp

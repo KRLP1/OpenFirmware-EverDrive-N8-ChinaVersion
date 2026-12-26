@@ -9,7 +9,7 @@
 
 **Complete free firmware** for the **EverDrive N8 China Version** (the Chinese clone of the EverDrive N8),
 for both cartridge versions: **Famicom and NES**. Everything the cartridge reads from the microSD card comes from
-here: **our own OS** (menu in English, Spanish, Portuguese, German, French and Polish, battery saves, Famicom Disk System), the menu RBF and
+here: **our own OS** (menu in English, Spanish, Portuguese, German, French, Polish and Russian, battery saves, Famicom Disk System), the menu RBF and
 **199 mappers** in Verilog. Clean-room implementation, validated against the Mesen2 emulator with synthetic-ROM
 fuzzing, simulation testbenches and real games on the console.
 
@@ -28,7 +28,7 @@ fuzzing, simulation testbenches and real games on the console.
 >
 > 🚀 **v1.2.0 (10 Dec 2026).** **NES 2.0** headers (mappers 256-767 and submappers; new mappers 268,
 > 286 and 319), an **NSF music player** with expansion sound chips (contributed by SCano92), a new **224-character
-> menu font** (Windows-1252 plus the Polish letters) with the selected row painted red by the
+> menu font** (Windows-1252) with the selected row painted red by the
 > FPGA, the game information line in its own colour (issue #16), **Game Genie** cheats you can switch on and off per
 > game from the menu (and a global option, off by default), and ▲▼ that move to the next / previous page. Two more
 > cartridges confirmed. Download it from [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); what is new in every version is in
@@ -226,7 +226,7 @@ work: rename them to `.srm` and put them in `EDFC/SAVE/`.
 (microSD root)
 ├── EDFC/                  ← from the zip, copied first
 │   ├── OS.BIN             the menu
-│   ├── LANG.BIN           Spanish, Portuguese, German, French and Polish
+│   ├── LANG.BIN           Spanish, Portuguese, German, French, Polish and Russian
 │   ├── NSFPLAY.BIN        the NSF music player
 │   ├── MAPROUT.BIN        which RBF each mapper uses
 │   ├── DISKSYS.ROM        ← YOUR FDS BIOS (not in the zip)
@@ -361,7 +361,7 @@ ones; 8-letter codes patch every 8 KiB page where the compare byte matches. Deta
 
 | Option | Values | What for |
 |---|---|---|
-| **Language / Idioma** | English, Español, Português, Deutsch, Français, Polski | Menu language. English by default. The others are in `EDFC/LANG.BIN`; if it is missing the menu stays in English and says so |
+| **Language / Idioma** | English, Español, Português, Deutsch, Français, Polski, Русский | Menu language. English by default. The others are in `EDFC/LANG.BIN`; if it is missing the menu stays in English and says so |
 | **Diagnostics** | Yes / No | Shows SD card and controller information |
 | **Colors** | Classic, Blue, Green, Amber | Menu colours |
 | **Last game at power-on** | Yes / No | At power-on the menu opens the last game's folder with the cursor on it. With No, it opens the root |
@@ -429,7 +429,7 @@ Fast loading: SMB3 (384 KiB) loads in about 3.8 s (it used to take 9.5 s).
   cursor (mapper, sizes, battery), the selected entry in red, ◀▶ changes page, Select+◀▶ jumps from letter to letter
   and, at power-on, it goes back to the last game.
 
-- **Languages** (English, Spanish, Brazilian Portuguese, German, French and Polish): the menu is **in English by default** and the first
+- **Languages** (English, Spanish, Brazilian Portuguese, German, French, Polish and Russian): the menu is **in English by default** and the first
   Select+Start option ("Language / Idioma") changes the language, which is saved. English is inside `OS.BIN`;
   the others are in `EDFC/LANG.BIN` (`make -C os` leaves it in `os/build/LANG.BIN`; the release zip
   already includes it). If `EDFC/LANG.BIN` is missing the OS stays in English and says so. All texts come from
@@ -561,7 +561,7 @@ text.
 
 **Firmware libre completo** para el **EverDrive N8 China Version** (el clon chino del EverDrive N8), en
 sus dos versiones: **Famicom y NES**. Todo lo que el cartucho lee de la microSD sale de aquí: un **OS propio**
-(menú en inglés, español, portugués, alemán, francés y polaco, partidas con pila, Famicom Disk System), el RBF del menú y **199 mappers** en
+(menú en inglés, español, portugués, alemán, francés, polaco y ruso, partidas con pila, Famicom Disk System), el RBF del menú y **199 mappers** en
 Verilog. Implementación clean room, validada contra el emulador Mesen2 con fuzz de ROMs sintéticas, bancos de
 simulación y juegos reales en la consola.
 
@@ -723,7 +723,7 @@ de los emuladores sirven: cámbiales la extensión a `.srm` y ponlas en `EDFC/SA
 (raíz de la microSD)
 ├── EDFC/                  ← del zip, copiada la primera
 │   ├── OS.BIN             el menú
-│   ├── LANG.BIN           español, portugués, alemán, francés y polaco
+│   ├── LANG.BIN           español, portugués, alemán, francés, polaco y ruso
 │   ├── NSFPLAY.BIN        el reproductor de música NSF
 │   ├── MAPROUT.BIN        qué RBF usa cada mapper
 │   ├── DISKSYS.ROM        ← TU BIOS FDS (no viene en el zip)
@@ -858,7 +858,7 @@ o en `$C000-$FFFF` si es mayor; los de 8 letras parchean cada página de 8 KiB d
 
 | Opción | Valores | Para qué |
 |---|---|---|
-| **Language / Idioma** | English, Español, Português, Deutsch, Français, Polski | Idioma del menú. De fábrica, inglés. Los demás están en `EDFC/LANG.BIN`; si falta, el menú sigue en inglés y avisa |
+| **Language / Idioma** | English, Español, Português, Deutsch, Français, Polski, Русский | Idioma del menú. De fábrica, inglés. Los demás están en `EDFC/LANG.BIN`; si falta, el menú sigue en inglés y avisa |
 | **Diagnóstico** | Sí / No | Muestra datos de la SD y del mando |
 | **Colores** | Clásico, Azul, Verde, Ámbar | Colores del menú |
 | **Último juego al encender** | Sí / No | Al encender, el menú abre la carpeta del último juego con el cursor sobre él. Con No, abre la raíz |
@@ -912,7 +912,7 @@ Qué hace hoy:
   botón RESET y el reset por mando del kit Lava RGB.
 - Lee la microSD con un controlador propio: FAT16 y FAT32, SDHC y SDSC, con o sin MBR. Solo escribe las partidas.
 - Recorre las carpetas de la tarjeta (21 entradas por página; A entra, B vuelve; ver [Controles](#controles)) y muestra los nombres largos con una
-  fuente propia, pensada para televisores CRT y con los caracteres de los seis idiomas del menú.
+  fuente propia, pensada para televisores CRT y con los caracteres de los siete idiomas del menú.
 - **Lanza juegos**: lee la cabecera iNES o NES 2.0 (el mapper hasta el 767 y el submapper llegan a la FPGA), busca el RBF en `EDFC/MAPROUT.BIN` (1 KiB; con 512 bytes vale hasta el mapper 255), carga el RBF en el FPGA, copia la
   PRG y la CHR y salta al juego con el número de mapper de la cabecera, sin traducirlo.
 
@@ -926,7 +926,7 @@ Carga rápida: SMB3 (384 KiB) se carga en unos 3,8 s (antes 9,5 s).
   juego bajo el cursor (mapper, tamaños, pila), la entrada seleccionada en rojo, ◀▶ cambia de página, Select+◀▶
   salta de letra en letra y, al encender, vuelve al último juego.
 
-- **Idiomas** (inglés, español, portugués de Brasil, alemán, francés y polaco): el menú sale **en inglés de fábrica** y la primera opción de
+- **Idiomas** (inglés, español, portugués de Brasil, alemán, francés, polaco y ruso): el menú sale **en inglés de fábrica** y la primera opción de
   Select+Start («Language / Idioma») cambia el idioma, que se guarda. El inglés va dentro de `OS.BIN`; los
   demás, en `EDFC/LANG.BIN` (`make -C os` lo deja en `os/build/LANG.BIN`; el zip de la release ya lo incluye). Si
   falta `EDFC/LANG.BIN` el OS sigue en inglés y avisa. Todos los textos salen de `os/textos.json`.

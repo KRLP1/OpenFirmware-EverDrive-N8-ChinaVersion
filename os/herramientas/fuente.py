@@ -31,10 +31,18 @@ IZQUIERDA = '◀'                     # $8D
 BLOQUE = '█'                        # $8F
 PUNTOS = '…'                        # $85 (el de CP-1252)
 ESPECIALES = {CURSOR: 0x81, IZQUIERDA: 0x8D, BLOQUE: 0x8F}
-# Las letras polacas que Windows-1252 no tiene, en el sitio de signos que ningún texto usa ($90 y $9D están sin definir; los demás:
-# ƒ † ‡ ˆ ‰ ˜ ¤ ¦ ¨ ¬ guion opcional ¯ ¶ ¸). En un nombre de archivo con uno de esos signos se ve la letra.
+# Hay tres fuentes, iguales en $20-$7F: la normal (Windows-1252 entera, con los tres dibujos del menú en huecos sin definir), la polaca y la
+# rusa. La normal va en OS.BIN; las tres mitades altas ($80-$FF), en EDFC/LANG.BIN (textos.py), y el OS carga la del idioma elegido.
+# Polaca: las 16 letras que Windows-1252 no tiene, en el sitio de signos raros ($90 y $9D están sin definir; los demás: ƒ † ‡ ˆ ‰ ˜ ¤ ¦ ¨ ¬
+# guion opcional ¯ ¶ ¸). Rusa: como Windows-1251 en las letras (А-я en $C0-$FF, Ё en $A8 y ё en $B8); los signos de $80-$BF se quedan.
 POLACO = dict(zip('ĄĆĘŁŃŚŹŻąćęłńśźż', (0x83, 0x86, 0x87, 0x88, 0x89, 0x90, 0x98, 0x9D, 0xA4, 0xA6, 0xA8, 0xAC, 0xAD, 0xAF, 0xB6, 0xB8)))
-ESPECIALES.update(POLACO)
+RUSO = {chr(0x410 + k): 0xC0 + k for k in range(64)}
+RUSO.update({'Ё': 0xA8, 'ё': 0xB8})
+FUENTES = ('normal', 'pl', 'ru')            # el orden en LANG.BIN
+PROPIAS = {'normal': {}, 'pl': POLACO, 'ru': RUSO}
+
+def fuente_de(idioma):
+    return idioma if idioma in PROPIAS else 'normal'
 
 G = {}
 
@@ -302,16 +310,76 @@ for car, base in [('ą', 'a'), ('ę', 'e'), ('Ą', 'A'), ('Ę', 'E')]:    # el r
 g('ł', "........ ..###... ...##... ...###.. ..###... ...##... ..####..")
 g('Ł', "........ .##..... .##..... .####... ###..... .##..... .######.")
 
+# ---------------------------------------------------------------- ruso (las letras iguales a una latina, con su mismo dibujo)
+for car, base in zip('АВЕКМНОРСТХаеорсух', 'ABEKMHOPCTXaeopcyx'):
+    G[car] = list(G[base])
+for car, base in (('Ё', 'Ë'), ('ё', 'ë')):
+    G[car] = list(G[base])
+for car, d in {
+    'Б': ".######. .##..... .#####.. .##..##. .##..##. .#####..",
+    'Г': ".######. .##..... .##..... .##..... .##..... .##.....",
+    'Д': "...####. ..##.##. ..##.##. ..##.##. .####### .##...##",
+    'Ж': ".#.##.#. .#.##.#. ..####.. ..####.. .#.##.#. .#.##.#.",
+    'З': "..####.. .##..##. ....##.. .....##. .##..##. ..####..",
+    'И': ".##..##. .##.###. .######. .######. .###.##. .##..##.",
+    'Л': "..#####. ..##.##. ..##.##. ..##.##. ..##.##. .##..##.",
+    'П': ".######. .##..##. .##..##. .##..##. .##..##. .##..##.",
+    'У': ".##..##. .##..##. .##..##. ..#####. .....##. ..####..",
+    'Ф': "...##... .######. .#.##.#. .#.##.#. .######. ...##...",
+    'Ц': ".##.##.. .##.##.. .##.##.. .##.##.. .##.##.. .######. .....##.",
+    'Ч': ".##..##. .##..##. .##..##. ..#####. .....##. .....##.",
+    'Ш': ".#.##.#. .#.##.#. .#.##.#. .#.##.#. .#.##.#. .######.",
+    'Щ': ".#.##.#. .#.##.#. .#.##.#. .#.##.#. .#.##.#. .####### ......##",
+    'Ъ': "###..... .##..... .#####.. .##..##. .##..##. .#####..",
+    'Ы': ".##...## .##...## .####.## .##.#.## .##.#.## .####.##",
+    'Ь': ".##..... .##..... .#####.. .##..##. .##..##. .#####..",
+    'Э': "..####.. .##..##. ...####. .....##. .##..##. ..####..",
+    'Ю': ".#..###. .#.##.## .####.## .#.##.## .#.##.## .#..###.",
+    'Я': "..#####. .##..##. .##..##. ..#####. ..##.##. .##..##.",
+    'б': "...####. ..##.... .#####.. .##..##. .##..##. ..####..",
+    'в': "........ .#####.. .##..##. .#####.. .##..##. .#####..",
+    'г': "........ .#####.. .##..... .##..... .##..... .##.....",
+    'д': "........ ..####.. ..#.##.. ..#.##.. ..#.##.. .######. .#....#.",
+    'ж': "........ .#.##.#. .#.##.#. ..####.. .#.##.#. .#.##.#.",
+    'з': "........ .#####.. .....##. ..####.. .....##. .#####..",
+    'и': "........ .##..##. .##.###. .######. .###.##. .##..##.",
+    'к': "........ .##..##. .##.##.. .####... .##.##.. .##..##.",
+    'л': "........ ..#####. ..##.##. ..##.##. ..##.##. .##..##.",
+    'м': "........ .##...## .###.### .####### .##.#.## .##...##",
+    'н': "........ .##..##. .##..##. .######. .##..##. .##..##.",
+    'п': "........ .######. .##..##. .##..##. .##..##. .##..##.",
+    'т': "........ .######. ...##... ...##... ...##... ...##...",
+    'ф': "........ ...##... .######. .#.##.#. .#.##.#. .######. ...##...",
+    'ц': "........ .##.##.. .##.##.. .##.##.. .##.##.. .######. .....##.",
+    'ч': "........ .##..##. .##..##. ..#####. .....##. .....##.",
+    'ш': "........ .#.##.#. .#.##.#. .#.##.#. .#.##.#. .######.",
+    'щ': "........ .#.##.#. .#.##.#. .#.##.#. .#.##.#. .####### ......##",
+    'ъ': "........ ###..... .##..... .#####.. .##..##. .#####..",
+    'ы': "........ .##...## .##...## .####.## .##.#.## .####.##",
+    'ь': "........ .##..... .##..... .#####.. .##..##. .#####..",
+    'э': "........ ..####.. .....##. ...####. .....##. ..####..",
+    'ю': "........ .#..###. .#.##.## .####.## .#.##.## .#..###.",
+    'я': "........ ..#####. .##..##. ..#####. ..##.##. .##..##.",
+}.items():
+    g(car, '........ ' + d)
+# (la Й, con el arco entre las dos patas, en la fila 0; la й, encima, en las filas 0 y 1 separada por la forma)
+g('Й', "...##... " + ' '.join(G['И'][1:7]))
+g('й', "..#..#.. ...##... " + ' '.join(G['и'][2:7]))
+
 g('¿', "........ ...##... ........ ...##... ..##.... .##..##. ..####..")
 g('¡', "........ ...##... ........ ...##... ...##... ...##... ...##...")
 
 
-def codigo(car):
-    """Código de tile de un carácter (el que usa el OS): Windows-1252, y ▶ ◀ █ en tres de sus huecos."""
+def codigo(car, idioma=None):
+    """Código de tile de un carácter en la fuente del idioma: el suyo propio (POLACO, RUSO) o Windows-1252, con ▶ ◀ █ en tres de sus huecos."""
+    propias = PROPIAS[fuente_de(idioma)]
+    if car in propias:
+        return propias[car]
     if car in ESPECIALES:
         return ESPECIALES[car]
     c = car.encode('cp1252')
     assert len(c) == 1 and c[0] >= 0x20, car
+    assert c[0] not in propias.values(), (car, idioma)           # su sitio lo ocupa una letra
     return c[0]
 
 
@@ -320,10 +388,18 @@ def tile(filas, rojo=False):
     return bytes(8) + plano if rojo else plano + bytes(8)
 
 
-def glifos():
+def caracteres(idioma=None):
+    """{código: carácter} de la fuente del idioma ($20-$FF)."""
+    propias = PROPIAS[fuente_de(idioma)]
+    ajenas = {c for f in PROPIAS.values() for c in f}
+    t = {codigo(c): c for c in G if c not in ajenas}
+    t.update({v: c for c, v in propias.items()})
+    return t
+
+
+def glifos(idioma=None):
     """Los 224 glifos de los códigos $20-$FF, 8 bytes cada uno (un bit por columna, el bit 7 a la izquierda)."""
-    por_codigo = {codigo(c): f for c, f in G.items() if c not in ESPECIALES}
-    por_codigo.update({codigo(c): G[c] for c in ESPECIALES})    # (encima de los signos cuyo sitio ocupan)
+    por_codigo = {k: G[c] for k, c in caracteres(idioma).items()}
     salida = bytearray()
     for c in range(0x20, 0x100):
         salida += tile(por_codigo.get(c, G[' ']))[:8]
@@ -331,11 +407,40 @@ def glifos():
     return bytes(salida)
 
 
-def chr_completo():
+NOMBRES_MAX = 45                            # entradas de la tabla de nombres (fat.s: CP_MAX)
+
+PL_INI = 21                                 # la primera letra polaca en la suya (orden.s: pl_cod)
+
+def tabla_nombres(idioma=None):
+    """La tabla con la que fat.s pasa los nombres de archivo (UCS-2) a la fuente: +0 entradas, +1 modo (1 = ruso: U+0410-U+044F a $C0-$FF y las
+    letras latinas con acento sin él), +2 los bytes altos, +2 + NOMBRES_MAX los bajos y +2 + 2 x NOMBRES_MAX los códigos. Van los caracteres
+    que no son su mismo byte y, con «?», los signos cuyo sitio ocupa una letra. Al final, relleno hasta 512 bytes."""
+    f = fuente_de(idioma)
+    propias = PROPIAS[f]
+    ent = []
+    for c in range(0x80, 0xA0):
+        try:
+            u = ord(bytes([c]).decode('cp1252'))
+        except UnicodeDecodeError:
+            continue
+        if c not in propias.values():
+            ent.append((u, c))
+    ent += [(ord(c), v) for c, v in propias.items() if not 0x410 <= ord(c) <= 0x44F]
+    ent += [(v, 0x3F) for v in sorted(propias.values()) if 0xA0 <= v < (0xC0 if f == 'ru' else 0x100)]
+    assert len(ent) <= NOMBRES_MAX, len(ent)
+    assert f != 'pl' or [v for _, v in ent[PL_INI:PL_INI + 16]] == list(POLACO.values())
+    assert f != 'normal' or len(ent) == 27                       # eeprom.s: CP_N
+    r = bytes([len(ent), f == 'ru'])
+    for col in ([u >> 8 for u, _ in ent], [u & 0xFF for u, _ in ent], [v for _, v in ent]):
+        r += bytes(col).ljust(NOMBRES_MAX, b'\0')
+    return r
+
+
+def chr_completo(idioma=None):
     """Las dos tablas de patrones como las deja el OS en la PPU (512 tiles, 16 bytes cada uno): $0000-$0FFF la fuente
     en el color 1 (plano 0; el tile t es el carácter t, $00-$1F vacíos) y $1000-$1FFF la misma en el color 2 (plano 1),
     la que la FPGA sirve en la fila elegida del menú (registro 142)."""
-    gl = glifos()
+    gl = glifos(idioma)
     salida = bytearray()
     for rojo in (False, True):
         for t in range(256):
@@ -345,8 +450,14 @@ def chr_completo():
 
 
 def main():
+    if len(sys.argv) > 2 and sys.argv[2] == '--idioma':          # la fuente de un idioma (el reproductor NSF lleva la suya)
+        open(sys.argv[1], 'wb').write(glifos(sys.argv[3]))
+        return
     salida = glifos()
     open(sys.argv[1], 'wb').write(salida)
+    if len(sys.argv) > 3 and sys.argv[2] == '--nombres':         # y la tabla de nombres de la fuente normal (eeprom.s)
+        open(sys.argv[3], 'wb').write(tabla_nombres())
+        return
     if len(sys.argv) > 2:                 # vista previa: una frase de prueba, a 4x, blanco sobre negro
         from PIL import Image
         lineas = ["EverDrive N8 - OS propio 0123456789", "¿Qué juego quieres lanzar, pingüino?",

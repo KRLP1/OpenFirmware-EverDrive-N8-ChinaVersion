@@ -31,6 +31,8 @@ import sys
 
 from cpu6502 import CPU
 import ss_mapas
+sys.path.append(str(pathlib.Path(__file__).resolve().parents[2] / 'os/herramientas'))
+import fuente as _fuente
 
 
 class SD:
@@ -179,6 +181,15 @@ def solo_es(f):
     zona está el PC ($0000, $8000, $C000 o $FC00 en adelante): se evalúa cuando eso puede cambiar, no en cada instrucción."""
     f.solo_es = True
     return f
+
+
+def _letras():
+    """(código, sus 8 bytes) -> letra, de las letras propias de las fuentes polaca y rusa."""
+    r = {}
+    for f in ('pl', 'ru'):
+        g = _fuente.glifos(f)
+        r.update({(c, g[(c - 0x20) * 8:(c - 0x20) * 8 + 8]): l for l, c in _fuente.PROPIAS[f].items()})
+    return r
 
 
 class Maquina:
@@ -619,10 +630,19 @@ class Maquina:
         return self.pal[a & 0x1F]
 
     # La fuente del OS propio (os/herramientas/fuente.py): ASCII en $20-$7E y Windows-1252 en $80-$FF, con ▶ ◀ █ en tres huecos
-    # de CP-1252 ($81, $8D, $8F); $A0 es un espacio. Los demás códigos ($00-$1F, $7F) no tienen carácter. Las letras polacas ocupan 16 signos sin uso.
+    # de CP-1252 ($81, $8D, $8F); $A0 es un espacio. Los demás códigos ($00-$1F, $7F) no tienen carácter. El polaco y el ruso llevan
+    # otra mitad alta: el carácter se saca del dibujo que hay de verdad en la CHR (LETRAS), que tiene que ser el de una de las tres.
     EXTRA = {c: bytes([c]).decode('cp1252') for c in range(0x80, 0x100) if c not in (0x81, 0x8D, 0x8F, 0x90, 0x9D, 0xA0)}
     EXTRA.update({0x81: '\u25b6', 0x8D: '\u25c0', 0x8F: '\u2588'})
-    EXTRA.update(zip((0x83, 0x86, 0x87, 0x88, 0x89, 0x90, 0x98, 0x9D, 0xA4, 0xA6, 0xA8, 0xAC, 0xAD, 0xAF, 0xB6, 0xB8), 'ĄĆĘŁŃŚŹŻąćęłńśźż'))
+    LETRAS = _letras()
+
+    def caracter(self, c):
+        if 32 <= c < 127:
+            return chr(c)
+        if c < 0x80:
+            return ' '
+        z = self._chr_dir(c * 16)
+        return self.LETRAS.get((c, bytes(self.chr[z:z + 8])), self.EXTRA.get(c, ' '))
 
     def pantalla(self):
         """Nametable 0 como texto (la BIOS y el v13 usan tiles con código ASCII; el OS propio, además, $80-$FF). Con ROJO,
@@ -631,7 +651,7 @@ class Maquina:
         filas = []
         for f in range(30):
             t = bytes(self.nt[f * 32:(f + 1) * 32])
-            s = ''.join(chr(c) if 32 <= c < 127 else self.EXTRA.get(c, ' ') for c in t).rstrip()
+            s = ''.join(self.caracter(c) for c in t).rstrip()
             if s.strip():
                 filas.append(f'{f:2d}{"▶" if f in rojas else " "}{s}')     # ▶ delante de la fila en rojo (la elegida)
         return '\n'.join(filas)

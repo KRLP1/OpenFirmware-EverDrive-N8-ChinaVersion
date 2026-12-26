@@ -10,7 +10,8 @@
   "pt": "A abrir  B voltar  ◀▶ página",
   "de": "A öffnen  B zurück  ◀▶ Seite",
   "fr": "A ouvrir  B retour  ◀▶ page",
-  "pl": "A otwórz  B wróć  ◀▶ strona"
+  "pl": "A otwórz  B wróć  ◀▶ strona",
+  "ru": "A открыть  B назад  ◀▶ стр."
  },
  {
   "id": "raiz",
@@ -23,7 +24,8 @@
   "pt": "Raiz",
   "de": "Hauptordner",
   "fr": "Racine",
-  "pl": "Katalog główny"
+  "pl": "Katalog główny",
+  "ru": "Корень"
  },
  {
   "id": "vacia",
@@ -36,7 +38,8 @@
   "pt": "(pasta vazia)",
   "de": "(leerer Ordner)",
   "fr": "(dossier vide)",
-  "pl": "(pusty folder)"
+  "pl": "(pusty folder)",
+  "ru": "(пустая папка)"
  },
  {
   "id": "pila",
@@ -49,7 +52,8 @@
   "pt": "salva",
   "de": "Batterie",
   "fr": "sauveg.",
-  "pl": "zapis"
+  "pl": "zapis",
+  "ru": "сохр."
  },
  {
   "id": "fds",
@@ -62,7 +66,8 @@
   "pt": "Disco FDS",
   "de": "FDS-Disk",
   "fr": "Disque FDS",
-  "pl": "Dysk FDS"
+  "pl": "Dysk FDS",
+  "ru": "Диск FDS"
  },
  {
   "id": "caras",
@@ -75,7 +80,8 @@
   "pt": "lados",
   "de": "Seiten",
   "fr": "faces",
-  "pl": "strony"
+  "pl": "strony",
+  "ru": "стороны"
  },
  {
   "id": "cara",
@@ -88,7 +94,8 @@
   "pt": "lado",
   "de": "Seite",
   "fr": "face",
-  "pl": "strona"
+  "pl": "strona",
+  "ru": "сторона"
  },
  {
   "id": "arr",
@@ -101,7 +108,8 @@
   "pt": "Início:",
   "de": "Start:",
   "fr": "Départ :",
-  "pl": "Start:"
+  "pl": "Start:",
+  "ru": "Старт:"
  },
  {
   "id": "frio",
@@ -114,7 +122,8 @@
   "pt": "ligado",
   "de": "Einschalten",
   "fr": "allumage",
-  "pl": "włączenie"
+  "pl": "włączenie",
+  "ru": "включение"
  },
  {
   "id": "reset",
@@ -127,7 +136,8 @@
   "pt": "reset",
   "de": "Reset",
   "fr": "reset",
-  "pl": "reset"
+  "pl": "reset",
+  "ru": "сброс"
  },
  {
   "id": "vuelta",
@@ -140,7 +150,8 @@
   "pt": "volta do jogo",
   "de": "nach dem Spiel",
   "fr": "retour de jeu",
-  "pl": "powrót z gry"
+  "pl": "powrót z gry",
+  "ru": "выход из игры"
  },
  {
   "id": "cluster",
@@ -153,7 +164,8 @@
   "pt": "cluster",
   "de": "Cluster",
   "fr": "cluster",
-  "pl": "klaster"
+  "pl": "klaster",
+  "ru": "кластер"
  },
  {
   "id": "error",
@@ -166,7 +178,8 @@
   "pt": "erro",
   "de": "Fehler",
   "fr": "erreur",
-  "pl": "błąd"
+  "pl": "błąd",
+  "ru": "ошибка"
  },
  {
   "id": "mando",
@@ -179,7 +192,8 @@
   "pt": "Controle:",
   "de": "Pad:",
   "fr": "Manette :",
-  "pl": "Pad:"
+  "pl": "Pad:",
+  "ru": "Геймпад:"
  },
  {
   "id": "m1",
@@ -192,7 +206,8 @@
   "pt": "Não é uma ROM válida",
   "de": "Keine gültige ROM",
   "fr": "ROM non valide",
-  "pl": "Nieprawidłowy ROM"
+  "pl": "Nieprawidłowy ROM",
+  "ru": "Это не ROM"
  },
  {
   "id": "a1",
@@ -205,7 +220,8 @@
   "pt": "Use arquivos .nes ou .fds",
   "de": "Nutze .nes- oder .fds-Dateien",
   "fr": "Prenez un fichier .nes ou .fds",
-  "pl": "Użyj plików .nes lub .fds"
+  "pl": "Użyj plików .nes lub .fds",
+  "ru": "Нужны файлы .nes или .fds"
  },
  {
   "id": "m2",
@@ -218,7 +234,8 @@
   "pt": "ROM grande demais",
   "de": "ROM zu groß",
   "fr": "ROM trop grande",
-  "pl": "ROM jest za duży"
+  "pl": "ROM jest za duży",
+  "ru": "ROM слишком большой"
  },
  {
   "id": "a2",
@@ -231,7 +248,8 @@
   "pt": "Máx. 512 KiB de PRG e CHR",
   "de": "Max. 512 KiB PRG und CHR",
   "fr": "Max. 512 KiB PRG et CHR",
-  "pl": "Maks. 512 KiB PRG i CHR"
+  "pl": "Maks. 512 KiB PRG i CHR",
+  "ru": "Макс. 512 КБ PRG и CHR"
  },
  {
   "id": "m3",
@@ -244,7 +262,8 @@
   "pt": "Falta EDFC/MAPROUT.BIN",
   "de": "EDFC/MAPROUT.BIN fehlt",
   "fr": "EDFC/MAPROUT.BIN absent",
-  "pl": "Brak EDFC/MAPROUT.BIN"
+  "pl": "Brak EDFC/MAPROUT.BIN",
+  "ru": "Нет EDFC/MAPROUT.BIN"
  },
  {
   "id": "a3",
@@ -257,7 +276,8 @@
   "pt": "Copie EDFC do zip",
   "de": "EDFC aus dem Zip kopieren",
   "fr": "Copiez EDFC depuis le zip",
-  "pl": "Skopiuj EDFC z pliku zip"
+  "pl": "Skopiuj EDFC z pliku zip",
+  "ru": "Скопируйте EDFC из zip"
  },
  {
   "id": "m4",
@@ -270,7 +290,8 @@
   "pt": "Mapper não suportado: ",
   "de": "Mapper nicht unterstützt: ",
   "fr": "Mapper non géré : ",
-  "pl": "Nieobsługiwany mapper: "
+  "pl": "Nieobsługiwany mapper: ",
+  "ru": "Маппер не поддержан: "
  },
  {
   "id": "a4",
@@ -283,7 +304,8 @@
   "pt": "Este jogo ainda não roda",
   "de": "Spiel läuft noch nicht",
   "fr": "Ce jeu ne marche pas encore",
-  "pl": "Ta gra jeszcze nie działa"
+  "pl": "Ta gra jeszcze nie działa",
+  "ru": "Эта игра пока не работает"
  },
  {
   "id": "m5",
@@ -296,7 +318,8 @@
   "pt": "Falta o RBF ",
   "de": "RBF fehlt: ",
   "fr": "RBF absent : ",
-  "pl": "Brak pliku RBF "
+  "pl": "Brak pliku RBF ",
+  "ru": "Нет файла RBF "
  },
  {
   "id": "a5",
@@ -309,7 +332,8 @@
   "pt": "Copie EDFC/MAPS do zip",
   "de": "EDFC/MAPS aus Zip kopieren",
   "fr": "Copiez EDFC/MAPS du zip",
-  "pl": "Skopiuj EDFC/MAPS z zip"
+  "pl": "Skopiuj EDFC/MAPS z zip",
+  "ru": "Скопируйте EDFC/MAPS из zip"
  },
  {
   "id": "m6",
@@ -322,7 +346,8 @@
   "pt": "RBF fragmentado no SD",
   "de": "RBF auf der SD fragmentiert",
   "fr": "RBF fragmenté sur la SD",
-  "pl": "RBF pofragmentowany na SD"
+  "pl": "RBF pofragmentowany na SD",
+  "ru": "RBF фрагментирован на SD"
  },
  {
   "id": "a6",
@@ -335,7 +360,8 @@
   "pt": "Exclua e copie de novo",
   "de": "Löschen und neu kopieren",
   "fr": "Effacez-le et recopiez-le",
-  "pl": "Usuń go i skopiuj ponownie"
+  "pl": "Usuń go i skopiuj ponownie",
+  "ru": "Удалите и скопируйте снова"
  },
  {
   "id": "m7",
@@ -348,7 +374,8 @@
   "pt": "Erro ao ler o SD: ",
   "de": "SD-Lesefehler: ",
   "fr": "Erreur de lecture SD : ",
-  "pl": "Błąd odczytu SD: "
+  "pl": "Błąd odczytu SD: ",
+  "ru": "Ошибка чтения SD: "
  },
  {
   "id": "a7",
@@ -361,7 +388,8 @@
   "pt": "Reinsira o cartão SD",
   "de": "SD-Karte neu einstecken",
   "fr": "Réinsérez la carte SD",
-  "pl": "Wyjmij i włóż kartę SD"
+  "pl": "Wyjmij i włóż kartę SD",
+  "ru": "Выньте и вставьте SD-карту"
  },
  {
   "id": "m8",
@@ -374,7 +402,8 @@
   "pt": "A FPGA não iniciou",
   "de": "FPGA startet nicht",
   "fr": "Le FPGA ne démarre pas",
-  "pl": "FPGA nie startuje"
+  "pl": "FPGA nie startuje",
+  "ru": "FPGA не запускается"
  },
  {
   "id": "a8",
@@ -387,7 +416,8 @@
   "pt": "Desligue e ligue o console",
   "de": "Konsole aus- und einschalten",
   "fr": "Éteignez et rallumez",
-  "pl": "Wyłącz i włącz konsolę"
+  "pl": "Wyłącz i włącz konsolę",
+  "ru": "Выключите и включите консоль"
  },
  {
   "id": "m9",
@@ -400,7 +430,8 @@
   "pt": "Subpastas demais",
   "de": "Zu viele Unterordner",
   "fr": "Trop de sous-dossiers",
-  "pl": "Za dużo podfolderów"
+  "pl": "Za dużo podfolderów",
+  "ru": "Слишком много подпапок"
  },
  {
   "id": "a9",
@@ -413,7 +444,8 @@
   "pt": "Máximo 8 níveis de pastas",
   "de": "Max. 8 Ordnerebenen",
   "fr": "8 niveaux de dossiers max.",
-  "pl": "Maks. 8 poziomów folderów"
+  "pl": "Maks. 8 poziomów folderów",
+  "ru": "Не более 8 уровней папок"
  },
  {
   "id": "m10",
@@ -426,7 +458,8 @@
   "pt": "Falta a pasta EDFC/SAVE",
   "de": "Ordner EDFC/SAVE fehlt",
   "fr": "Dossier EDFC/SAVE absent",
-  "pl": "Brak folderu EDFC/SAVE"
+  "pl": "Brak folderu EDFC/SAVE",
+  "ru": "Нет папки EDFC/SAVE"
  },
  {
   "id": "a10",
@@ -439,7 +472,8 @@
   "pt": "Crie-a para salvar jogos",
   "de": "Für Spielstände anlegen",
   "fr": "Créez-le pour sauvegarder",
-  "pl": "Utwórz go, by zapisywać gry"
+  "pl": "Utwórz go, by zapisywać gry",
+  "ru": "Создайте её для сохранений"
  },
  {
   "id": "m11",
@@ -452,7 +486,8 @@
   "pt": "SD cheio: jogo não salvo",
   "de": "SD voll: nicht gespeichert",
   "fr": "SD pleine : non sauvegardé",
-  "pl": "SD pełna: gry nie zapisano"
+  "pl": "SD pełna: gry nie zapisano",
+  "ru": "SD полна: игра не сохранена"
  },
  {
   "id": "a11",
@@ -465,7 +500,8 @@
   "pt": "Libere espaço no SD",
   "de": "Platz auf der SD schaffen",
   "fr": "Libérez de la place sur la SD",
-  "pl": "Zwolnij miejsce na SD"
+  "pl": "Zwolnij miejsce na SD",
+  "ru": "Освободите место на SD"
  },
  {
   "id": "m12",
@@ -478,7 +514,8 @@
   "pt": "Erro ao gravar no SD: ",
   "de": "SD-Schreibfehler: ",
   "fr": "Erreur d'écriture SD : ",
-  "pl": "Błąd zapisu SD: "
+  "pl": "Błąd zapisu SD: ",
+  "ru": "Ошибка записи SD: "
  },
  {
   "id": "a12",
@@ -491,7 +528,8 @@
   "pt": "SD travado ou danificado?",
   "de": "SD gesperrt oder defekt?",
   "fr": "SD verrouillée ou abîmée ?",
-  "pl": "SD zablokowana lub wadliwa?"
+  "pl": "SD zablokowana lub wadliwa?",
+  "ru": "SD защищена или повреждена?"
  },
  {
   "id": "m13",
@@ -504,7 +542,8 @@
   "pt": "Save vazio em EDFC/SAVE",
   "de": "Leerer Stand in EDFC/SAVE",
   "fr": "Sauvegarde vide (EDFC/SAVE)",
-  "pl": "Pusty zapis w EDFC/SAVE"
+  "pl": "Pusty zapis w EDFC/SAVE",
+  "ru": "Пустой файл в EDFC/SAVE"
  },
  {
   "id": "a13",
@@ -517,7 +556,8 @@
   "pt": "Exclua ou copie de novo",
   "de": "Löschen oder neu kopieren",
   "fr": "Effacez-la ou recopiez-la",
-  "pl": "Usuń go lub skopiuj ponownie"
+  "pl": "Usuń go lub skopiuj ponownie",
+  "ru": "Удалите или скопируйте снова"
  },
  {
   "id": "m14",
@@ -530,7 +570,8 @@
   "pt": "Save anterior falhou: ",
   "de": "Alter Stand ungesichert: ",
   "fr": "Sauvegarde préc. ratée : ",
-  "pl": "Poprzedni zapis nieudany: "
+  "pl": "Poprzedni zapis nieudany: ",
+  "ru": "Прошлая не сохранена: "
  },
  {
   "id": "a14",
@@ -543,7 +584,8 @@
   "pt": "Verifique o SD e tente de novo",
   "de": "SD prüfen, neu versuchen",
   "fr": "Vérifiez la SD et réessayez",
-  "pl": "Sprawdź SD i spróbuj znowu"
+  "pl": "Sprawdź SD i spróbuj znowu",
+  "ru": "Проверьте SD и повторите"
  },
  {
   "id": "m15",
@@ -556,7 +598,8 @@
   "pt": "Jogo salvo",
   "de": "Spiel gespeichert",
   "fr": "Partie sauvegardée",
-  "pl": "Gra zapisana"
+  "pl": "Gra zapisana",
+  "ru": "Игра сохранена"
  },
  {
   "id": "m16",
@@ -569,7 +612,8 @@
   "pt": "Jogo não salvo: ",
   "de": "Nicht gespeichert: ",
   "fr": "Partie non sauvée : ",
-  "pl": "Gry nie zapisano: "
+  "pl": "Gry nie zapisano: ",
+  "ru": "Игра не сохранена: "
  },
  {
   "id": "a16",
@@ -582,7 +626,8 @@
   "pt": "Vai tentar de novo depois",
   "de": "Neuer Versuch folgt später",
   "fr": "Nouvel essai plus tard",
-  "pl": "Kolejna próba później"
+  "pl": "Kolejna próba później",
+  "ru": "Повторим попытку позже"
  },
  {
   "id": "m17",
@@ -595,7 +640,8 @@
   "pt": "Save não encontrado",
   "de": "Spielstand nicht gefunden",
   "fr": "Sauvegarde introuvable",
-  "pl": "Nie znaleziono zapisu"
+  "pl": "Nie znaleziono zapisu",
+  "ru": "Сохранение не найдено"
  },
  {
   "id": "a17",
@@ -608,7 +654,8 @@
   "pt": "Começando sem save",
   "de": "Start ohne Spielstand",
   "fr": "Départ sans sauvegarde",
-  "pl": "Start bez zapisu"
+  "pl": "Start bez zapisu",
+  "ru": "Запуск без сохранения"
  },
  {
   "id": "m18",
@@ -621,7 +668,8 @@
   "pt": "Arquivo não encontrado",
   "de": "Datei nicht gefunden",
   "fr": "Fichier introuvable",
-  "pl": "Nie znaleziono pliku"
+  "pl": "Nie znaleziono pliku",
+  "ru": "Файл не найден"
  },
  {
   "id": "a18",
@@ -634,7 +682,8 @@
   "pt": "O cartão SD foi trocado?",
   "de": "SD-Karte gewechselt?",
   "fr": "Carte SD changée ?",
-  "pl": "Czy zmieniono kartę SD?"
+  "pl": "Czy zmieniono kartę SD?",
+  "ru": "SD-карту заменили?"
  },
  {
   "id": "m19",
@@ -647,7 +696,8 @@
   "pt": "Imagem FDS inválida",
   "de": "Ungültiges FDS-Image",
   "fr": "Image FDS non valide",
-  "pl": "Nieprawidłowy obraz FDS"
+  "pl": "Nieprawidłowy obraz FDS",
+  "ru": "Неверный образ FDS"
  },
  {
   "id": "a19",
@@ -660,7 +710,8 @@
   "pt": "Use uma imagem .fds válida",
   "de": "Korrektes .fds-Image nutzen",
   "fr": "Prenez une bonne image .fds",
-  "pl": "Użyj poprawnego obrazu .fds"
+  "pl": "Użyj poprawnego obrazu .fds",
+  "ru": "Нужен правильный образ .fds"
  },
  {
   "id": "m20",
@@ -673,7 +724,8 @@
   "pt": "FDS: carga não suportada",
   "de": "FDS: Lader nicht unterstützt",
   "fr": "FDS : chargeur non géré",
-  "pl": "FDS: nieobsługiwany loader"
+  "pl": "FDS: nieobsługiwany loader",
+  "ru": "FDS: загрузчик не поддержан"
  },
  {
   "id": "a20",
@@ -686,7 +738,8 @@
   "pt": "Este disco ainda não carrega",
   "de": "Disk lädt noch nicht",
   "fr": "Ce disque ne charge pas encore",
-  "pl": "Ten dysk jeszcze nie działa"
+  "pl": "Ten dysk jeszcze nie działa",
+  "ru": "Этот диск пока не работает"
  },
  {
   "id": "m21",
@@ -699,7 +752,8 @@
   "pt": "Falta EDFC/DISKSYS.ROM",
   "de": "EDFC/DISKSYS.ROM fehlt",
   "fr": "EDFC/DISKSYS.ROM absent",
-  "pl": "Brak EDFC/DISKSYS.ROM"
+  "pl": "Brak EDFC/DISKSYS.ROM",
+  "ru": "Нет EDFC/DISKSYS.ROM"
  },
  {
   "id": "a21",
@@ -712,7 +766,8 @@
   "pt": "Coloque a BIOS do FDS lá",
   "de": "FDS-BIOS dorthin kopieren",
   "fr": "Copiez-y le BIOS du FDS",
-  "pl": "Skopiuj tam BIOS FDS"
+  "pl": "Skopiuj tam BIOS FDS",
+  "ru": "Скопируйте туда BIOS FDS"
  },
  {
   "id": "m22",
@@ -725,7 +780,8 @@
   "pt": "BIOS FDS de emulador",
   "de": "FDS-BIOS eines Emulators",
   "fr": "BIOS FDS d'émulateur",
-  "pl": "BIOS FDS z emulatora"
+  "pl": "BIOS FDS z emulatora",
+  "ru": "BIOS FDS от эмулятора"
  },
  {
   "id": "a22",
@@ -738,7 +794,8 @@
   "pt": "Use um dump do console real",
   "de": "Dump der Konsole verwenden",
   "fr": "Prenez un dump de console",
-  "pl": "Użyj zrzutu z konsoli"
+  "pl": "Użyj zrzutu z konsoli",
+  "ru": "Нужен дамп с консоли"
  },
  {
   "id": "m23",
@@ -751,7 +808,8 @@
   "pt": "BIOS FDS desconhecida",
   "de": "Unbekanntes FDS-BIOS",
   "fr": "BIOS FDS inconnu",
-  "pl": "Nieznany BIOS FDS"
+  "pl": "Nieznany BIOS FDS",
+  "ru": "Неизвестный BIOS FDS"
  },
  {
   "id": "a23",
@@ -764,7 +822,8 @@
   "pt": "Use a BIOS FDS original",
   "de": "Original-FDS-BIOS verwenden",
   "fr": "Prenez le BIOS FDS d'origine",
-  "pl": "Użyj oryginalnego BIOS FDS"
+  "pl": "Użyj oryginalnego BIOS FDS",
+  "ru": "Нужен оригинальный BIOS FDS"
  },
  {
   "id": "m24",
@@ -777,7 +836,8 @@
   "pt": "Disco FDS salvo",
   "de": "FDS-Disk gespeichert",
   "fr": "Disque FDS sauvegardé",
-  "pl": "Dysk FDS zapisany"
+  "pl": "Dysk FDS zapisany",
+  "ru": "Диск FDS сохранён"
  },
  {
   "id": "m25",
@@ -790,7 +850,8 @@
   "pt": "A EEPROM não responde",
   "de": "EEPROM antwortet nicht",
   "fr": "L'EEPROM ne répond pas",
-  "pl": "EEPROM nie odpowiada"
+  "pl": "EEPROM nie odpowiada",
+  "ru": "EEPROM не отвечает"
  },
  {
   "id": "a25",
@@ -803,7 +864,8 @@
   "pt": "Copie EDFC/MAPS do zip",
   "de": "EDFC/MAPS aus Zip kopieren",
   "fr": "Copiez EDFC/MAPS du zip",
-  "pl": "Skopiuj EDFC/MAPS z zip"
+  "pl": "Skopiuj EDFC/MAPS z zip",
+  "ru": "Скопируйте EDFC/MAPS из zip"
  },
  {
   "id": "m26",
@@ -816,7 +878,8 @@
   "pt": "EEPROM perdida ao desligar",
   "de": "EEPROM beim Ausschalten weg",
   "fr": "EEPROM perdue à l'arrêt",
-  "pl": "Utracono EEPROM (wyłączenie)"
+  "pl": "Utracono EEPROM (wyłączenie)",
+  "ru": "EEPROM утеряна (выключение)"
  },
  {
   "id": "a26",
@@ -829,7 +892,8 @@
   "pt": "Segure RESET antes de desligar",
   "de": "RESET halten, dann ausschalten",
   "fr": "Gardez RESET avant d'éteindre",
-  "pl": "Wyłączaj, trzymając RESET"
+  "pl": "Wyłączaj, trzymając RESET",
+  "ru": "Выключайте, держа RESET"
  },
  {
   "id": "a27",
@@ -842,7 +906,8 @@
   "pt": "Copie EDFC do zip",
   "de": "EDFC aus dem Zip kopieren",
   "fr": "Copiez EDFC depuis le zip",
-  "pl": "Skopiuj EDFC z pliku zip"
+  "pl": "Skopiuj EDFC z pliku zip",
+  "ru": "Скопируйте EDFC из zip"
  },
  {
   "id": "m27",
@@ -855,7 +920,8 @@
   "pt": "Falta EDFC/LANG.BIN",
   "de": "EDFC/LANG.BIN fehlt",
   "fr": "EDFC/LANG.BIN absent",
-  "pl": "Brak EDFC/LANG.BIN"
+  "pl": "Brak EDFC/LANG.BIN",
+  "ru": "Нет EDFC/LANG.BIN"
  },
  {
   "id": "m28",
@@ -868,7 +934,8 @@
   "pt": "NSF de FDS não suportado",
   "de": "FDS-NSF nicht unterstützt",
   "fr": "NSF FDS non géré",
-  "pl": "NSF z FDS nieobsługiwany"
+  "pl": "NSF z FDS nieobsługiwany",
+  "ru": "NSF с FDS не поддержан"
  },
  {
   "id": "a28",
@@ -881,7 +948,8 @@
   "pt": "Use um NSF sem som de FDS",
   "de": "NSF ohne FDS-Klang nutzen",
   "fr": "Prenez un NSF sans son FDS",
-  "pl": "Użyj NSF bez dźwięku FDS"
+  "pl": "Użyj NSF bez dźwięku FDS",
+  "ru": "Нужен NSF без звука FDS"
  },
  {
   "id": "m29",
@@ -894,7 +962,8 @@
   "pt": "Falta EDFC/NSFPLAY.BIN",
   "de": "EDFC/NSFPLAY.BIN fehlt",
   "fr": "EDFC/NSFPLAY.BIN absent",
-  "pl": "Brak EDFC/NSFPLAY.BIN"
+  "pl": "Brak EDFC/NSFPLAY.BIN",
+  "ru": "Нет EDFC/NSFPLAY.BIN"
  },
  {
   "id": "a29",
@@ -907,7 +976,8 @@
   "pt": "Copie EDFC do zip",
   "de": "EDFC aus dem Zip kopieren",
   "fr": "Copiez EDFC depuis le zip",
-  "pl": "Skopiuj EDFC z pliku zip"
+  "pl": "Skopiuj EDFC z pliku zip",
+  "ru": "Скопируйте EDFC из zip"
  },
  {
   "id": "o_tit",
@@ -920,7 +990,8 @@
   "pt": "Opções",
   "de": "Optionen",
   "fr": "Options",
-  "pl": "Opcje"
+  "pl": "Opcje",
+  "ru": "Настройки"
  },
  {
   "id": "o_idi",
@@ -933,7 +1004,8 @@
   "pt": "Language / Idioma",
   "de": "Language / Idioma",
   "fr": "Language / Idioma",
-  "pl": "Language / Idioma"
+  "pl": "Language / Idioma",
+  "ru": "Language / Idioma"
  },
  {
   "id": "o_vol",
@@ -946,7 +1018,8 @@
   "pt": "Volume do áudio extra",
   "de": "Lautstärke der Soundchips",
   "fr": "Volume audio d'extension",
-  "pl": "Głośność układów dźwięku"
+  "pl": "Głośność układów dźwięku",
+  "ru": "Громкость звуковых чипов"
  },
  {
   "id": "o_vd1",
@@ -959,7 +1032,8 @@
   "pt": "Um volume por chip",
   "de": "Lautstärke je Soundchip",
   "fr": "Un volume par puce",
-  "pl": "Głośność każdego układu"
+  "pl": "Głośność każdego układu",
+  "ru": "Громкость каждого чипа"
  },
  {
   "id": "o_vp1",
@@ -972,7 +1046,8 @@
   "pt": "0 = volume calibrado",
   "de": "0 = kalibriert",
   "fr": "0 = volume calibré",
-  "pl": "0 = głośność wzorcowa"
+  "pl": "0 = głośność wzorcowa",
+  "ru": "0 = исходная громкость"
  },
  {
   "id": "o_vp2",
@@ -985,7 +1060,8 @@
   "pt": "Ouve-se em Famicom/NES mod",
   "de": "Auf Famicom oder NES-Mod",
   "fr": "Sur Famicom ou NES modifiée",
-  "pl": "Famicom lub NES po przeróbce"
+  "pl": "Famicom lub NES po przeróbce",
+  "ru": "Famicom или NES с доработкой"
  },
  {
   "id": "o_dia",
@@ -998,7 +1074,8 @@
   "pt": "Diagnóstico",
   "de": "Diagnose",
   "fr": "Diagnostic",
-  "pl": "Diagnostyka"
+  "pl": "Diagnostyka",
+  "ru": "Диагностика"
  },
  {
   "id": "o_dn",
@@ -1011,7 +1088,8 @@
   "pt": "Dados do SD e do controle",
   "de": "Zeigt SD- und Pad-Infos",
   "fr": "Infos de la SD et manette",
-  "pl": "Informacje o SD i padzie"
+  "pl": "Informacje o SD i padzie",
+  "ru": "Данные SD и геймпада"
  },
  {
   "id": "o_col",
@@ -1024,7 +1102,8 @@
   "pt": "Cores",
   "de": "Farben",
   "fr": "Couleurs",
-  "pl": "Kolory"
+  "pl": "Kolory",
+  "ru": "Цвета"
  },
  {
   "id": "o_t0",
@@ -1037,7 +1116,8 @@
   "pt": "Clássico",
   "de": "Klassisch",
   "fr": "Classique",
-  "pl": "Klasyczny"
+  "pl": "Klasyczny",
+  "ru": "Классика"
  },
  {
   "id": "o_t1",
@@ -1050,7 +1130,8 @@
   "pt": "Azul",
   "de": "Blau",
   "fr": "Bleu",
-  "pl": "Niebieski"
+  "pl": "Niebieski",
+  "ru": "Синий"
  },
  {
   "id": "o_t2",
@@ -1063,7 +1144,8 @@
   "pt": "Verde",
   "de": "Grün",
   "fr": "Vert",
-  "pl": "Zielony"
+  "pl": "Zielony",
+  "ru": "Зелёный"
  },
  {
   "id": "o_t3",
@@ -1076,7 +1158,8 @@
   "pt": "Âmbar",
   "de": "Bernstein",
   "fr": "Ambre",
-  "pl": "Bursztyn"
+  "pl": "Bursztyn",
+  "ru": "Янтарный"
  },
  {
   "id": "o_ule",
@@ -1089,7 +1172,8 @@
   "pt": "Último jogo ao ligar",
   "de": "Letztes Spiel beim Start",
   "fr": "Dernier jeu à l'allumage",
-  "pl": "Ostatnia gra po włączeniu"
+  "pl": "Ostatnia gra po włączeniu",
+  "ru": "Последняя игра при включении"
  },
  {
   "id": "o_ulr",
@@ -1102,7 +1186,8 @@
   "pt": "Último jogo após RESET",
   "de": "Letztes Spiel nach RESET",
   "fr": "Dernier jeu après RESET",
-  "pl": "Ostatnia gra po RESET"
+  "pl": "Ostatnia gra po RESET",
+  "ru": "Последняя игра после RESET"
  },
  {
   "id": "o_un",
@@ -1115,7 +1200,8 @@
   "pt": "Ao ligar, volta para ele",
   "de": "Beim Einschalten dorthin",
   "fr": "À l'allumage, y revenir",
-  "pl": "Po włączeniu wraca do niej"
+  "pl": "Po włączeniu wraca do niej",
+  "ru": "При старте вернуться к ней"
  },
  {
   "id": "o_urn",
@@ -1128,7 +1214,8 @@
   "pt": "Após RESET, volta para ele",
   "de": "Nach RESET wieder dorthin",
   "fr": "Après RESET, y revenir",
-  "pl": "Po RESET wraca do niej"
+  "pl": "Po RESET wraca do niej",
+  "ru": "После RESET вернуться к ней"
  },
  {
   "id": "o_si",
@@ -1141,7 +1228,8 @@
   "pt": "Sim",
   "de": "Ja",
   "fr": "Oui",
-  "pl": "Tak"
+  "pl": "Tak",
+  "ru": "Да"
  },
  {
   "id": "o_no",
@@ -1154,7 +1242,8 @@
   "pt": "Não",
   "de": "Nein",
   "fr": "Non",
-  "pl": "Nie"
+  "pl": "Nie",
+  "ru": "Нет"
  },
  {
   "id": "o_ctl",
@@ -1167,7 +1256,8 @@
   "pt": "Controles",
   "de": "Steuerung",
   "fr": "Commandes",
-  "pl": "Sterowanie"
+  "pl": "Sterowanie",
+  "ru": "Управление"
  },
  {
   "id": "o_acd",
@@ -1180,7 +1270,8 @@
   "pt": "Sobre",
   "de": "Über",
   "fr": "À propos",
-  "pl": "O programie"
+  "pl": "O programie",
+  "ru": "О программе"
  },
  {
   "id": "o_pag",
@@ -1193,7 +1284,8 @@
   "pt": "Aperte A para ver",
   "de": "A drücken zum Öffnen",
   "fr": "Appuyez sur A pour voir",
-  "pl": "Naciśnij A, by zobaczyć"
+  "pl": "Naciśnij A, by zobaczyć",
+  "ru": "Нажмите A для просмотра"
  },
  {
   "id": "o_a1",
@@ -1206,7 +1298,8 @@
   "pt": "Cima/baixo: escolher opção",
   "de": "Hoch/runter: Option wählen",
   "fr": "Haut/bas : choisir",
-  "pl": "Góra/dół: wybór opcji"
+  "pl": "Góra/dół: wybór opcji",
+  "ru": "Вверх/вниз: выбор"
  },
  {
   "id": "o_a2",
@@ -1219,7 +1312,8 @@
   "pt": "◀▶ mudar  B salvar e sair",
   "de": "◀▶ ändern  B sichern und raus",
   "fr": "◀▶ changer  B garder et sortir",
-  "pl": "◀▶ zmień  B zapisz i wyjdź"
+  "pl": "◀▶ zmień  B zapisz i wyjdź",
+  "ru": "◀▶ смена  B сохранить и выйти"
  },
  {
   "id": "o_gg",
@@ -1232,7 +1326,8 @@
   "pt": "Truques Game Genie",
   "de": "Game-Genie-Codes",
   "fr": "Codes Game Genie",
-  "pl": "Kody Game Genie"
+  "pl": "Kody Game Genie",
+  "ru": "Коды Game Genie"
  },
  {
   "id": "o_ggn",
@@ -1245,7 +1340,8 @@
   "pt": "Start no jogo os abre",
   "de": "Start auf Spiel öffnet sie",
   "fr": "Start sur un jeu les ouvre",
-  "pl": "Start na grze otwiera je"
+  "pl": "Start na grze otwiera je",
+  "ru": "Start на игре открывает их"
  },
  {
   "id": "c_l",
@@ -1258,7 +1354,8 @@
   "pt": "Na lista",
   "de": "In der Liste",
   "fr": "Dans la liste",
-  "pl": "Na liście"
+  "pl": "Na liście",
+  "ru": "В списке"
  },
  {
   "id": "c1",
@@ -1271,7 +1368,8 @@
   "pt": "A / Start     abrir ou jogar",
   "de": "A / Start     öffnen, spielen",
   "fr": "A / Start     ouvrir ou jouer",
-  "pl": "A / Start     otwórz lub graj"
+  "pl": "A / Start     otwórz lub graj",
+  "ru": "A / Start     открыть, играть"
  },
  {
   "id": "c2",
@@ -1284,7 +1382,8 @@
   "pt": "B             voltar",
   "de": "B             zurück",
   "fr": "B             retour",
-  "pl": "B             wróć"
+  "pl": "B             wróć",
+  "ru": "B             назад"
  },
  {
   "id": "c3",
@@ -1297,7 +1396,8 @@
   "pt": "Cima/baixo    mover (segure)",
   "de": "Hoch/runter   wählen (halten)",
   "fr": "Haut/bas      bouger (tenir)",
-  "pl": "Góra/dół      ruch (trzymaj)"
+  "pl": "Góra/dół      ruch (trzymaj)",
+  "ru": "Вверх/вниз    курсор (держ.)"
  },
  {
   "id": "c4",
@@ -1310,7 +1410,8 @@
   "pt": "◀▶            mudar página",
   "de": "◀▶            Seite wechseln",
   "fr": "◀▶            changer de page",
-  "pl": "◀▶            zmiana strony"
+  "pl": "◀▶            zmiana strony",
+  "ru": "◀▶            страница"
  },
  {
   "id": "c5",
@@ -1323,7 +1424,8 @@
   "pt": "Select+◀▶     pular por letra",
   "de": "Select+◀▶     zum Buchstaben",
   "fr": "Select+◀▶     changer lettre",
-  "pl": "Select+◀▶     skok do litery"
+  "pl": "Select+◀▶     skok do litery",
+  "ru": "Select+◀▶     к другой букве"
  },
  {
   "id": "c6",
@@ -1336,7 +1438,8 @@
   "pt": "Select+Start  opções",
   "de": "Select+Start  Optionen",
   "fr": "Select+Start  options",
-  "pl": "Select+Start  opcje"
+  "pl": "Select+Start  opcje",
+  "ru": "Select+Start  настройки"
  },
  {
   "id": "c11",
@@ -1349,7 +1452,8 @@
   "pt": "Cima/baixo na borda: página",
   "de": "Hoch/runter am Rand: Seite",
   "fr": "Haut/bas au bord : page",
-  "pl": "Góra/dół na skraju: strona"
+  "pl": "Góra/dół na skraju: strona",
+  "ru": "Вверх/вниз с края: страница"
  },
  {
   "id": "c_j",
@@ -1362,7 +1466,8 @@
   "pt": "No jogo",
   "de": "Im Spiel",
   "fr": "En jeu",
-  "pl": "W grze"
+  "pl": "W grze",
+  "ru": "В игре"
  },
  {
   "id": "c7",
@@ -1375,7 +1480,8 @@
   "pt": "Segure RESET  voltar ao menu",
   "de": "RESET halten  zum Menü",
   "fr": "Tenir RESET   retour au menu",
-  "pl": "Trzymaj RESET powrót do menu"
+  "pl": "Trzymaj RESET powrót do menu",
+  "ru": "Держать RESET выход в меню"
  },
  {
   "id": "c8",
@@ -1388,7 +1494,8 @@
   "pt": "Kit Lava: Select 2,5 s e",
   "de": "Lava-Kit: Select 2,5 s,",
   "fr": "Kit Lava : Select 2,5 s,",
-  "pl": "Zestaw Lava: Select 2,5 s,"
+  "pl": "Zestaw Lava: Select 2,5 s,",
+  "ru": "Набор Lava: Select 2,5 с,"
  },
  {
   "id": "c9",
@@ -1401,7 +1508,8 @@
   "pt": "depois Select+A 5 s",
   "de": "dann Select+A 5 s",
   "fr": "puis Select+A 5 s",
-  "pl": "potem Select+A 5 s"
+  "pl": "potem Select+A 5 s",
+  "ru": "затем Select+A 5 с"
  },
  {
   "id": "c10",
@@ -1414,7 +1522,8 @@
   "pt": "FDS: B+Select troca o lado",
   "de": "FDS: B+Select wendet die Disk",
   "fr": "FDS : B+Select change la face",
-  "pl": "FDS: B+Select zmienia stronę"
+  "pl": "FDS: B+Select zmienia stronę",
+  "ru": "FDS: B+Select меняет сторону"
  },
  {
   "id": "c_v",
@@ -1427,7 +1536,8 @@
   "pt": "A, B ou Start: voltar",
   "de": "A, B oder Start: zurück",
   "fr": "A, B ou Start : retour",
-  "pl": "A, B lub Start: powrót"
+  "pl": "A, B lub Start: powrót",
+  "ru": "A, B или Start: назад"
  },
  {
   "id": "d_tit",
@@ -1440,7 +1550,8 @@
   "pt": "Sobre",
   "de": "Über",
   "fr": "À propos",
-  "pl": "O programie"
+  "pl": "O programie",
+  "ru": "О программе"
  },
  {
   "id": "d1",
@@ -1453,7 +1564,8 @@
   "pt": "Firmware livre para o",
   "de": "Freie Firmware für das",
   "fr": "Firmware libre pour",
-  "pl": "Wolne oprogramowanie dla"
+  "pl": "Wolne oprogramowanie dla",
+  "ru": "Свободная прошивка для"
  },
  {
   "id": "d2",
@@ -1466,7 +1578,8 @@
   "pt": "EverDrive N8 (clone chinês)",
   "de": "EverDrive N8 (China-Klon)",
   "fr": "EverDrive N8 (clone chinois)",
-  "pl": "EverDrive N8 (chiński klon)"
+  "pl": "EverDrive N8 (chiński klon)",
+  "ru": "EverDrive N8 (китайский клон)"
  },
  {
   "id": "d3",
@@ -1479,7 +1592,8 @@
   "pt": "Desenvolvedor:",
   "de": "Entwickler:",
   "fr": "Développeur :",
-  "pl": "Autor:"
+  "pl": "Autor:",
+  "ru": "Автор:"
  },
  {
   "id": "d4",
@@ -1492,7 +1606,8 @@
   "pt": "Licença: GPL-3.0-or-later",
   "de": "Lizenz: GPL-3.0-or-later",
   "fr": "Licence : GPL-3.0-or-later",
-  "pl": "Licencja: GPL-3.0-or-later"
+  "pl": "Licencja: GPL-3.0-or-later",
+  "ru": "Лицензия: GPL-3.0-or-later"
  },
  {
   "id": "d5",
@@ -1505,7 +1620,8 @@
   "pt": "Código-fonte:",
   "de": "Quellcode:",
   "fr": "Code source :",
-  "pl": "Kod źródłowy:"
+  "pl": "Kod źródłowy:",
+  "ru": "Исходный код:"
  },
  {
   "id": "d6",
@@ -1518,6 +1634,7 @@
   "pt": "Apoie o projeto:",
   "de": "Projekt unterstützen:",
   "fr": "Soutenir le projet :",
-  "pl": "Wesprzyj projekt:"
+  "pl": "Wesprzyj projekt:",
+  "ru": "Поддержать проект:"
  }
 ]

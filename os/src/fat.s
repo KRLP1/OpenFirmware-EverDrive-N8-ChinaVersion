@@ -42,7 +42,8 @@
         .export dir_abrir_c, dir_guardar, dir_restaurar, ent_clus, lfn_buf, lfn_val
         .export fat_libres, fat_poner, fat_grabar, fat_info_pista, dir_huecos, leer_sector, grabar_sector
         .export lib_k, lib_ini, fat_v, hc_n, hc_lba, hc_idx, lfn_crudo, lfn_crudo_n
-        .export dir_lba, dir_idx, dir_clus, clus_a_lba, ucs_a_fuente, lfn_lo
+        .export dir_lba, dir_idx, dir_clus, clus_a_lba, ucs_a_fuente, lfn_lo, cp_tabla
+        .import sin_acento
         .exportzp dir_ent, nombre, clus, dir_pos
         .import sd_leer_sector, sd_escribir_sector
         .importzp sd_lba, sd_ptr
@@ -1168,9 +1169,9 @@ lfn_a_crudo:
 @no:    pla
         rts
 
-; Carácter UCS-2 (A = byte alto, lfn_lo = bajo) -> código de la fuente (Windows-1252). 0 = fin del nombre ($0000 y el relleno
-; $FFFF). Alto 0: $20-$7E y $A0-$FF son el mismo byte (ASCII y Latin-1), $7F-$9F no tienen carácter («?»). Alto distinto de 0:
-; los 27 caracteres de CP-1252 en $80-$9F (€ … “ ” ™ ...) por su tabla; el resto, «?». No toca X.
+; Carácter UCS-2 (A = byte alto, lfn_lo = bajo) -> código de la fuente que hay puesta. 0 = fin del nombre ($0000 y el relleno $FFFF).
+; $20-$7E, el mismo byte; lo demás, por la tabla de la fuente (cp_tabla: fuente.py, tabla_nombres). Lo que no está en ella: $A0-$FF, el mismo
+; byte (Latin-1), y el resto, «?». Con la fuente rusa, U+0410-U+044F son $C0-$FF y las letras latinas con acento salen sin él. No toca X.
 ucs_a_fuente:
         cmp     #0
         bne     @alto
@@ -1181,7 +1182,9 @@ ucs_a_fuente:
         cmp     #$7F
         bcc     @ya
         cmp     #$A0
-        bcs     @ya
+        bcc     @raro
+        lda     #0
+        beq     @tabla
 @raro:  lda     #'?'
 @ya:    rts
 @alto:  cmp     #$FF
@@ -1191,19 +1194,49 @@ ucs_a_fuente:
         bne     @tabla
         lda     #0
         rts
-@tabla: ldy     #CP1252_N - 1
-@t:     cmp     cp_alto,y
-        bne     @s
+@tabla: ldy     cp_tabla
+@t:     dey
+        bmi     @no
+        cmp     cp_tabla + 2,y
+        bne     @t
         pha
         lda     lfn_lo
-        cmp     cp_bajo,y
+        cmp     cp_tabla + 2 + CP_MAX,y
         beq     @hay
         pla
-@s:     dey
-        bpl     @t
-        bmi     @raro
+        jmp     @t
 @hay:   pla
-        lda     cp_cod,y
+        lda     cp_tabla + 2 + 2 * CP_MAX,y
+        rts
+@no:    ldy     lfn_lo
+        cmp     #0
+        beq     @lat
+        cmp     #4                      ; cirílico
+        bne     @raro
+        lda     cp_tabla + 1
+        beq     @raro
+        tya
+        sec
+        sbc     #$10                    ; U+0410-U+044F
+        cmp     #$40
+        bcs     @raro
+        ora     #$C0
+        rts
+@lat:   lda     cp_tabla + 1
+        beq     @mismo
+        cpy     #$C0
+        bcc     @mismo
+        lda     sin_acento - $C0,y
+        cmp     #'N' + $80              ; (la ñ: orden.s)
+        beq     :+
+        cmp     #$80
+        bcs     @raro                   ; Æ, Ð, ×...
+:       and     #$7F
+        cpy     #$E0
+        bcc     :+
+        ora     #$20                    ; minúscula
+:       rts
+@mismo: tya
         rts
 
 ; Entrada 8.3 en dir_ent: el nombre largo que se juntaba vale si su suma de comprobación es la de este nombre.
@@ -1470,8 +1503,6 @@ crudo_hi:
         .byte   >(lfn_crudo + 26 * i)
         .endrepeat
 lfn_offs:   .byte   1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30
-; Los 27 caracteres de CP-1252 en $80-$9F (los demás $80-$9F son «?»): byte alto y bajo de su UCS-2 y su código
-cp_alto:  .byte   $20, $20, $01, $20, $20, $20, $20, $02, $20, $01, $20, $01, $01, $20, $20, $20, $20, $20, $20, $20, $02, $21, $01, $20, $01, $01, $01
-cp_bajo:  .byte   $AC, $1A, $92, $1E, $26, $20, $21, $C6, $30, $60, $39, $52, $7D, $18, $19, $1C, $1D, $22, $13, $14, $DC, $22, $61, $3A, $53, $7E, $78
-cp_cod:   .byte   $80, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8E, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $9C, $9E, $9F
-CP1252_N = * - cp_cod
+
+        .segment "ESTADO"
+cp_tabla:   .res CP_TAM         ; los nombres de archivo en la fuente que hay puesta (fuente_alta, eeprom.s; fuente_idi.inc)

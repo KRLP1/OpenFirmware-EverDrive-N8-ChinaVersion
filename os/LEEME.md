@@ -134,9 +134,9 @@ por la cola del VBlank (`filas_txt`, fila 22 = la 27 de la pantalla), sin apagar
 | EEPROM lost at power-off / EEPROM perdida al apagar / EEPROM perdida ao desligar | Press RESET before power-off / Pulsa RESET antes de apagar / Aperte RESET antes de desligar |
 | Missing EDFC/LANG.BIN / Falta EDFC/LANG.BIN / Falta EDFC/LANG.BIN | Copy EDFC from the zip / Copia EDFC desde el zip / Copie EDFC do zip |
 
-(En alemán, francés y polaco: `textos.json`. `xx` = código en hexadecimal, `nnn` = número del RBF. El mensaje 27 es el de los idiomas.)
+(En alemán, francés, polaco y ruso: `textos.json`. `xx` = código en hexadecimal, `nnn` = número del RBF. El mensaje 27 es el de los idiomas.)
 
-`probar_os.py` comprueba que los textos de los seis idiomas (LANG.BIN y el inglés de OS.BIN) son exactamente los de `textos.json` y caben en sus columnas.
+`probar_os.py` comprueba que los textos de los siete idiomas (LANG.BIN y el inglés de OS.BIN) son exactamente los de `textos.json` y caben en sus columnas.
 
 La información de diagnóstico se enciende y se apaga en la pantalla de opciones (Select+Start, «Diagnóstico»; ver
 más abajo).
@@ -202,19 +202,22 @@ ven en pantalla. Las primeras etapas también mostraban la partición, la zona d
 
 Dibujada desde cero para verse bien en un CRT: trazos de 2 píxeles, formas redondeadas, mayúsculas y minúsculas.
 Son **224 glifos (`$20-$FF`, 1792 bytes, un plano)** con los códigos de **Windows-1252** (`fuente.codigo(car)`): ASCII en
-`$20-$7E`; en `$80-$9F` los 27 de CP-1252 (€ ‚ ƒ „ … † ‡ ˆ ‰ Š ‹ Œ Ž ‘ ’ “ ” • – — ˜ ™ š › œ ž Ÿ); en `$A0-$FF` Latin-1. Las 16
-letras polacas que CP-1252 no tiene (`fuente.POLACO`) ocupan `$90`, `$9D` y el sitio de ƒ † ‡ ˆ ‰ ˜ ¤ ¦ ¨ ¬ ¯ ¶ ¸ y del guion opcional: un
-nombre de archivo con uno de esos signos enseña la letra. En
+`$20-$7E`; en `$80-$9F` los 27 de CP-1252 (€ ‚ ƒ „ … † ‡ ˆ ‰ Š ‹ Œ Ž ‘ ’ “ ” • – — ˜ ™ š › œ ž Ÿ); en `$A0-$FF` Latin-1. En
 tres huecos sin definir de CP-1252 van los del OS: ▶ `$81` (cursor), ◀ `$8D`, █ `$8F` (código del modo banco); `$7F`
 está vacío y los tiles `$00-$1F` también (reservados). Las constantes de `src/os.inc` (`C_a`, `C_CURSOR`...) llevan
 esos códigos.
 
+- **Tres fuentes** (`fuente.FUENTES`), iguales en `$20-$7F`: la **normal**, la **polaca** y la **rusa**. El menú pone la del idioma. La
+  polaca lleva sus 16 letras (`fuente.POLACO`) en `$90`, `$9D` y el sitio de ƒ † ‡ ˆ ‰ ˜ ¤ ¦ ¨ ¬ ¯ ¶ ¸ y del guion opcional; la rusa, А-я en
+  `$C0-$FF` y Ё y ё en `$A8` y `$B8`, como Windows-1251. Las tres mitades altas están en `EDFC/LANG.BIN`, tres sectores cada una: los glifos
+  `$80-$BF`, los `$C0-$FF` y la **tabla de nombres** (`fuente.tabla_nombres`, 137 bytes), con la que se leen los nombres de archivo.
 - **Dónde está:** los glifos `$20-$7F` (768 bytes, `build/fuente_asc.glf`) van en la ROM del OS (siempre están, también
   para los errores de la tarjeta); los `$80-$FF` (1024 bytes, `build/fuente_alta.glf`) van como datos al final de la ranura
   de overlay 2 (EEPROM, `OVL_FUENTE = $7C00`, segmento `FUENTEOVL`). El Makefile parte `build/fuente.glf` en los dos.
 - **Cómo se sube:** `subir_fuente` (`principal.s`, al arrancar, pantalla apagada) deja las dos tablas de patrones con los
-  tiles `$00-$1F` y `$80-$FF` vacíos y los `$20-$7F` de la ROM; `fuente_alta` (tras `ovl_localizar`) carga la ranura 2 con
-  `ovl_cargar` y sube los `$80-$FF`. Si no se puede leer, esos tiles quedan vacíos y el OS sigue (sin mensaje nuevo).
+  tiles `$00-$1F` y `$80-$FF` vacíos y los `$20-$7F` de la ROM; `fuente_alta` (overlay 2, tras `idioma_arranque`) sube los `$80-$FF` de su
+  ranura y, en polaco o en ruso, encima los de `LANG.BIN` (`fuente_idi.inc`). Si el overlay no se puede leer, esos tiles quedan vacíos y el OS
+  sigue (sin mensaje nuevo). Al cambiar de idioma, la pone el overlay de Opciones con la misma rutina.
 - **Dos tablas:** la `$0000` lleva el carácter en el color 1 (plano 0) para todo el texto; la `$1000` el mismo en el color 2
   (plano 1, el rojo). `fuente.chr_completo()` devuelve las dos (512 tiles) y `probar_os.py` comprueba que la PPU las recibe
   idénticas.
@@ -287,8 +290,10 @@ Select+A es el reset del kit Lava).
 **Nombres:**
 - El nombre largo (LFN) si lo hay y es válido: sus trozos se juntan en `dir_siguiente` y valen si la suma de
   comprobación coincide con la del nombre 8.3 que los sigue. Se guardan los primeros 64 caracteres.
-- Los caracteres UCS-2 pasan a la fuente (`ucs_a_fuente`, Windows-1252): `U+0020-U+007E` y `U+00A0-U+00FF` son el mismo
-  byte; `U+007F-U+009F`, «?»; los 27 de CP-1252 de `$80-$9F` (€ … “ ” ™...) por su tabla; lo demás, «?». Los nombres 8.3 con
+- Los caracteres UCS-2 pasan a la fuente que hay puesta (`ucs_a_fuente`, con `cp_tabla`). Con la normal: `U+0020-U+007E` y `U+00A0-U+00FF` son el mismo
+  byte; `U+007F-U+009F`, «?»; los 27 de CP-1252 de `$80-$9F` (€ … “ ” ™...) por su tabla; lo demás, «?». Con la polaca
+  se leen también sus letras, y los signos cuyo sitio ocupan son «?»; con la rusa, el cirílico (U+0410-U+044F, Ё y ё), y las letras latinas con
+  acento salen sin él. Los nombres 8.3 con
   bytes `>= $7F` (página OEM) salen como «?».
 - Sin nombre largo, el 8.3, con las minúsculas que marca Windows en el byte 12 (`zelda.nes`).
 - Con su extensión (`.nes`, `.fds` y cualquier otra: el nombre tal cual está en la tarjeta); las carpetas acaban en «/»; si no cabe en 30 columnas, «…» al final (29 letras y «…»).
@@ -682,7 +687,7 @@ son la **descripción de la opción elegida** (cambia al moverse): Volumen, sus 
 para ver»); Diagnóstico y los dos Último juego, una; Controles y Acerca de, «Pulsa A para ver»; Idioma y Colores,
 ninguna. Las filas 26-27 son la ayuda:
 
-- **«Language / Idioma»** (igual en todos los idiomas): **English**, **Español**, **Português**, **Deutsch**, **Français** o **Polski** (dan la vuelta; de
+- **«Language / Idioma»** (igual en todos los idiomas): **English**, **Español**, **Português**, **Deutsch**, **Français**, **Polski** o **Русский** (dan la vuelta; de
   fábrica, English). Ver «Idiomas».
 - **«Diagnostics» / «Diagnóstico»:** **Sí** o **No** (de fábrica, No; ▶ = Sí, ◀ = No). Con Sí, el menú enseña el
   arranque, los contadores, la tarjeta y el mando en vivo (tabla de «La pantalla»).
@@ -776,17 +781,14 @@ de etiqueta y valor (`vol_fila`).
 
 ## Idiomas (`src/idioma.s`, `herramientas/textos.py`, `textos.json`)
 
-El menú tiene seis idiomas (`os.inc: IDIOMAS`), en este orden: 0 **inglés** (de fábrica), 1 **español**, 2 **portugués de
-Brasil**, 3 **alemán**, 4 **francés** y 5 **polaco**. Se elige en la primera opción de Select+Start y se guarda en `N8OP`:
+El menú tiene siete idiomas (`os.inc: IDIOMAS`), en este orden: 0 **inglés** (de fábrica), 1 **español**, 2 **portugués de
+Brasil**, 3 **alemán**, 4 **francés**, 5 **polaco** y 6 **ruso**. Se elige en la primera opción de Select+Start y se guarda en `N8OP`:
 `+23` = el idioma y `+24` = su suma con `+7`. Los bits 4-5 de las opciones siguen llevando los tres primeros (los demás, 0) para que un OS
 de antes los entienda; y si ese OS cambia las opciones, `+7` cambia, `+24` deja de cuadrar y vuelven a valer los bits 4-5.
 
-El **ruso** no está: con la fuente de 224 caracteres llena, aun usando las letras latinas que se parecen (А, В, Е, К...),
-faltan unas 43 letras cirílicas.
-
 - **Una sola fuente:** `os/textos.json` (id, sección, dónde sale, columnas máximas, sufijo que añade el código y el
-  texto en `en`, `es`, `pt`, `de`, `fr` y `pl`). `herramientas/textos.py` (lo llama el `Makefile`) comprueba que cada texto cabe y que
-  cada carácter existe en la fuente, y genera `build/textos_ids.inc` (las constantes `T_*`), `build/idioma_en.bin` y
+  texto en `en`, `es`, `pt`, `de`, `fr`, `pl` y `ru`). `herramientas/textos.py` (lo llama el `Makefile`) comprueba que cada texto cabe y que
+  cada carácter existe en la fuente de su idioma, y genera `build/textos_ids.inc` (las constantes `T_*`), `build/idioma_en.bin` y
   `build/LANG.BIN`. Los textos que no se traducen (título, versión, nombre del autor, direcciones, `Mapper`, `RAM`,
   `SD:`, `FAT16/32`, `R1=`) siguen en el código; el modo banco sigue en español (sus mensajes de error, no).
 - **Bloque de idioma:** una tabla de punteros (un desplazamiento de 16 bits desde el principio del bloque, 2 bytes por
@@ -796,17 +798,19 @@ faltan unas 43 letras cirílicas.
 - **La ranura** es un hueco de `IDIOMA_TAM` bytes (2592 con los textos de hoy) en la imagen de `OS.BIN` (segmento
   `IDIOMA`, detrás de la RODATA). El OS corre en la PRG-RAM, así que se puede reescribir. En `OS.BIN` lleva el bloque
   **inglés**: la SD no hace falta para el inglés de fábrica.
-- **`EDFC/LANG.BIN`:** un sector de cabecera (`N8LG`, formato 2, 6 idiomas, huella de la lista de ids, tamaño del bloque,
-  sectores por bloque y la suma de 16 bits de cada bloque) y los seis bloques, cada uno
-  de `IDIOMA_SEC` sectores (6). El bloque *i* empieza en el sector 1 + *i* x `IDIOMA_SEC`. Detrás, un sector por idioma con los textos de los
-  save states (`ss_textos.py`): en `OS.BIN` solo van los ingleses, y `ss_res.s` (`otro_idioma`) lee los demás al lanzar; si no
-  puede, el menú dentro del juego sale en inglés. En total, 22016 bytes.
-- **Los textos de los overlays** (la pantalla de trucos, «RESET reinicia el juego», «Save states» y su página, y los nombres de los idiomas) van en
-  `herramientas/ovl_textos.py`, que genera `gg_textos.inc` y `opc_textos.inc`.
+- **`EDFC/LANG.BIN`:** un sector de cabecera (`N8LG`, formato 3, 7 idiomas, huella de la lista de ids, tamaño del bloque,
+  sectores por bloque y la suma de 16 bits de cada bloque) y los siete bloques, cada uno
+  de `IDIOMA_SEC` sectores (6). El bloque *i* empieza en el sector 1 + *i* x `IDIOMA_SEC`. Detrás (`LG_*` en `textos_ids.inc`), un sector por idioma de cada
+  clase: `LG_SS` los textos de los save states, `LG_OPC` los de Opciones que van aparte y el nombre del idioma, `LG_GG` los de los trucos y
+  `LG_GLI` los glifos altos que usan los de los save states (para los juegos con 512 KiB de CHR-ROM); y al final, `LG_FTE`, las tres fuentes.
+  En total, 80 sectores (40960 bytes). Todo se lee con `lang_sector` (`idioma.s`).
+- **Los textos de los overlays** (la pantalla de trucos, «RESET reinicia el juego», «Save states» y su página, el menú dentro del juego): en
+  `OS.BIN` va solo el inglés, en un hueco de tamaño fijo, y al abrir la pantalla (o al lanzar) se copian encima los del idioma. Si no se pueden
+  leer, salen en inglés. Los generan `herramientas/ovl_textos.py` y `ss_textos.py`.
 - **Carga (`idioma_cargar`):** abre `EDFC/LANG.BIN`, comprueba la cabecera (firma, formato, huella de ids y tamaño del
   bloque: un `LANG.BIN` de otra versión del OS se rechaza), lee el bloque a la zona de trabajo (`TRABAJO`, `$D580`),
   comprueba la suma y solo entonces lo copia a la ranura. `idioma_cargado` (zona de estado, a cero al encender) dice qué
-  hay en la ranura: 0-5 o `$FF` mientras se copia, así que un reset a mitad de la copia se arregla en el arranque
+  hay en la ranura: 0-6 o `$FF` mientras se copia, así que un reset a mitad de la copia se arregla en el arranque
   siguiente.
 - **Al arrancar** (`idioma_arranque`, con la FAT montada y antes de pintar nada traducible): si el idioma guardado no es
   el de la ranura, lo carga. En un reset o al volver de un juego la ranura ya lo tiene y **no se lee la SD**. Si no se
@@ -821,7 +825,8 @@ faltan unas 43 letras cirílicas.
   idioma, `releer_lista` (`principal.s`) vuelve a recorrer la carpeta (en el idioma nuevo salen la cabecera «Root»/«Raíz»/
   «Raiz» y «(empty folder)»/…), con el cursor donde estaba.
 - **Fuente:** `ã õ â ê ô ç à Â` tienen sus códigos de Windows-1252 (`os.inc`: `C_at` ... `C_AC`). Los nombres de archivo con
-  letras Latin-1 salen con ellas (las polacas que no son de Latin-1, con «?») y se ordenan como la letra sin acento (`orden.s`: `sin_acento`, `$C0-$FF`; ñ entre n y o).
+  letras Latin-1 salen con ellas (las demás, según la fuente: ver «La fuente») y se ordenan como la letra sin acento (`orden.s`: `sin_acento`, `$C0-$FF`; ñ entre n y o). Con la fuente polaca, sus
+  letras se ordenan también como la de base (Ł con la L); con la rusa, el cirílico va detrás de la Z, sin distinguir mayúsculas y con la Ё junto a la Е.
 - **Presupuesto (con los textos de hoy):** ROM del OS (`$8000-$D4FF`): véase el mapa de `make`; overlays: ver «Overlays bajo demanda»;
   GRANDE (`$E500-$FB3F`): 3 libres; ranura: 2592 bytes (2 sin usar en el bloque más largo; la tabla de punteros llega a
   127 textos y hay 121 más los vacíos).
@@ -829,10 +834,10 @@ faltan unas 43 letras cirílicas.
 **Pruebas** (`probar_os.py`): las imágenes de SD llevan `EDFC/LANG.BIN`; las pruebas antiguas corren en español (el
 idioma va en `N8OP` como el diagnóstico) con los textos de `textos.json`. Nuevas: inglés de fábrica (pantalla principal,
 opciones, Controles, Acerca de, un error con su ayuda, información de un juego y de un disco FDS) y lo mismo en los
-otros cinco idiomas; recorrer los seis y volver desde las opciones (repintado, N8OP +6 bits 4-5, que sobrevive a un reset
+otros seis idiomas; recorrer los siete y volver desde las opciones (repintado, N8OP +6 bits 4-5, que sobrevive a un reset
 sin releer `LANG.BIN` y la carpeta de 62 entradas sigue paginando bien); arranque en frío con ES/PT guardado; ranura
 sucia; `N8OP` +23 y +24 (idioma 3 y 5, fuera de rango y con la suma mal); sin `LANG.BIN`, de otra versión, de otro formato, con la suma mal o truncado: inglés y el mensaje 27; los
-glifos portugueses, alemanes, franceses y polacos en la CHR; que el generador rechaza un texto largo y un carácter que no está en la fuente; y que
+glifos en la CHR; las tres fuentes en la PPU, con archivos en polaco y en ruso (nombres, orden, lanzar uno) al arrancar, al cambiar de idioma y tras un reset; que el generador rechaza un texto largo y un carácter que no está en la fuente; y que
 todo cae dentro del VBlank.
 
 Banco: `probar_os.py` prueba las opciones (nueve, con Volumen como página) con el idioma (la primera opción) en rojo; la página
@@ -912,8 +917,8 @@ se lee el overlay al lanzar, no se aplica nada, no hay aviso, y Start lanza como
   quien llama, `lanzar_sel`), **B** vuelve al menú (no vuelve: repinta como al salir de las opciones y salta a `reencender`).
   Al cambiar una casilla se escribe en la PPU solo ese tile, justo tras la NMI, y después se guarda (N8GT).
 - Los textos de la pantalla (9 por idioma) **no están en `textos.json`**: el bloque de idioma llega al límite de 127 textos
-  (se indexa con X) y la ROM no tiene sitio; van dentro del overlay (`ovl_textos.py`: `goff`, un desplazamiento de 1 byte por texto desde
-  el principio de su idioma, `opc_idi`). Solo la opción y su nota (`o_gg`, `o_ggn`) y la línea de Controles (`c11`) están en el JSON.
+  (se indexa con X) y la ROM no tiene sitio; el overlay lleva los ingleses (`ovl_textos.py`) y `gg_idioma` copia encima los del idioma
+  del menú, de `EDFC/LANG.BIN`. Solo la opción y su nota (`o_gg`, `o_ggn`) y la línea de Controles (`c11`) están en el JSON.
 
 **El archivo** (hasta 2 KiB; LF o CR LF; la última línea puede no llevar salto). Cada línea, sin distinguir mayúsculas y con
 espacios o tabuladores delante, es **un truco** si lleva códigos separados por espacios, tabs, `+` o `,`
@@ -963,7 +968,7 @@ bits de Mesen2, solo leída), crudos con y sin comparación, comentarios y basur
 con otras mayúsculas, más de 16 trucos y de 32 códigos, sin archivo y sin carpeta, y el overlay ilegible; comprueba la PRG byte a byte, el
 registro y que la SD solo se lee. La pantalla de trucos: nombres, no válidos, A y la máscara en N8GT (con la tabla llena, un juego que ya estaba, la suma mal),
 B (el menú como estaba), Start (los desactivados no se tocan, el resultado por truco), el resultado en la pantalla tras el RESET, el aviso de A, apagar y encender,
-archivo vacío, más de 16 trucos, `.fds`, los seis idiomas, la opción en No y su fila en las Opciones, todo dentro del VBlank.
+archivo vacío, más de 16 trucos, `.fds`, los siete idiomas, la opción en No y su fila en las Opciones, todo dentro del VBlank.
 
 ## Overlays bajo demanda (`src/overlay.s`)
 La ROM del OS (`$8000-$D4FF`) está casi llena, así que lo que no cabe va en **overlays**: código que corre en el banco 8 de

@@ -9,7 +9,7 @@ el juego sigue igual, que Arriba+Start lo carga (RAM, nametables, CHR-RAM, PRG-R
 APU, A/X/Y/S, el registro del mapper) y que sin archivo usa la copia de la PRG-RAM; sin nada que cargar, el juego sigue.
 Fase 2: los mensajes de texto, el menú dentro del juego (Arriba+Select: ranuras 1-4, volver al juego, volver al menú del OS),
 las combinaciones de Opciones (N8OP +19..+22), MMC1 (con el registro serie a medias) y MMC3, y un .sst de la versión 1."""
-import argparse, os, pathlib, shutil, subprocess, sys
+import argparse, os, pathlib, re, shutil, subprocess, sys
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / 'tools/bios'))
@@ -1295,11 +1295,11 @@ p_ = pantalla_ss(m, lambda m: 'Nada en la ranura 3' in m.pantalla(), 200)
 comprobar('Nada en la ranura 3' in p_, 'sin mensajes: cargar una ranura vacía sí lo dice')
 acabar(m)
 
-# ================================================================== 11b. el menú dentro del juego en los seis idiomas (LANG.BIN)
+# ================================================================== 11b. el menú dentro del juego en los siete idiomas (LANG.BIN)
 sys.path.insert(0, str(RAIZ / 'os/herramientas'))
 import ss_textos as sst  # noqa: E402
-IDIS = ('en', 'es', 'pt', 'de', 'fr', 'pl')
-def en_idioma(img, n, estropea=None):
+IDIS = ('en', 'es', 'pt', 'de', 'fr', 'pl', 'ru')
+def en_idioma(img, n, estropea=None, juego='JUEGO'):
     """El juego lanzado con el idioma n en el menú (N8OP +23 y +24). estropea(m): antes de lanzarlo."""
     m = Maquina(bios, SD(pathlib.Path(img).read_bytes(), sdhc=True))
     m.arrancar_bios()
@@ -1308,7 +1308,7 @@ def en_idioma(img, n, estropea=None):
     m.correr(4_000_000, nmi_cada=9000)
     if estropea:
         estropea(m)
-    lanzar(m, 'JUEGO')
+    lanzar(m, juego)
     fotogramas(m, 20)
     return m
 def menu_en(m, i):
@@ -1323,13 +1323,22 @@ for i_, idi_ in enumerate(IDIS):
     m = en_idioma(img_idi, i_)
     ok_, p_ = menu_en(m, i_)
     comprobar(ok_, f'({idi_}) el menú dentro del juego en su idioma' + ('' if ok_ else '\n' + p_))
+LG_SS = int(re.search(r'LG_SS\s*=\s*(\d+)', (pathlib.Path(a.os).parent / 'textos_ids.inc').read_text()).group(1))
 def sin_textos(m):
     lang_ = (t / 'edfc/LANG.BIN').read_bytes()
     k_ = bytes(m.sd.img).find(lang_[:512])
-    m.sd.img[k_ + len(lang_) - 6 * 512:k_ + len(lang_)] = bytes(6 * 512)
+    m.sd.img[k_ + LG_SS * 512:k_ + (LG_SS + 7) * 512] = bytes(7 * 512)
 m = en_idioma(img_idi, 5, sin_textos)
 ok_, p_ = menu_en(m, 0)
 comprobar(ok_, 'LANG.BIN con los sectores de los textos a cero: el menú dentro del juego, en inglés' + ('' if ok_ else '\n' + p_))
+
+# con 512 KiB de CHR-ROM la fuente va prestada en la CHR del juego: los glifos altos de cada idioma, de LANG.BIN
+r512 = bytearray(rom_cab(23, 64))
+img_i5 = imagen('idiomas_512.img', {'G23.NES': bytes(r512)}, states=True)
+for i_ in (0, 1, 5, 6):
+    m = en_idioma(img_i5, i_, juego='G23')
+    ok_, p_ = menu_en(m, i_)
+    comprobar(ok_ and m.ss_ctl == 8, f'({IDIS[i_]}) con 512 KiB de CHR-ROM, el menú dentro del juego en su idioma' + ('' if ok_ else '\n' + p_))
 
 # ================================================================== 12. las combinaciones de Opciones (N8OP +19..+22)
 def n8op_teclas(m, g, c, me, suma=None):

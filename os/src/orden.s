@@ -44,6 +44,7 @@ POS_BANCO = 9
 POS_N   = 682                   ; posiciones de 12 bytes por banco de 8 KiB
 CLAVE   = 32
 
+        .import cp_tabla, idioma_cargado
         .segment "ZEROPAGE"
 ord_src:    .res 2              ; nombre (códigos de la fuente, terminado en 0)
 ord_k:      .res 2
@@ -196,7 +197,21 @@ plegar: cmp     #'a'
         cmp     #'z' + 1
         bcs     @mayus
         and     #$DF                    ; a-z -> A-Z
-@mayus: cmp     #$C0                    ; $C0-$FF (Latin-1): letras con acento -> la letra sin acento (tabla)
+@mayus: cmp     #$80
+        bcc     @asc
+        sty     op_y
+        ldy     cp_tabla + 1            ; con la fuente rusa, $C0-$FF son А-я: solo pasar a mayúscula
+        bne     @ruso
+        ldy     idioma_cargado          ; con la polaca, sus letras están entre los signos
+        cpy     #IDI_POLACO
+        bne     @lat
+        ldy     #PL_N - 1
+@p:     cmp     pl_cod,y
+        beq     @pl
+        dey
+        bpl     @p
+@lat:   ldy     op_y
+        cmp     #$C0                    ; $C0-$FF (Latin-1): letras con acento -> la letra sin acento (tabla)
         bcc     @asc
         sty     op_y
         tay
@@ -204,6 +219,24 @@ plegar: cmp     #'a'
         ldy     op_y
         cmp     #'N' + $80              ; marca de la ñ
         beq     @enie
+        bne     @asc
+@pl:    tya
+        and     #7
+        tay
+        lda     pl_let,y
+        ldy     op_y
+        jmp     @asc
+@ruso:  ldy     op_y
+        cmp     #$A8                    ; Ё, ё: con la Е
+        beq     @io
+        cmp     #$B8
+        beq     @io
+        cmp     #$E0
+        bcc     @ya
+        and     #$DF
+        rts
+@io:    lda     #$C5
+        rts
 @asc:   cmp     #'O'                    ; O-Z (y [\]^_`) un puesto más arriba: la ñ va entre N y O
         bcc     @ya
         cmp     #'`' + 1
@@ -653,6 +686,10 @@ orden_letra:
         .segment "RODATA"
 ; $C0-$FF de la fuente (Latin-1): cada letra con acento, la letra sin acento (la ñ lleva la marca N + $80; Ø y ø, O; Æ, Ð, Þ, ß, ×
 ; y ÷ se quedan como están: caen detrás de la Z)
+PL_N = 16                       ; ĄĆĘŁŃŚŹŻ y las minúsculas: sus códigos están seguidos en la tabla de nombres de la fuente polaca, desde la 21
+pl_cod = cp_tabla + 2 + 2 * CP_MAX + 21     ; (fuente.py: PL_INI)
+pl_let: .byte   "ACELNSZZ"
+        .export sin_acento
 sin_acento:
         .byte   'A', 'A', 'A', 'A', 'A', 'A', $C6, 'C', 'E', 'E', 'E', 'E', 'I', 'I', 'I', 'I'
         .byte   $D0, 'N' + $80, 'O', 'O', 'O', 'O', 'O', $D7, 'O', 'U', 'U', 'U', 'U', 'Y', $DE, $DF

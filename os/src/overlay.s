@@ -33,7 +33,7 @@
         .include "os.inc"
 
         .export ovl_localizar, ovl_cargar, id_compilacion, ovl_ok
-        .export fds_carga, fds_pend, fds_bios, eep_cargar, eep_volcar, eep_aviso, gg_aplicar, gg_pantalla, gg_aviso
+        .export fds_carga, fds_pend, fds_bios, eep_cargar, eep_volcar, eep_aviso, fuente_alta, gg_aplicar, gg_pantalla, gg_aviso
         .export ovl_entrada0
         .import opc_bits
         .import abrir_edfc, dir_buscar, arch_abrir, arch_contiguo, arch_lba, arch_tam, fat_error, pt_err
@@ -172,6 +172,16 @@ eep_volcar:
         llamar  OVL_EEP, 2
 eep_aviso:
         llamar  OVL_EEP, 3
+; La mitad alta de la fuente (al arrancar). Si el overlay no se puede leer, el OS sigue sin ella y sin mensaje.
+fuente_alta:
+        lda     #OVL_EEP
+        jsr     ovl_cargar
+        bcs     @no
+        jmp     OVL_TAB + 3 * 4
+@no:    lda     #0
+        sta     fat_error
+        sta     pt_err
+        rts
 
 ; Los trucos Game Genie (gg.s) al lanzar un .nes. Invalida el registro N8GG de la vez anterior (si el overlay no se puede
 ; cargar, el registro no puede parecer de este lanzamiento). Un fallo se ignora: el juego se lanza igual.

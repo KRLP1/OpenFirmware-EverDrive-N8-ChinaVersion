@@ -42,7 +42,7 @@
         .importzp sd_lba, sd_ptr, pp, nombre
         .import sector, fat_error
         .import ovl_cargar, prog_poner, prog_exram, prog_fuente
-        .import n_lang, abrir_edfc, dir_buscar, arch_abrir, arch_leer, arch_avanzar
+        .import lang_sector, prog_glifos
         .import idioma_cargado, opc_bits, temas
         .import __SSRES_LOAD__, __SSRES_RUN__, __SSRES_SIZE__
 
@@ -161,22 +161,8 @@ otro_idioma:
         beq     @r                      ; (0: inglés; $FF: a medio copiar)
         cmp     #IDIOMAS
         bcs     @r
-        adc     #1 + IDIOMAS * IDIOMA_SEC   ; (acarreo = 0) su sector
-        sta     espera
-        jsr     abrir_edfc
-        bcs     @mal
-        lda     #<n_lang
-        sta     nombre
-        lda     #>n_lang
-        sta     nombre+1
-        jsr     dir_buscar
-        bcs     @mal
-        jsr     arch_abrir
-@a:     jsr     arch_avanzar
-        bcs     @mal
-        dec     espera
-        bne     @a
-        jsr     arch_leer
+        adc     #LG_SS                  ; (acarreo = 0) su sector
+        jsr     lang_sector
         bcs     @mal
         lda     sector                  ; (el primer texto va justo detrás de la tabla: el sector es de verdad el de los textos)
         cmp     #2 * SS_TXT_N
@@ -219,13 +205,14 @@ poner_banco:                            ; la ventana $6000 en el banco A (X e Y 
 r_programas:                            ; (en el residente: pisa el overlay 5, desde donde se llama)
         lda     #OVL_SS
         jsr     ovl_cargar
-        bcc     :+
-        lda     #144
+        bcs     :+
+        jmp     prog_glifos             ; los glifos altos de los textos del idioma (ss_prog.s)
+:       lda     #144
         sta     REG_SEL
         lda     #0
         sta     REG_DAT
         sta     REG_SEL
-:       rts
+        rts
 
 ; Z = 1: mapper con la RAM grande (MMC5, FDS, 176, 30, 28 y 96): ranuras de 96 sectores, con los bancos 1-3 de la PRG-RAM detrás. (Los
 ; tres últimos no tienen PRG-RAM: por ahí pasan los otros 24 KiB de su CHR-RAM, chr_extra.)
