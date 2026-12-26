@@ -1488,11 +1488,15 @@ De los 83 archivos locales con 512 KiB de CHR:
   el sitio es de la CHR prestada, como en los demás mappers. Los bancos 0-3 y la ExRAM se siguen guardando.
 - **Límite.** Una ROM casera de MMC5 con 512 KiB de CHR-ROM que use los bancos 4-7 de la PRG-RAM no los recuperaría al cargar.
 - **Pruebas en el PC.** `probar_ss.py`, apartado 10m, con el mapper 5 (con el banco alto puesto a propósito, 6 comprobaciones en rojo), y la CHR prestada
-  del mapper 5 en `tb_ss_mapas`. Sin probar en consola: hace falta copiar el OS nuevo a la SD.
+  del mapper 5 en `tb_ss_mapas`.
+- **En la Famicom (26-12-2026, OS 1.3.0.7), bien.** Guardar y cargar dos veces en el título y en una escena ilustrada; el menú dentro del juego se
+  lee y la imagen vuelve limpia; el estado se carga también después de volver al OS y lanzarlo otra vez. Street Fighter II Nostalgic, sin probar.
 
 ### Pruebas en consola
 **Famicom (26-12-2026, OS 1.3.0.5).** Guardar y cargar dos veces, bien: Fighting Hero III (112), Street Fighter Zero 2 '97 (121), Janggun-ui
 Adeul (156), The King of Fighters '96 (187) y los dos del 215. El RESET corto con el menú abierto, sin comprobar en estos juegos.
+Con el 1.3.0.7, bien también SMB3, Super Mario Bros. 2 de FDS y los cuatro NSF de prueba (VRC7, VRC6, FDS y 5B; el reproductor, en inglés, polaco y ruso). Con el
+1.3.0.5, un juego de los mappers 0, 1, 2, 3, 24, 26 y 85.
 
 **NES.** Pendiente. Lo que el PC no enseña: que la PPU escriba bien la CHR de estos juegos en el modo SS (es el mismo camino que la CHR-RAM, ya
 probado) y el RESET corto con el menú abierto. Si la
