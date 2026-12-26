@@ -126,3 +126,22 @@ pulso. Los hilos del foro de NESdev no traen medidas. Se mide con la consola com
 - El banco compara con el Mesen2 local, que registra en `Mmc5Audio.h` la misma escala (parche en
   `tools/mesen2-n8.patch`): `CAL PCM` sale idéntico ciclo a ciclo. El modo lectura y la IRQ del PCM, que Mesen2 no
   implementa, siguen cubiertos solo por `tb_snd_mmc5`.
+
+## Issue 42: VRC6 flojo en una Twin Famicom (26-12-2026)
+
+Queja: en Akumajou Densetsu «las notas del VRC6 no suenan a la vez que las del APU». Medido en los tres videos del issue (misma Twin Famicom,
+introducción del juego), comparándolos con la consola y el VRC6 sintetizados por separado a partir de las escrituras del juego en Mesen2:
+
+| Cartucho | Retraso del VRC6 | VRC6 / APU |
+|---|---|---|
+| Original | 0 ms | 0,77 |
+| N8 Pro | 0 ms | 0,39 |
+| N8 China con la v1.2.1 | 0 ms | 0,20 |
+
+- **No hay retraso** (pasos de 10 ms). En esa música el pulso 1 del APU es el eco del VRC6, 22 fotogramas después: con el VRC6 unos 12 dB más
+  flojo que en el cartucho original, se oye el eco más que la nota.
+- La ganancia del VRC6 no ha cambiado desde la v1.2.1, y en nuestra Famicom AV la proporción medida es 1,5 (la de Mesen2). Que allí sea 0,20 apunta a la
+  mezcla analógica (consola o placa del cartucho) o a un volumen bajado en las opciones: sin confirmar.
+- El paso +4 da los 12 dB que faltan, pero recorta en los pasajes fuertes (con +1 el máximo ya llega al 89 % del fondo de escala).
+- Método: comprobado con mezclas sintéticas (recupera proporciones de 0,15, 0,5 y 1,5 y un retraso de 40 ms). Las cifras de los videos son aproximadas:
+  están grabados con un teléfono.
