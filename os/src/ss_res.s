@@ -3,7 +3,7 @@
 ;
 ; Overlay 5 (segmentos SSOVL2 y, para copiar, SSRES): ss.s (overlay 2) lo encadena al acabar de preparar. `instalar`:
 ;   1. copia el código residente (SSRES) a la zona de trabajo de la imagen del OS ($D580; la rehace el menú al volver): así
-;      puede cambiar el banco de la ventana $6000 mientras corre; y detrás los textos del idioma del menú (ss_textos.py);
+;      puede cambiar el banco de la ventana $6000 mientras corre; y detrás los textos del idioma del menú (ss_textos.py; los que no son en inglés, de EDFC/LANG.BIN);
 ;   2. invalida la copia sin archivo de la zona B (es de otro lanzamiento).
 ; (El programa del gancho, la salida y el reg 144 los pone ss.s antes.)
 ;
@@ -36,10 +36,13 @@
         .setcpu "6502"
         .include "os.inc"
         .include "ss.inc"
+        .include "textos_ids.inc"
 
         .import sd_iniciar, sd_leer_sector, sd_escribir_sector
-        .importzp sd_lba, sd_ptr, pp
+        .importzp sd_lba, sd_ptr, pp, nombre
+        .import sector, fat_error
         .import ovl_cargar, prog_poner, prog_exram, prog_fuente
+        .import n_lang, abrir_edfc, dir_buscar, arch_abrir, arch_leer, arch_avanzar
         .import idioma_cargado, opc_bits, temas
         .import __SSRES_LOAD__, __SSRES_RUN__, __SSRES_SIZE__
 
@@ -108,14 +111,10 @@ instalar:
         inc     sd_ptr+1
         dex
         bne     @c
-        ; los textos del idioma del menú (0 inglés, 1 español, 2 portugués; otro valor, inglés)
-        ldx     idioma_cargado
-        cpx     #3
-        bcc     :+
-        ldx     #0
-:       lda     txt_lo,x
+        ; los textos en inglés; con otro idioma en el menú, detrás, los suyos de LANG.BIN
+        lda     #<ss_txt_en
         sta     pp
-        lda     txt_hi,x
+        lda     #>ss_txt_en
         sta     pp+1
         ldy     #0
 @t:     lda     (pp),y
@@ -128,6 +127,7 @@ instalar:
         iny
         cpy     #SS_TXT_MAX - 256
         bcc     @t2
+        jsr     otro_idioma
         ; los cuatro colores del tema del menú del OS (principal.s: temas; opc_bits bits 2-3)
         lda     opc_bits
         and     #%1100
@@ -145,8 +145,47 @@ instalar:
         ; puede leer, este lanzamiento va sin save states.
         jmp     r_programas             ; (el programa del gancho, la salida y el reg 144 los pone ss.s, overlay 2)
 
-txt_lo: .byte   <ss_txt_en, <ss_txt_es, <ss_txt_pt
-txt_hi: .byte   >ss_txt_en, >ss_txt_es, >ss_txt_pt
+; Los textos del idioma del menú, si no es el inglés: un sector por idioma en EDFC/LANG.BIN, detrás de los bloques (textos.py). Si no
+; se pueden leer, se quedan en inglés.
+otro_idioma:
+        lda     idioma_cargado
+        beq     @r                      ; (0: inglés; $FF: a medio copiar)
+        cmp     #IDIOMAS
+        bcs     @r
+        adc     #1 + IDIOMAS * IDIOMA_SEC   ; (acarreo = 0) su sector
+        sta     espera
+        jsr     abrir_edfc
+        bcs     @mal
+        lda     #<n_lang
+        sta     nombre
+        lda     #>n_lang
+        sta     nombre+1
+        jsr     dir_buscar
+        bcs     @mal
+        jsr     arch_abrir
+@a:     jsr     arch_avanzar
+        bcs     @mal
+        dec     espera
+        bne     @a
+        jsr     arch_leer
+        bcs     @mal
+        lda     sector                  ; (el primer texto va justo detrás de la tabla: el sector es de verdad el de los textos)
+        cmp     #2 * SS_TXT_N
+        bne     @r
+        ldy     #0
+@c:     lda     sector,y
+        sta     textos,y
+        iny
+        bne     @c
+@c2:    lda     sector+256,y
+        sta     textos+256,y
+        iny
+        cpy     #SS_TXT_MAX - 256
+        bcc     @c2
+@r:     rts
+@mal:   lda     #0                      ; (que no quede como un error de la tarjeta)
+        sta     fat_error
+        rts
 
 ; ================================================================================================ residente ($D580)
         .segment "SSRES"

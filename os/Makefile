@@ -1,4 +1,4 @@
-# Makefile del OS propio (etapa 1). Salida: build/OS.BIN (56 KiB: 24 de overlays y 32 de imagen) y build/LANG.BIN (español y portugués, para EDFC/).
+# Makefile del OS propio (etapa 1). Salida: build/OS.BIN (56 KiB: 24 de overlays y 32 de imagen) y build/LANG.BIN (los idiomas, para EDFC/).
 # Necesita cc65 (ca65, ld65) y Python 3.
 B := build
 OBJS := $(B)/arranque.o $(B)/principal.o $(B)/sd.o $(B)/fat.o $(B)/lanzar.o $(B)/partida.o $(B)/orden.o $(B)/nsf.o $(B)/nsf_ovl.o $(B)/banco.o $(B)/fds.o $(B)/fds_ovl.o $(B)/opciones.o $(B)/eeprom.o $(B)/idioma.o $(B)/overlay.o $(B)/gg.o $(B)/ss.o $(B)/ss_res.o
@@ -25,10 +25,17 @@ $(B)/fuente_alta.glf: $(B)/fuente.glf
 # bits del reg 9 del CPLD antes del salto al juego (gg.s, gg_lanzar). Vacío = sin cambio. Al cambiarlo, desde limpio.
 DEF_REG9 := $(if $(N8_REG9_JUEGO),-D REG9_JUEGO=$(N8_REG9_JUEGO))
 
-# Los textos (una sola fuente: textos.json) en los tres idiomas: las constantes T_*, el bloque inglés que va dentro de
-# OS.BIN (la ranura de idioma.s) y EDFC/LANG.BIN con los tres bloques.
-$(B)/textos_ids.inc: textos.json herramientas/textos.py herramientas/fuente.py | $(B)
+# Los textos (una sola fuente: textos.json) en los seis idiomas: las constantes T_*, el bloque inglés que va dentro de
+# OS.BIN (la ranura de idioma.s) y EDFC/LANG.BIN con los seis bloques.
+$(B)/textos_ids.inc: textos.json herramientas/textos.py herramientas/fuente.py herramientas/ss_textos.py | $(B)
 	python3 -I herramientas/textos.py textos.json $(B)
+
+# Los textos de los trucos y de parte de las Opciones, que van en sus overlays: ovl_textos.py.
+$(B)/gg_textos.inc: herramientas/ovl_textos.py herramientas/textos.py herramientas/fuente.py | $(B)
+	python3 -I herramientas/ovl_textos.py $(B)
+$(B)/opc_textos.inc: $(B)/gg_textos.inc
+$(B)/gg.o: $(B)/gg_textos.inc
+$(B)/opciones.o: $(B)/opc_textos.inc
 
 $(B)/idioma_en.bin $(B)/LANG.BIN: $(B)/textos_ids.inc
 
@@ -63,10 +70,10 @@ $(B)/OS.BIN: $(OBJS) n8os.cfg
 	python3 -I herramientas/comprobar_os.py $@ $(B)/os.map
 
 # EDFC/NSFPLAY.BIN: el lanzador de NSF que no cabe en la ROM del OS (nsf_ovl.s: ld65 lo deja en build/NSFOVL.BIN al
-# enlazar el OS, 1 KiB) y detrás el reproductor (nsf/nsfplay.s) en inglés, español y portugués: 8 KiB cada uno (banco
+# enlazar el OS, 1 KiB) y detrás el reproductor (nsf/nsfplay.s) en los seis idiomas: 8 KiB cada uno (banco
 # 126, la fuente; banco 127, el reproductor), de los que el OS copia el del idioma del menú a los bancos 126 y 127 de la
 # SRAM PRG. Ver docs/reproductor-nsf.md.
-NSF_IDIOMAS := en es pt
+NSF_IDIOMAS := en es pt de fr pl
 
 $(B)/nsf_%/pantalla.inc: nsf/gen_pantalla.py | $(B)
 	mkdir -p $(@D)
@@ -78,7 +85,7 @@ $(B)/nsf_%/banco.bin: nsf/nsfplay.s nsf/nsfplay.cfg $(B)/fuente.glf $(B)/nsf_%/p
 
 $(B)/NSFPLAY.BIN: $(B)/OS.BIN $(foreach l,$(NSF_IDIOMAS),$(B)/nsf_$(l)/banco.bin)
 	cat $(B)/NSFOVL.BIN $(foreach l,$(NSF_IDIOMAS),$(B)/nsf_$(l)/banco.bin) > $@
-	@test $$(stat -c %s $@) -eq 25600 || (echo "NSFPLAY.BIN no mide 25600 bytes"; rm -f $@; exit 1)
+	@test $$(stat -c %s $@) -eq 50176 || (echo "NSFPLAY.BIN no mide 50176 bytes"; rm -f $@; exit 1)
 
 $(B):
 	mkdir -p $@

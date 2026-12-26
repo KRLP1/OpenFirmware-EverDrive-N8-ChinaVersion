@@ -1235,6 +1235,42 @@ comprobar(m.al_os == 1 and m.mapper == 0xFF, f'({m.al_os} {m.mapper} {m.ss_os} p
 m.correr(3_000_000, nmi_cada=9000)
 comprobar('JUEGO' in m.pantalla() and m.mapper == 0xFF, 'y el OS vuelve a su lista (entra por su RESET, como una VUELTA)')
 
+# ================================================================== 11b. el menú dentro del juego en los seis idiomas (LANG.BIN)
+sys.path.insert(0, str(RAIZ / 'os/herramientas'))
+import ss_textos as sst  # noqa: E402
+IDIS = ('en', 'es', 'pt', 'de', 'fr', 'pl')
+def en_idioma(img, n, estropea=None):
+    """El juego lanzado con el idioma n en el menú (N8OP +23 y +24). estropea(m): antes de lanzarlo."""
+    m = Maquina(bios, SD(pathlib.Path(img).read_bytes(), sdhc=True))
+    m.arrancar_bios()
+    n8op(m)
+    m.prgram[0x10137:0x10139] = bytes([n, (n + m.prgram[0x10127]) & 0xFF])
+    m.correr(4_000_000, nmi_cada=9000)
+    if estropea:
+        estropea(m)
+    lanzar(m, 'JUEGO')
+    fotogramas(m, 20)
+    return m
+def menu_en(m, i):
+    """¿El menú dentro del juego tiene los textos del idioma i?"""
+    tt = {k[0]: k[1 + i] for k in sst.TEXTOS}
+    fotogramas(m, 3, 0x28)                            # Arriba+Select, la de fábrica
+    p = pantalla_ss(m)
+    esp = ['SAVE STATES', tt['GUARDAR'] + '1', tt['CARGAR'] + '1', tt['JUEGO'], tt['MENU_OS'], tt['RANURA'] + '1' + tt['VACIA'], tt['AYUDA']]
+    return all(e in p for e in esp), p
+img_idi = imagen('idiomas_ss.img', {'JUEGO.NES': rom_juego()})
+for i_, idi_ in enumerate(IDIS):
+    m = en_idioma(img_idi, i_)
+    ok_, p_ = menu_en(m, i_)
+    comprobar(ok_, f'({idi_}) el menú dentro del juego en su idioma' + ('' if ok_ else '\n' + p_))
+def sin_textos(m):
+    lang_ = (t / 'edfc/LANG.BIN').read_bytes()
+    k_ = bytes(m.sd.img).find(lang_[:512])
+    m.sd.img[k_ + len(lang_) - 6 * 512:k_ + len(lang_)] = bytes(6 * 512)
+m = en_idioma(img_idi, 5, sin_textos)
+ok_, p_ = menu_en(m, 0)
+comprobar(ok_, 'LANG.BIN con los sectores de los textos a cero: el menú dentro del juego, en inglés' + ('' if ok_ else '\n' + p_))
+
 # ================================================================== 12. las combinaciones de Opciones (N8OP +19..+22)
 def n8op_teclas(m, g, c, me, suma=None):
     m.prgram[0x10120 + 19:0x10120 + 23] = bytes([g, c, me, (g + c + me + 0xA5) & 0xFF if suma is None else suma])

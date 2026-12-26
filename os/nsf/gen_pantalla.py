@@ -18,7 +18,7 @@ import pathlib
 import sys
 
 SALIDA = sys.argv[1] if len(sys.argv) > 1 else 'pantalla.inc'
-IDIOMA = sys.argv[2] if len(sys.argv) > 2 else 'es'       # en, es o pt: un banco del reproductor por idioma (Makefile)
+IDIOMA = sys.argv[2] if len(sys.argv) > 2 else 'es'       # en, es, pt, de, fr o pl: un banco del reproductor por idioma (Makefile)
 
 # Los textos de cada idioma (el OS copia el banco del idioma del menú: nsf_ovl.s). «no» = el avance automático apagado
 # (3 casillas como mucho). Las mayúsculas van sin tilde (el espacio de tiles de más es justo).
@@ -29,6 +29,12 @@ TXT = {
                a_pista='pista', a_avance='avance', a_pausa='pausa', a_nuevo='de nuevo', a_menu='volver al menú', no='no', reloj_pausa='PAUSA'),
     'pt': dict(titulo='TITULO:', autor='AUTOR:', derechos='DIREITOS:', pista='FAIXA', auto='Auto',
                a_pista='faixa', a_avance='avanço', a_pausa='pausa', a_nuevo='de novo', a_menu='voltar ao menu', no='não', reloj_pausa='PAUSA'),
+    'de': dict(titulo='TITEL:', autor='AUTOR:', derechos='RECHTE:', pista='TRACK', auto='Auto',
+               a_pista='Track', a_avance='Dauer', a_pausa='Pause', a_nuevo='neu', a_menu='zum Menü', no='aus', reloj_pausa='PAUSE'),
+    'fr': dict(titulo='TITRE:', autor='AUTEUR:', derechos='DROITS:', pista='PISTE', auto='Auto',
+               a_pista='piste', a_avance='durée', a_pausa='pause', a_nuevo='début', a_menu='retour au menu', no='non', reloj_pausa='PAUSE'),
+    'pl': dict(titulo='TYTUŁ:', autor='AUTOR:', derechos='PRAWA:', pista='UTWÓR', auto='Auto',
+               a_pista='utwór', a_avance='czas', a_pausa='pauza', a_nuevo='od nowa', a_menu='powrót do menu', no='nie', reloj_pausa='PAUZA'),
 }[IDIOMA]
 
 # códigos de la fuente del OS (fuente.glf: $20-$FF, Windows-1252; herramientas/fuente.py)

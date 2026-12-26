@@ -19,7 +19,7 @@ tampoco (RAM sin pila, primera vez), todos son el calibrado.
 
 Las demás opciones de la pantalla comparten el mismo `N8OP`, en `+6` (con `+7` = `+6` + `$A5`): **bit 0** =
 diagnóstico a la vista; **bit 1** = 1 si **no** se abre el último juego al encender (un `+6` a 0 da «Sí»); **bits 2-3**
-= tema de colores (0 clásico, 1 azul, 2 verde, 3 ámbar); **bits 4-5** = idioma; **bit 6** = 1 si **no** se vuelve al
+= tema de colores (0 clásico, 1 azul, 2 verde, 3 ámbar); **bits 4-5** = idioma (los tres primeros; el que vale va en `+23`, ver `os/LEEME.md`, «Idiomas»); **bit 6** = 1 si **no** se vuelve al
 juego tras RESET (la raíz con el cursor arriba). Si la suma de `+6`/`+7` no cuadra (un `N8OP` de antes de las
 opciones), todo queda de fábrica (diagnóstico no, último juego sí, clásico) y el volumen sigue valiendo.
 

@@ -1,7 +1,7 @@
 ; opciones.s — pantalla de opciones del menú (Select+Start). GPL-3.0-or-later, código propio.
 ;
 ; Once opciones; ▲ o ▼ eligen una (la elegida, en rojo —la FPGA sirve la fuente roja en sus filas: REG_ROJA—; da la vuelta) y ◀ ▶ la cambian:
-;  - Idioma («Language / Idioma», igual en los tres): inglés, español o portugués de Brasil (de fábrica, inglés). Cargar
+;  - Idioma («Language / Idioma», igual en los tres): inglés, español, portugués de Brasil, alemán, francés o polaco (de fábrica, inglés). Cargar
 ;    un idioma lee su bloque de EDFC/LANG.BIN (idioma.s); si no se puede, se queda el de antes, la pantalla avisa
 ;    (L_SINLANG) y el valor no cambia. Tras cambiarlo, la pantalla se repinta entera con la pantalla apagada y, al salir de
 ;    las opciones, principal.s vuelve a recorrer la carpeta (releer_lista: la lectura de LANG.BIN usó la zona de trabajo).
@@ -21,7 +21,7 @@
 ; paso, +6 opciones, +7 suma + $A5, +8..+13 pasos de FDS, VRC6, VRC7, 5B, N163 y MMC5, +14 suma $5A + los seis). +4 y +5 se
 ; siguen escribiendo (con el del FDS) para que un OS de la v1.0.0 los lea. Opciones (opc_bits): bit 0 = diagnóstico, bit 1 =
 ; 1 si NO se abre el último juego al encender (así un N8OP con 0 da «Sí»), bits 2-3 = el tema de colores, bits 4-5 = el
-; idioma (0 inglés, 1 español, 2 portugués), bit 6 = 1 si NO se vuelve al juego tras RESET, bit 7 = 1 con los trucos Game Genie
+; idioma para un OS de antes (0 inglés, 1 español, 2 portugués; el que vale es +23, 0-5, con +24 = +23 + +7), bit 6 = 1 si NO se vuelve al juego tras RESET, bit 7 = 1 con los trucos Game Genie
 ; activados (de fábrica 0 = No: con No, gg.s no se carga ni al lanzar ni con Start).
 ;  - Trucos Game Genie: Sí o No (de fábrica, No); el valor va en la misma fila que la etiqueta (columna 23).
 ;  - RESET reinicia el juego: Sí o No (de fábrica, No; opc_rst, N8OP +15 y +16 = suma + $A5); igual que los trucos, en la fila 20.
@@ -58,7 +58,7 @@
         .include "version.inc"
         .include "textos_ids.inc"
 
-        .import compon_ayuda, vol_reg, opc_bits, ppu_dir, textos_fijos, espacio, sin_scroll, repetir, subir_filas, reencender
+        .import compon_ayuda, vol_reg, opc_bits, opc_idi, ppu_dir, textos_fijos, espacio, sin_scroll, repetir, subir_filas, reencender
         .import opc_rst, firma_opc, pintar_fijos, temas, cadena, txt_ptr, idioma_cargar, releer_lista, fila_roja, fila_info
         .importzp ptr, nmis, botones, antes, nuevos, fila_sub, filas_pend, sel_ant
 
@@ -420,20 +420,23 @@ opc_una:
         jmp     rellena
 
 ; ptr = el texto X: los del idioma (txt_ptr) o, desde T_PROPIO, los de esta pantalla que no caben en el bloque de idioma
-; (prop_lo/hi: cuatro por idioma, según los bits 4-5 de opc_bits).
+; (opc_textos.inc: PROP_N por idioma).
 txt_x:  cpx     #T_PROPIO
         bcs     :+
         jmp     txt_ptr
-:       txa
+:
+        txa
         and     #3
-        sta     opc_k
-        lda     opc_bits
-        and     #%110000
-        lsr
-        lsr
-        ora     opc_k
         tax
-        lda     prop_lo,x
+; ptr = el texto propio X en el idioma actual (ovl_textos.py): 0-3 los de T_PROPIO; 4-13, los de la página de save states.
+txt_p:  sty     opc_k
+        txa
+        ldy     opc_idi
+        clc
+        adc     prop_x,y
+        tax
+        ldy     opc_k
+txt_t:  lda     prop_lo,x
         sta     ptr
         lda     prop_hi,x
         sta     ptr+1
@@ -546,24 +549,18 @@ opc_etq:
 ; ◀ ▶ sobre el idioma: el siguiente o el anterior (da la vuelta). Lo carga de LANG.BIN; si no se puede, el valor no
 ; cambia y se pide el aviso (opc_fallo) para el repintado.
 opc_idioma:
-        lda     opc_bits
-        and     #%110000
-        lsr
-        lsr
-        lsr
-        lsr
-        tax                             ; el idioma de ahora
+        ldx     opc_idi                 ; el idioma de ahora
         lda     opc_fresco
         lsr
         bcc     @menos
         inx                             ; ▶: el siguiente
-        cpx     #3
+        cpx     #IDIOMAS
         bcc     @pon
         ldx     #0
         beq     @pon
 @menos: dex                             ; ◀: el anterior
         bpl     @pon
-        ldx     #2
+        ldx     #IDIOMAS - 1
 @pon:   stx     opc_nuevo
         lda     #1                      ; con éxito o sin él, idioma_cargar pudo pisar la zona de trabajo (el índice del
         sta     opc_idi_cambio          ; orden): al salir hay que volver a recorrer la carpeta
@@ -571,15 +568,7 @@ opc_idioma:
         jsr     idioma_cargar
         bcs     @falla
         lda     opc_nuevo
-        asl
-        asl
-        asl
-        asl
-        sta     opc_tmp
-        lda     opc_bits
-        and     #%001111
-        ora     opc_tmp
-        sta     opc_bits
+        sta     opc_idi
         rts
 @falla: lda     #1
         sta     opc_fallo
@@ -716,20 +705,16 @@ opc_val:
 @n:     rts                             ; (con valor: salta a su rutina con este rts; sus -1 están en las tablas)
 
 ; El idioma: «◀ English ▶» (la flecha pegada al nombre).
-opc_idi:
+opc_idiv:
         en      FILA_IDI
         lda     #C_IZQ
         jsr     pon
         jsr     espm
-        lda     opc_bits
-        and     #%110000
-        lsr
-        lsr
-        lsr                             ; 2 x idioma: el nombre está en T_O_LEN + 2 x idioma
+        lda     opc_idi
         clc
-        adc     #T_O_LEN
+        adc     #PROP_NOM
         tax
-        jsr     txt_ptr
+        jsr     txt_t
         jsr     cadm
         jsr     cola
         rts
@@ -941,23 +926,11 @@ ssp_cambia:
 
 ; ptr = el texto propio X de la página de save states, en el idioma actual: 0-3 Abajo, Arriba, Izquierda, Derecha; 4-6 las
 ; etiquetas de guardar, cargar y menú; 7-8 las dos líneas de la nota.
-txt_s:  stx     opc_k
-        lda     opc_bits
-        and     #%110000
-        lsr
-        lsr
-        lsr
-        lsr
-        tax
-        lda     ssl_x9,x
-        clc
-        adc     opc_k
-        tax
-        lda     ssl_lo,x
-        sta     ptr
-        lda     ssl_hi,x
-        sta     ptr+1
-        rts
+txt_s:  inx
+        inx
+        inx
+        inx
+        jmp     txt_p
 
 ; El título y la nota de la página (con la pantalla apagada).
 ssp_fijos:
@@ -1053,11 +1026,19 @@ opc_guardar:
         clc
         adc     #$5A
         sta     OPC+5
+        ldx     opc_idi
         lda     opc_bits
+        and     #%11001111
+        ora     idi_bits,x              ; (bits 4-5: el idioma para un OS de antes, que solo conoce los tres primeros)
         sta     OPC+6
         clc
         adc     #$A5
         sta     OPC+7
+        stx     OPC+23                  ; +23 el idioma y +24 su suma con +7 (principal.s: opc_cargar)
+        txa
+        clc
+        adc     OPC+7
+        sta     OPC+24
         lda     #$5A                    ; los seis pasos y su suma
         sta     opc_tmp
         ldx     #5
@@ -1109,67 +1090,18 @@ roja_reg:   .byte   5 | $40, 8 | $40, 11 | $40, 14 | $40, 17 | $40, 19, 20, 21, 
             .byte   7, 9, 11, 13, 15, 17
             .byte   7, 9, 11                                ; las tres filas de la página de save states
 ; Rutinas que pintan el valor de las ocho primeras (menos 1: opc_val salta a ellas con un RTS)
-val_lo:     .byte   <(opc_idi - 1), <(opc_diag - 1), <(opc_color - 1), <(opc_ult - 1), <(opc_ulr - 1), <(opc_gg - 1), <(opc_rstv - 1)
+val_lo:     .byte   <(opc_idiv - 1), <(opc_diag - 1), <(opc_color - 1), <(opc_ult - 1), <(opc_ulr - 1), <(opc_gg - 1), <(opc_rstv - 1)
             .byte   <(opc_ssv - 1)
-val_hi:     .byte   >(opc_idi - 1), >(opc_diag - 1), >(opc_color - 1), >(opc_ult - 1), >(opc_ulr - 1), >(opc_gg - 1), >(opc_rstv - 1)
+val_hi:     .byte   >(opc_idiv - 1), >(opc_diag - 1), >(opc_color - 1), >(opc_ult - 1), >(opc_ulr - 1), >(opc_gg - 1), >(opc_rstv - 1)
             .byte   >(opc_ssv - 1)
 ; Descripción de la opción elegida ($FF = ninguna; una línea, la 25), de cada opción (17: las once y los seis chips)
 desc:       .byte   $FF, T_O_DN, $FF, T_O_UN, T_O_URN, T_O_GGN, T_PROPIO + 1, T_PROPIO + 3, T_O_VD1, T_O_PAG, T_O_PAG
             .byte   $FF, $FF, $FF, $FF, $FF, $FF
             .byte   $FF, $FF, $FF
-; Los textos propios (txt_x): etiqueta y descripción de «RESET reinicia el juego» y de «Save states» en inglés, español y
-; portugués (cuatro por idioma)
-prop_lo:    .byte   <rst_en, <rstd_en, <ss_txt, <ssd_en, <rst_es, <rstd_es, <ss_txt, <ssd_es, <rst_pt, <rstd_pt, <ss_txt, <ssd_pt
-prop_hi:    .byte   >rst_en, >rstd_en, >ss_txt, >ssd_en, >rst_es, >rstd_es, >ss_txt, >ssd_es, >rst_pt, >rstd_pt, >ss_txt, >ssd_pt
-rst_en:     .byte   "RESET restarts game", 0
-rstd_en:    .byte   "Hold RESET 3 s: to the menu", 0
-rst_es:     .byte   "RESET reinicia juego", 0
-rstd_es:    .byte   "Mant", C_e, "n RESET 3 s: al men", C_u, 0
-rst_pt:     .byte   "RESET reinicia jogo", 0
-rstd_pt:    .byte   "Segure RESET 3 s: ao menu", 0
-ss_txt:     .byte   "Save states", 0
-ssd_en:     .byte   "Press A: choose buttons", 0
-ssd_es:     .byte   "Pulsa A: elegir botones", 0
-ssd_pt:     .byte   "Aperte A: escolher teclas", 0
+idi_bits:   .byte   $00, $10, $20, $00, $00, $00
+; Los textos propios (txt_x, txt_s) y los nombres de los idiomas, en los seis: ovl_textos.py
+        .include "opc_textos.inc"
 ssp_suf:    .byte   "+Start", 0, "+Select", 0, "Select+B", 0
-; Textos de la página de save states (diez por idioma: ver txt_s)
-ssl_x9:     .byte   0, 10, 20
-ssl_lo:     .byte   <sd_en, <sd_en1, <sd_en2, <sd_en3, <se_en, <se_en1, <se_en2, <sn_en, <sn_en1, <so_en
-            .byte   <sd_es, <sd_es1, <sd_es2, <sd_es3, <se_es, <se_es1, <se_es2, <sn_es, <sn_es1, <so_es
-            .byte   <sd_pt, <sd_pt1, <sd_pt2, <sd_pt3, <se_pt, <se_pt1, <se_pt2, <sn_pt, <sn_pt1, <so_pt
-ssl_hi:     .byte   >sd_en, >sd_en1, >sd_en2, >sd_en3, >se_en, >se_en1, >se_en2, >sn_en, >sn_en1, >so_en
-            .byte   >sd_es, >sd_es1, >sd_es2, >sd_es3, >se_es, >se_es1, >se_es2, >sn_es, >sn_es1, >so_es
-            .byte   >sd_pt, >sd_pt1, >sd_pt2, >sd_pt3, >se_pt, >se_pt1, >se_pt2, >sn_pt, >sn_pt1, >so_pt
-sd_en:      .byte   "Down", 0
-sd_en1:     .byte   "Up", 0
-sd_en2:     .byte   "Left", 0
-sd_en3:     .byte   "Right", 0
-se_en:      .byte   "Save", 0
-se_en1:     .byte   "Load", 0
-se_en2:     .byte   "Menu", 0
-sn_en:      .byte   "Menu: in-game menu", 0
-sn_en1:     .byte   "(slots 1-4)", 0
-so_en:      .byte   "Off", 0
-sd_es:      .byte   "Abajo", 0
-sd_es1:     .byte   "Arriba", 0
-sd_es2:     .byte   "Izquierda", 0
-sd_es3:     .byte   "Derecha", 0
-se_es:      .byte   "Guardar", 0
-se_es1:     .byte   "Cargar", 0
-se_es2:     .byte   "Men", C_u, 0
-sn_es:      .byte   "Men", C_u, ": men", C_u, " en el juego", 0
-sn_es1:     .byte   "(ranuras 1-4)", 0
-so_es:      .byte   "Desactivada", 0
-sd_pt:      .byte   "Baixo", 0
-sd_pt1:     .byte   "Cima", 0
-sd_pt2:     .byte   "Esquerda", 0
-sd_pt3:     .byte   "Direita", 0
-se_pt:      .byte   "Salvar", 0
-se_pt1:     .byte   "Carregar", 0
-se_pt2:     .byte   "Menu", 0
-sn_pt:      .byte   "Menu: menu no jogo", 0
-sn_pt1:     .byte   "(slots 1-4)", 0
-so_pt:      .byte   "Desativada", 0
 ; Página de volumen: dónde está la fila de cada chip (7, 9, ... 17, desde la columna 2) y su nombre (seis letras)
 vol_hi:     .byte   >(NT + 7 * 32 + 2), >(NT + 9 * 32 + 2), >(NT + 11 * 32 + 2), >(NT + 13 * 32 + 2), >(NT + 15 * 32 + 2), >(NT + 17 * 32 + 2)
 vol_lo:     .byte   <(NT + 7 * 32 + 2), <(NT + 9 * 32 + 2), <(NT + 11 * 32 + 2), <(NT + 13 * 32 + 2), <(NT + 15 * 32 + 2), <(NT + 17 * 32 + 2)

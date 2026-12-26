@@ -193,8 +193,8 @@ prep:   ldx     #3
 
 ; ---- nsf_carga
 carga:
-        ; ---- el reproductor: EDFC/NSFPLAY.BIN, detrás de este trozo (16 sectores por idioma: inglés, español y
-        ;      portugués; el del idioma del menú), a 0x7E000
+        ; ---- el reproductor: EDFC/NSFPLAY.BIN, detrás de este trozo (16 sectores por idioma, en el orden de
+        ;      IDIOMAS; el del idioma del menú), a 0x7E000
         jsr     abrir_edfc
         bcc     :+
         jmp     @sd
@@ -213,8 +213,8 @@ carga:
         sec
         rts
 @hay:   jsr     arch_abrir
-        lda     idioma_cargado          ; 0 inglés, 1 español, 2 portugués ($FF, a medio copiar: inglés)
-        cmp     #3
+        lda     idioma_cargado          ; 0-5 ($FF, a medio copiar: inglés)
+        cmp     #IDIOMAS
         bcc     :+
         lda     #0
 :       asl

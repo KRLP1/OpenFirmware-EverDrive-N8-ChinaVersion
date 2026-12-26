@@ -7,7 +7,10 @@
   "sufijo": "",
   "en": "A open  B back  ◀▶ page",
   "es": "A abrir  B atrás  ◀▶ página",
-  "pt": "A abrir  B voltar  ◀▶ página"
+  "pt": "A abrir  B voltar  ◀▶ página",
+  "de": "A öffnen  B zurück  ◀▶ Seite",
+  "fr": "A ouvrir  B retour  ◀▶ page",
+  "pl": "A otwórz  B wróć  ◀▶ strona"
  },
  {
   "id": "raiz",
@@ -17,7 +20,10 @@
   "sufijo": "",
   "en": "Root",
   "es": "Raíz",
-  "pt": "Raiz"
+  "pt": "Raiz",
+  "de": "Hauptordner",
+  "fr": "Racine",
+  "pl": "Katalog główny"
  },
  {
   "id": "vacia",
@@ -27,7 +33,10 @@
   "sufijo": "",
   "en": "(empty folder)",
   "es": "(carpeta vacía)",
-  "pt": "(pasta vazia)"
+  "pt": "(pasta vazia)",
+  "de": "(leerer Ordner)",
+  "fr": "(dossier vide)",
+  "pl": "(pusty folder)"
  },
  {
   "id": "pila",
@@ -37,7 +46,10 @@
   "sufijo": "",
   "en": "save",
   "es": "guarda",
-  "pt": "salva"
+  "pt": "salva",
+  "de": "Batterie",
+  "fr": "sauveg.",
+  "pl": "zapis"
  },
  {
   "id": "fds",
@@ -47,7 +59,10 @@
   "sufijo": "",
   "en": "FDS disk",
   "es": "Disco FDS",
-  "pt": "Disco FDS"
+  "pt": "Disco FDS",
+  "de": "FDS-Disk",
+  "fr": "Disque FDS",
+  "pl": "Dysk FDS"
  },
  {
   "id": "caras",
@@ -57,7 +72,10 @@
   "sufijo": "",
   "en": "sides",
   "es": "caras",
-  "pt": "lados"
+  "pt": "lados",
+  "de": "Seiten",
+  "fr": "faces",
+  "pl": "strony"
  },
  {
   "id": "cara",
@@ -67,7 +85,10 @@
   "sufijo": "",
   "en": "side",
   "es": "cara",
-  "pt": "lado"
+  "pt": "lado",
+  "de": "Seite",
+  "fr": "face",
+  "pl": "strona"
  },
  {
   "id": "arr",
@@ -77,7 +98,10 @@
   "sufijo": "",
   "en": "Boot:",
   "es": "Inicio:",
-  "pt": "Início:"
+  "pt": "Início:",
+  "de": "Start:",
+  "fr": "Départ :",
+  "pl": "Start:"
  },
  {
   "id": "frio",
@@ -87,7 +111,10 @@
   "sufijo": "",
   "en": "power-on",
   "es": "encendido",
-  "pt": "ligado"
+  "pt": "ligado",
+  "de": "Einschalten",
+  "fr": "allumage",
+  "pl": "włączenie"
  },
  {
   "id": "reset",
@@ -97,7 +124,10 @@
   "sufijo": "",
   "en": "reset",
   "es": "reset",
-  "pt": "reset"
+  "pt": "reset",
+  "de": "Reset",
+  "fr": "reset",
+  "pl": "reset"
  },
  {
   "id": "vuelta",
@@ -107,7 +137,10 @@
   "sufijo": "",
   "en": "back from game",
   "es": "vuelta de juego",
-  "pt": "volta do jogo"
+  "pt": "volta do jogo",
+  "de": "nach dem Spiel",
+  "fr": "retour de jeu",
+  "pl": "powrót z gry"
  },
  {
   "id": "cluster",
@@ -117,7 +150,10 @@
   "sufijo": "",
   "en": "cluster",
   "es": "clúster",
-  "pt": "cluster"
+  "pt": "cluster",
+  "de": "Cluster",
+  "fr": "cluster",
+  "pl": "klaster"
  },
  {
   "id": "error",
@@ -127,7 +163,10 @@
   "sufijo": "",
   "en": "error",
   "es": "error",
-  "pt": "erro"
+  "pt": "erro",
+  "de": "Fehler",
+  "fr": "erreur",
+  "pl": "błąd"
  },
  {
   "id": "mando",
@@ -137,7 +176,10 @@
   "sufijo": "",
   "en": "Pad:",
   "es": "Mando:",
-  "pt": "Controle:"
+  "pt": "Controle:",
+  "de": "Pad:",
+  "fr": "Manette :",
+  "pl": "Pad:"
  },
  {
   "id": "m1",
@@ -147,7 +189,10 @@
   "sufijo": "",
   "en": "Not a valid ROM",
   "es": "No es una ROM válida",
-  "pt": "Não é uma ROM válida"
+  "pt": "Não é uma ROM válida",
+  "de": "Keine gültige ROM",
+  "fr": "ROM non valide",
+  "pl": "Nieprawidłowy ROM"
  },
  {
   "id": "a1",
@@ -157,7 +202,10 @@
   "sufijo": "",
   "en": "Use .nes or .fds files",
   "es": "Usa archivos .nes o .fds",
-  "pt": "Use arquivos .nes ou .fds"
+  "pt": "Use arquivos .nes ou .fds",
+  "de": "Nutze .nes- oder .fds-Dateien",
+  "fr": "Prenez un fichier .nes ou .fds",
+  "pl": "Użyj plików .nes lub .fds"
  },
  {
   "id": "m2",
@@ -167,7 +215,10 @@
   "sufijo": "",
   "en": "ROM too large",
   "es": "ROM demasiado grande",
-  "pt": "ROM grande demais"
+  "pt": "ROM grande demais",
+  "de": "ROM zu groß",
+  "fr": "ROM trop grande",
+  "pl": "ROM jest za duży"
  },
  {
   "id": "a2",
@@ -177,7 +228,10 @@
   "sufijo": "",
   "en": "Max 512 KiB PRG and CHR",
   "es": "Máximo 512 KiB de PRG y CHR",
-  "pt": "Máx. 512 KiB de PRG e CHR"
+  "pt": "Máx. 512 KiB de PRG e CHR",
+  "de": "Max. 512 KiB PRG und CHR",
+  "fr": "Max. 512 KiB PRG et CHR",
+  "pl": "Maks. 512 KiB PRG i CHR"
  },
  {
   "id": "m3",
@@ -187,7 +241,10 @@
   "sufijo": "",
   "en": "Missing EDFC/MAPROUT.BIN",
   "es": "Falta EDFC/MAPROUT.BIN",
-  "pt": "Falta EDFC/MAPROUT.BIN"
+  "pt": "Falta EDFC/MAPROUT.BIN",
+  "de": "EDFC/MAPROUT.BIN fehlt",
+  "fr": "EDFC/MAPROUT.BIN absent",
+  "pl": "Brak EDFC/MAPROUT.BIN"
  },
  {
   "id": "a3",
@@ -197,7 +254,10 @@
   "sufijo": "",
   "en": "Copy EDFC from the zip",
   "es": "Copia EDFC desde el zip",
-  "pt": "Copie EDFC do zip"
+  "pt": "Copie EDFC do zip",
+  "de": "EDFC aus dem Zip kopieren",
+  "fr": "Copiez EDFC depuis le zip",
+  "pl": "Skopiuj EDFC z pliku zip"
  },
  {
   "id": "m4",
@@ -207,7 +267,10 @@
   "sufijo": "xx",
   "en": "Unsupported mapper: ",
   "es": "Mapper no soportado: ",
-  "pt": "Mapper não suportado: "
+  "pt": "Mapper não suportado: ",
+  "de": "Mapper nicht unterstützt: ",
+  "fr": "Mapper non géré : ",
+  "pl": "Nieobsługiwany mapper: "
  },
  {
   "id": "a4",
@@ -217,7 +280,10 @@
   "sufijo": "",
   "en": "This game can't run yet",
   "es": "Este juego aún no funciona",
-  "pt": "Este jogo ainda não roda"
+  "pt": "Este jogo ainda não roda",
+  "de": "Spiel läuft noch nicht",
+  "fr": "Ce jeu ne marche pas encore",
+  "pl": "Ta gra jeszcze nie działa"
  },
  {
   "id": "m5",
@@ -227,7 +293,10 @@
   "sufijo": "nnn",
   "en": "Missing RBF ",
   "es": "Falta el RBF ",
-  "pt": "Falta o RBF "
+  "pt": "Falta o RBF ",
+  "de": "RBF fehlt: ",
+  "fr": "RBF absent : ",
+  "pl": "Brak pliku RBF "
  },
  {
   "id": "a5",
@@ -237,7 +306,10 @@
   "sufijo": "",
   "en": "Copy EDFC/MAPS from the zip",
   "es": "Copia EDFC/MAPS desde el zip",
-  "pt": "Copie EDFC/MAPS do zip"
+  "pt": "Copie EDFC/MAPS do zip",
+  "de": "EDFC/MAPS aus Zip kopieren",
+  "fr": "Copiez EDFC/MAPS du zip",
+  "pl": "Skopiuj EDFC/MAPS z zip"
  },
  {
   "id": "m6",
@@ -247,7 +319,10 @@
   "sufijo": "",
   "en": "RBF fragmented on the SD",
   "es": "RBF fragmentado en la SD",
-  "pt": "RBF fragmentado no SD"
+  "pt": "RBF fragmentado no SD",
+  "de": "RBF auf der SD fragmentiert",
+  "fr": "RBF fragmenté sur la SD",
+  "pl": "RBF pofragmentowany na SD"
  },
  {
   "id": "a6",
@@ -257,7 +332,10 @@
   "sufijo": "",
   "en": "Delete it and copy it again",
   "es": "Bórralo y vuelve a copiarlo",
-  "pt": "Exclua e copie de novo"
+  "pt": "Exclua e copie de novo",
+  "de": "Löschen und neu kopieren",
+  "fr": "Effacez-le et recopiez-le",
+  "pl": "Usuń go i skopiuj ponownie"
  },
  {
   "id": "m7",
@@ -267,7 +345,10 @@
   "sufijo": "xx",
   "en": "SD read error: ",
   "es": "Error al leer la SD: ",
-  "pt": "Erro ao ler o SD: "
+  "pt": "Erro ao ler o SD: ",
+  "de": "SD-Lesefehler: ",
+  "fr": "Erreur de lecture SD : ",
+  "pl": "Błąd odczytu SD: "
  },
  {
   "id": "a7",
@@ -277,7 +358,10 @@
   "sufijo": "",
   "en": "Reinsert the SD card",
   "es": "Saca la SD y vuelve a ponerla",
-  "pt": "Reinsira o cartão SD"
+  "pt": "Reinsira o cartão SD",
+  "de": "SD-Karte neu einstecken",
+  "fr": "Réinsérez la carte SD",
+  "pl": "Wyjmij i włóż kartę SD"
  },
  {
   "id": "m8",
@@ -287,7 +371,10 @@
   "sufijo": "",
   "en": "FPGA failed to start",
   "es": "La FPGA no arranca",
-  "pt": "A FPGA não iniciou"
+  "pt": "A FPGA não iniciou",
+  "de": "FPGA startet nicht",
+  "fr": "Le FPGA ne démarre pas",
+  "pl": "FPGA nie startuje"
  },
  {
   "id": "a8",
@@ -297,7 +384,10 @@
   "sufijo": "",
   "en": "Turn the console off and on",
   "es": "Apaga y enciende la consola",
-  "pt": "Desligue e ligue o console"
+  "pt": "Desligue e ligue o console",
+  "de": "Konsole aus- und einschalten",
+  "fr": "Éteignez et rallumez",
+  "pl": "Wyłącz i włącz konsolę"
  },
  {
   "id": "m9",
@@ -307,7 +397,10 @@
   "sufijo": "",
   "en": "Too many subfolders",
   "es": "Demasiadas subcarpetas",
-  "pt": "Subpastas demais"
+  "pt": "Subpastas demais",
+  "de": "Zu viele Unterordner",
+  "fr": "Trop de sous-dossiers",
+  "pl": "Za dużo podfolderów"
  },
  {
   "id": "a9",
@@ -317,7 +410,10 @@
   "sufijo": "",
   "en": "Max 8 folder levels",
   "es": "Máximo 8 niveles de carpetas",
-  "pt": "Máximo 8 níveis de pastas"
+  "pt": "Máximo 8 níveis de pastas",
+  "de": "Max. 8 Ordnerebenen",
+  "fr": "8 niveaux de dossiers max.",
+  "pl": "Maks. 8 poziomów folderów"
  },
  {
   "id": "m10",
@@ -327,7 +423,10 @@
   "sufijo": "",
   "en": "Missing EDFC/SAVE folder",
   "es": "Falta la carpeta EDFC/SAVE",
-  "pt": "Falta a pasta EDFC/SAVE"
+  "pt": "Falta a pasta EDFC/SAVE",
+  "de": "Ordner EDFC/SAVE fehlt",
+  "fr": "Dossier EDFC/SAVE absent",
+  "pl": "Brak folderu EDFC/SAVE"
  },
  {
   "id": "a10",
@@ -337,7 +436,10 @@
   "sufijo": "",
   "en": "Create it to keep saves",
   "es": "Créala para guardar partidas",
-  "pt": "Crie-a para salvar jogos"
+  "pt": "Crie-a para salvar jogos",
+  "de": "Für Spielstände anlegen",
+  "fr": "Créez-le pour sauvegarder",
+  "pl": "Utwórz go, by zapisywać gry"
  },
  {
   "id": "m11",
@@ -347,7 +449,10 @@
   "sufijo": "",
   "en": "SD full: game not saved",
   "es": "SD llena: no se guardó",
-  "pt": "SD cheio: jogo não salvo"
+  "pt": "SD cheio: jogo não salvo",
+  "de": "SD voll: nicht gespeichert",
+  "fr": "SD pleine : non sauvegardé",
+  "pl": "SD pełna: gry nie zapisano"
  },
  {
   "id": "a11",
@@ -357,7 +462,10 @@
   "sufijo": "",
   "en": "Free up space on the SD",
   "es": "Libera espacio en la SD",
-  "pt": "Libere espaço no SD"
+  "pt": "Libere espaço no SD",
+  "de": "Platz auf der SD schaffen",
+  "fr": "Libérez de la place sur la SD",
+  "pl": "Zwolnij miejsce na SD"
  },
  {
   "id": "m12",
@@ -367,7 +475,10 @@
   "sufijo": "xx",
   "en": "SD write error: ",
   "es": "Error al escribir la SD: ",
-  "pt": "Erro ao gravar no SD: "
+  "pt": "Erro ao gravar no SD: ",
+  "de": "SD-Schreibfehler: ",
+  "fr": "Erreur d'écriture SD : ",
+  "pl": "Błąd zapisu SD: "
  },
  {
   "id": "a12",
@@ -377,7 +488,10 @@
   "sufijo": "",
   "en": "SD locked or damaged?",
   "es": "¿SD protegida o dañada?",
-  "pt": "SD travado ou danificado?"
+  "pt": "SD travado ou danificado?",
+  "de": "SD gesperrt oder defekt?",
+  "fr": "SD verrouillée ou abîmée ?",
+  "pl": "SD zablokowana lub wadliwa?"
  },
  {
   "id": "m13",
@@ -387,7 +501,10 @@
   "sufijo": "",
   "en": "Empty save in EDFC/SAVE",
   "es": "Partida vacía en EDFC/SAVE",
-  "pt": "Save vazio em EDFC/SAVE"
+  "pt": "Save vazio em EDFC/SAVE",
+  "de": "Leerer Stand in EDFC/SAVE",
+  "fr": "Sauvegarde vide (EDFC/SAVE)",
+  "pl": "Pusty zapis w EDFC/SAVE"
  },
  {
   "id": "a13",
@@ -397,7 +514,10 @@
   "sufijo": "",
   "en": "Delete it or copy it again",
   "es": "Bórrala o cópiala de nuevo",
-  "pt": "Exclua ou copie de novo"
+  "pt": "Exclua ou copie de novo",
+  "de": "Löschen oder neu kopieren",
+  "fr": "Effacez-la ou recopiez-la",
+  "pl": "Usuń go lub skopiuj ponownie"
  },
  {
   "id": "m14",
@@ -407,7 +527,10 @@
   "sufijo": "xx",
   "en": "Last save not stored: ",
   "es": "No se guardó la anterior: ",
-  "pt": "Save anterior falhou: "
+  "pt": "Save anterior falhou: ",
+  "de": "Alter Stand ungesichert: ",
+  "fr": "Sauvegarde préc. ratée : ",
+  "pl": "Poprzedni zapis nieudany: "
  },
  {
   "id": "a14",
@@ -417,7 +540,10 @@
   "sufijo": "",
   "en": "Check the SD and try again",
   "es": "Revisa la SD y prueba otra vez",
-  "pt": "Verifique o SD e tente de novo"
+  "pt": "Verifique o SD e tente de novo",
+  "de": "SD prüfen, neu versuchen",
+  "fr": "Vérifiez la SD et réessayez",
+  "pl": "Sprawdź SD i spróbuj znowu"
  },
  {
   "id": "m15",
@@ -427,7 +553,10 @@
   "sufijo": "",
   "en": "Game saved",
   "es": "Partida guardada",
-  "pt": "Jogo salvo"
+  "pt": "Jogo salvo",
+  "de": "Spiel gespeichert",
+  "fr": "Partie sauvegardée",
+  "pl": "Gra zapisana"
  },
  {
   "id": "m16",
@@ -437,7 +566,10 @@
   "sufijo": "xx",
   "en": "Game not saved: ",
   "es": "Partida no guardada: ",
-  "pt": "Jogo não salvo: "
+  "pt": "Jogo não salvo: ",
+  "de": "Nicht gespeichert: ",
+  "fr": "Partie non sauvée : ",
+  "pl": "Gry nie zapisano: "
  },
  {
   "id": "a16",
@@ -447,7 +579,10 @@
   "sufijo": "",
   "en": "It will retry later",
   "es": "Se reintentará más tarde",
-  "pt": "Vai tentar de novo depois"
+  "pt": "Vai tentar de novo depois",
+  "de": "Neuer Versuch folgt später",
+  "fr": "Nouvel essai plus tard",
+  "pl": "Kolejna próba później"
  },
  {
   "id": "m17",
@@ -457,7 +592,10 @@
   "sufijo": "",
   "en": "Save file not found",
   "es": "Partida no encontrada",
-  "pt": "Save não encontrado"
+  "pt": "Save não encontrado",
+  "de": "Spielstand nicht gefunden",
+  "fr": "Sauvegarde introuvable",
+  "pl": "Nie znaleziono zapisu"
  },
  {
   "id": "a17",
@@ -467,7 +605,10 @@
   "sufijo": "",
   "en": "Starting without a save",
   "es": "Se empieza sin partida",
-  "pt": "Começando sem save"
+  "pt": "Começando sem save",
+  "de": "Start ohne Spielstand",
+  "fr": "Départ sans sauvegarde",
+  "pl": "Start bez zapisu"
  },
  {
   "id": "m18",
@@ -477,7 +618,10 @@
   "sufijo": "",
   "en": "File not found",
   "es": "No encuentro el archivo",
-  "pt": "Arquivo não encontrado"
+  "pt": "Arquivo não encontrado",
+  "de": "Datei nicht gefunden",
+  "fr": "Fichier introuvable",
+  "pl": "Nie znaleziono pliku"
  },
  {
   "id": "a18",
@@ -487,7 +631,10 @@
   "sufijo": "",
   "en": "Was the SD card changed?",
   "es": "¿Has cambiado la SD?",
-  "pt": "O cartão SD foi trocado?"
+  "pt": "O cartão SD foi trocado?",
+  "de": "SD-Karte gewechselt?",
+  "fr": "Carte SD changée ?",
+  "pl": "Czy zmieniono kartę SD?"
  },
  {
   "id": "m19",
@@ -497,7 +644,10 @@
   "sufijo": "",
   "en": "Invalid FDS image",
   "es": "Imagen FDS no válida",
-  "pt": "Imagem FDS inválida"
+  "pt": "Imagem FDS inválida",
+  "de": "Ungültiges FDS-Image",
+  "fr": "Image FDS non valide",
+  "pl": "Nieprawidłowy obraz FDS"
  },
  {
   "id": "a19",
@@ -507,7 +657,10 @@
   "sufijo": "",
   "en": "Use a proper .fds image",
   "es": "Usa una imagen .fds correcta",
-  "pt": "Use uma imagem .fds válida"
+  "pt": "Use uma imagem .fds válida",
+  "de": "Korrektes .fds-Image nutzen",
+  "fr": "Prenez une bonne image .fds",
+  "pl": "Użyj poprawnego obrazu .fds"
  },
  {
   "id": "m20",
@@ -517,7 +670,10 @@
   "sufijo": "",
   "en": "FDS: unsupported loader",
   "es": "FDS: cargador no soportado",
-  "pt": "FDS: carga não suportada"
+  "pt": "FDS: carga não suportada",
+  "de": "FDS: Lader nicht unterstützt",
+  "fr": "FDS : chargeur non géré",
+  "pl": "FDS: nieobsługiwany loader"
  },
  {
   "id": "a20",
@@ -527,7 +683,10 @@
   "sufijo": "",
   "en": "This disk can't load yet",
   "es": "Este disco aún no carga",
-  "pt": "Este disco ainda não carrega"
+  "pt": "Este disco ainda não carrega",
+  "de": "Disk lädt noch nicht",
+  "fr": "Ce disque ne charge pas encore",
+  "pl": "Ten dysk jeszcze nie działa"
  },
  {
   "id": "m21",
@@ -537,7 +696,10 @@
   "sufijo": "",
   "en": "Missing EDFC/DISKSYS.ROM",
   "es": "Falta EDFC/DISKSYS.ROM",
-  "pt": "Falta EDFC/DISKSYS.ROM"
+  "pt": "Falta EDFC/DISKSYS.ROM",
+  "de": "EDFC/DISKSYS.ROM fehlt",
+  "fr": "EDFC/DISKSYS.ROM absent",
+  "pl": "Brak EDFC/DISKSYS.ROM"
  },
  {
   "id": "a21",
@@ -547,7 +709,10 @@
   "sufijo": "",
   "en": "Put the FDS BIOS there",
   "es": "Copia ahí la BIOS del FDS",
-  "pt": "Coloque a BIOS do FDS lá"
+  "pt": "Coloque a BIOS do FDS lá",
+  "de": "FDS-BIOS dorthin kopieren",
+  "fr": "Copiez-y le BIOS du FDS",
+  "pl": "Skopiuj tam BIOS FDS"
  },
  {
   "id": "m22",
@@ -557,7 +722,10 @@
   "sufijo": "",
   "en": "Emulator FDS BIOS",
   "es": "BIOS FDS de emulador",
-  "pt": "BIOS FDS de emulador"
+  "pt": "BIOS FDS de emulador",
+  "de": "FDS-BIOS eines Emulators",
+  "fr": "BIOS FDS d'émulateur",
+  "pl": "BIOS FDS z emulatora"
  },
  {
   "id": "a22",
@@ -567,7 +735,10 @@
   "sufijo": "",
   "en": "Use a real console dump",
   "es": "Usa un volcado de la consola",
-  "pt": "Use um dump do console real"
+  "pt": "Use um dump do console real",
+  "de": "Dump der Konsole verwenden",
+  "fr": "Prenez un dump de console",
+  "pl": "Użyj zrzutu z konsoli"
  },
  {
   "id": "m23",
@@ -577,7 +748,10 @@
   "sufijo": "",
   "en": "Unknown FDS BIOS",
   "es": "BIOS FDS desconocida",
-  "pt": "BIOS FDS desconhecida"
+  "pt": "BIOS FDS desconhecida",
+  "de": "Unbekanntes FDS-BIOS",
+  "fr": "BIOS FDS inconnu",
+  "pl": "Nieznany BIOS FDS"
  },
  {
   "id": "a23",
@@ -587,7 +761,10 @@
   "sufijo": "",
   "en": "Use the original FDS BIOS",
   "es": "Usa la BIOS FDS original",
-  "pt": "Use a BIOS FDS original"
+  "pt": "Use a BIOS FDS original",
+  "de": "Original-FDS-BIOS verwenden",
+  "fr": "Prenez le BIOS FDS d'origine",
+  "pl": "Użyj oryginalnego BIOS FDS"
  },
  {
   "id": "m24",
@@ -597,7 +774,10 @@
   "sufijo": "",
   "en": "FDS disk saved",
   "es": "Disco FDS guardado",
-  "pt": "Disco FDS salvo"
+  "pt": "Disco FDS salvo",
+  "de": "FDS-Disk gespeichert",
+  "fr": "Disque FDS sauvegardé",
+  "pl": "Dysk FDS zapisany"
  },
  {
   "id": "m25",
@@ -607,7 +787,10 @@
   "sufijo": "",
   "en": "EEPROM not responding",
   "es": "La EEPROM no responde",
-  "pt": "A EEPROM não responde"
+  "pt": "A EEPROM não responde",
+  "de": "EEPROM antwortet nicht",
+  "fr": "L'EEPROM ne répond pas",
+  "pl": "EEPROM nie odpowiada"
  },
  {
   "id": "a25",
@@ -617,7 +800,10 @@
   "sufijo": "",
   "en": "Copy EDFC/MAPS from the zip",
   "es": "Copia EDFC/MAPS desde el zip",
-  "pt": "Copie EDFC/MAPS do zip"
+  "pt": "Copie EDFC/MAPS do zip",
+  "de": "EDFC/MAPS aus Zip kopieren",
+  "fr": "Copiez EDFC/MAPS du zip",
+  "pl": "Skopiuj EDFC/MAPS z zip"
  },
  {
   "id": "m26",
@@ -627,7 +813,10 @@
   "sufijo": "",
   "en": "EEPROM lost at power-off",
   "es": "EEPROM perdida al apagar",
-  "pt": "EEPROM perdida ao desligar"
+  "pt": "EEPROM perdida ao desligar",
+  "de": "EEPROM beim Ausschalten weg",
+  "fr": "EEPROM perdue à l'arrêt",
+  "pl": "Utracono EEPROM (wyłączenie)"
  },
  {
   "id": "a26",
@@ -637,7 +826,10 @@
   "sufijo": "",
   "en": "Hold RESET before power-off",
   "es": "Mantén RESET antes de apagar",
-  "pt": "Segure RESET antes de desligar"
+  "pt": "Segure RESET antes de desligar",
+  "de": "RESET halten, dann ausschalten",
+  "fr": "Gardez RESET avant d'éteindre",
+  "pl": "Wyłączaj, trzymając RESET"
  },
  {
   "id": "a27",
@@ -647,7 +839,10 @@
   "sufijo": "",
   "en": "Copy EDFC from the zip",
   "es": "Copia EDFC desde el zip",
-  "pt": "Copie EDFC do zip"
+  "pt": "Copie EDFC do zip",
+  "de": "EDFC aus dem Zip kopieren",
+  "fr": "Copiez EDFC depuis le zip",
+  "pl": "Skopiuj EDFC z pliku zip"
  },
  {
   "id": "m27",
@@ -657,7 +852,10 @@
   "sufijo": "",
   "en": "Missing EDFC/LANG.BIN",
   "es": "Falta EDFC/LANG.BIN",
-  "pt": "Falta EDFC/LANG.BIN"
+  "pt": "Falta EDFC/LANG.BIN",
+  "de": "EDFC/LANG.BIN fehlt",
+  "fr": "EDFC/LANG.BIN absent",
+  "pl": "Brak EDFC/LANG.BIN"
  },
  {
   "id": "m28",
@@ -667,7 +865,10 @@
   "sufijo": "",
   "en": "FDS NSF not supported",
   "es": "NSF de FDS no soportado",
-  "pt": "NSF de FDS não suportado"
+  "pt": "NSF de FDS não suportado",
+  "de": "FDS-NSF nicht unterstützt",
+  "fr": "NSF FDS non géré",
+  "pl": "NSF z FDS nieobsługiwany"
  },
  {
   "id": "a28",
@@ -677,7 +878,10 @@
   "sufijo": "",
   "en": "Use an NSF without FDS sound",
   "es": "Usa un NSF sin sonido de FDS",
-  "pt": "Use um NSF sem som de FDS"
+  "pt": "Use um NSF sem som de FDS",
+  "de": "NSF ohne FDS-Klang nutzen",
+  "fr": "Prenez un NSF sans son FDS",
+  "pl": "Użyj NSF bez dźwięku FDS"
  },
  {
   "id": "m29",
@@ -687,7 +891,10 @@
   "sufijo": "",
   "en": "Missing EDFC/NSFPLAY.BIN",
   "es": "Falta EDFC/NSFPLAY.BIN",
-  "pt": "Falta EDFC/NSFPLAY.BIN"
+  "pt": "Falta EDFC/NSFPLAY.BIN",
+  "de": "EDFC/NSFPLAY.BIN fehlt",
+  "fr": "EDFC/NSFPLAY.BIN absent",
+  "pl": "Brak EDFC/NSFPLAY.BIN"
  },
  {
   "id": "a29",
@@ -697,7 +904,10 @@
   "sufijo": "",
   "en": "Copy EDFC from the zip",
   "es": "Copia EDFC desde el zip",
-  "pt": "Copie EDFC do zip"
+  "pt": "Copie EDFC do zip",
+  "de": "EDFC aus dem Zip kopieren",
+  "fr": "Copiez EDFC depuis le zip",
+  "pl": "Skopiuj EDFC z pliku zip"
  },
  {
   "id": "o_tit",
@@ -707,47 +917,23 @@
   "sufijo": "",
   "en": "Options",
   "es": "Opciones",
-  "pt": "Opções"
+  "pt": "Opções",
+  "de": "Optionen",
+  "fr": "Options",
+  "pl": "Opcje"
  },
  {
   "id": "o_idi",
   "seccion": "Opciones",
-  "donde": "Opción nueva: idioma (la misma en los tres)",
+  "donde": "Opción nueva: idioma (la misma en todos)",
   "max": 30,
   "sufijo": "",
   "en": "Language / Idioma",
   "es": "Language / Idioma",
-  "pt": "Language / Idioma"
- },
- {
-  "id": "o_len",
-  "seccion": "Opciones",
-  "donde": "Idioma: valor 1 (el nombre de cada idioma, igual en los tres)",
-  "max": 10,
-  "sufijo": "",
-  "en": "English",
-  "es": "English",
-  "pt": "English"
- },
- {
-  "id": "o_les",
-  "seccion": "Opciones",
-  "donde": "Idioma: valor 2 (el nombre de cada idioma, igual en los tres)",
-  "max": 10,
-  "sufijo": "",
-  "en": "Español",
-  "es": "Español",
-  "pt": "Español"
- },
- {
-  "id": "o_lpt",
-  "seccion": "Opciones",
-  "donde": "Idioma: valor 3 (el nombre de cada idioma, igual en los tres)",
-  "max": 10,
-  "sufijo": "",
-  "en": "Português",
-  "es": "Português",
-  "pt": "Português"
+  "pt": "Language / Idioma",
+  "de": "Language / Idioma",
+  "fr": "Language / Idioma",
+  "pl": "Language / Idioma"
  },
  {
   "id": "o_vol",
@@ -757,7 +943,10 @@
   "sufijo": "",
   "en": "Expansion audio volume",
   "es": "Volumen expansión de audio",
-  "pt": "Volume do áudio extra"
+  "pt": "Volume do áudio extra",
+  "de": "Lautstärke der Soundchips",
+  "fr": "Volume audio d'extension",
+  "pl": "Głośność układów dźwięku"
  },
  {
   "id": "o_vd1",
@@ -767,7 +956,10 @@
   "sufijo": "",
   "en": "One volume per sound chip",
   "es": "Un volumen por chip",
-  "pt": "Um volume por chip"
+  "pt": "Um volume por chip",
+  "de": "Lautstärke je Soundchip",
+  "fr": "Un volume par puce",
+  "pl": "Głośność każdego układu"
  },
  {
   "id": "o_vp1",
@@ -777,7 +969,10 @@
   "sufijo": "",
   "en": "0 = calibrated volume",
   "es": "0 = volumen calibrado",
-  "pt": "0 = volume calibrado"
+  "pt": "0 = volume calibrado",
+  "de": "0 = kalibriert",
+  "fr": "0 = volume calibré",
+  "pl": "0 = głośność wzorcowa"
  },
  {
   "id": "o_vp2",
@@ -787,7 +982,10 @@
   "sufijo": "",
   "en": "Heard on Famicom or NES mod",
   "es": "Se oye en Famicom o NES mod",
-  "pt": "Ouve-se em Famicom/NES mod"
+  "pt": "Ouve-se em Famicom/NES mod",
+  "de": "Auf Famicom oder NES-Mod",
+  "fr": "Sur Famicom ou NES modifiée",
+  "pl": "Famicom lub NES po przeróbce"
  },
  {
   "id": "o_dia",
@@ -797,7 +995,10 @@
   "sufijo": "",
   "en": "Diagnostics",
   "es": "Diagnóstico",
-  "pt": "Diagnóstico"
+  "pt": "Diagnóstico",
+  "de": "Diagnose",
+  "fr": "Diagnostic",
+  "pl": "Diagnostyka"
  },
  {
   "id": "o_dn",
@@ -807,7 +1008,10 @@
   "sufijo": "",
   "en": "Shows SD and controller info",
   "es": "Muestra datos de SD y mando",
-  "pt": "Dados do SD e do controle"
+  "pt": "Dados do SD e do controle",
+  "de": "Zeigt SD- und Pad-Infos",
+  "fr": "Infos de la SD et manette",
+  "pl": "Informacje o SD i padzie"
  },
  {
   "id": "o_col",
@@ -817,7 +1021,10 @@
   "sufijo": "",
   "en": "Colors",
   "es": "Colores",
-  "pt": "Cores"
+  "pt": "Cores",
+  "de": "Farben",
+  "fr": "Couleurs",
+  "pl": "Kolory"
  },
  {
   "id": "o_t0",
@@ -827,7 +1034,10 @@
   "sufijo": "",
   "en": "Classic",
   "es": "Clásico",
-  "pt": "Clássico"
+  "pt": "Clássico",
+  "de": "Klassisch",
+  "fr": "Classique",
+  "pl": "Klasyczny"
  },
  {
   "id": "o_t1",
@@ -837,7 +1047,10 @@
   "sufijo": "",
   "en": "Blue",
   "es": "Azul",
-  "pt": "Azul"
+  "pt": "Azul",
+  "de": "Blau",
+  "fr": "Bleu",
+  "pl": "Niebieski"
  },
  {
   "id": "o_t2",
@@ -847,7 +1060,10 @@
   "sufijo": "",
   "en": "Green",
   "es": "Verde",
-  "pt": "Verde"
+  "pt": "Verde",
+  "de": "Grün",
+  "fr": "Vert",
+  "pl": "Zielony"
  },
  {
   "id": "o_t3",
@@ -857,7 +1073,10 @@
   "sufijo": "",
   "en": "Amber",
   "es": "Ámbar",
-  "pt": "Âmbar"
+  "pt": "Âmbar",
+  "de": "Bernstein",
+  "fr": "Ambre",
+  "pl": "Bursztyn"
  },
  {
   "id": "o_ule",
@@ -867,7 +1086,10 @@
   "sufijo": "",
   "en": "Last game at power-on",
   "es": "Último juego al encender",
-  "pt": "Último jogo ao ligar"
+  "pt": "Último jogo ao ligar",
+  "de": "Letztes Spiel beim Start",
+  "fr": "Dernier jeu à l'allumage",
+  "pl": "Ostatnia gra po włączeniu"
  },
  {
   "id": "o_ulr",
@@ -877,7 +1099,10 @@
   "sufijo": "",
   "en": "Last game after RESET",
   "es": "Último juego tras RESET",
-  "pt": "Último jogo após RESET"
+  "pt": "Último jogo após RESET",
+  "de": "Letztes Spiel nach RESET",
+  "fr": "Dernier jeu après RESET",
+  "pl": "Ostatnia gra po RESET"
  },
  {
   "id": "o_un",
@@ -887,7 +1112,10 @@
   "sufijo": "",
   "en": "Start on it at power-on",
   "es": "Al encender, vuelve a él",
-  "pt": "Ao ligar, volta para ele"
+  "pt": "Ao ligar, volta para ele",
+  "de": "Beim Einschalten dorthin",
+  "fr": "À l'allumage, y revenir",
+  "pl": "Po włączeniu wraca do niej"
  },
  {
   "id": "o_urn",
@@ -897,7 +1125,10 @@
   "sufijo": "",
   "en": "After RESET, back on it",
   "es": "Tras RESET, vuelve a él",
-  "pt": "Após RESET, volta para ele"
+  "pt": "Após RESET, volta para ele",
+  "de": "Nach RESET wieder dorthin",
+  "fr": "Après RESET, y revenir",
+  "pl": "Po RESET wraca do niej"
  },
  {
   "id": "o_si",
@@ -907,7 +1138,10 @@
   "sufijo": "",
   "en": "Yes",
   "es": "Sí",
-  "pt": "Sim"
+  "pt": "Sim",
+  "de": "Ja",
+  "fr": "Oui",
+  "pl": "Tak"
  },
  {
   "id": "o_no",
@@ -917,7 +1151,10 @@
   "sufijo": "",
   "en": "No",
   "es": "No",
-  "pt": "Não"
+  "pt": "Não",
+  "de": "Nein",
+  "fr": "Non",
+  "pl": "Nie"
  },
  {
   "id": "o_ctl",
@@ -927,7 +1164,10 @@
   "sufijo": "",
   "en": "Controls",
   "es": "Controles",
-  "pt": "Controles"
+  "pt": "Controles",
+  "de": "Steuerung",
+  "fr": "Commandes",
+  "pl": "Sterowanie"
  },
  {
   "id": "o_acd",
@@ -937,7 +1177,10 @@
   "sufijo": "",
   "en": "About",
   "es": "Acerca de",
-  "pt": "Sobre"
+  "pt": "Sobre",
+  "de": "Über",
+  "fr": "À propos",
+  "pl": "O programie"
  },
  {
   "id": "o_pag",
@@ -947,7 +1190,10 @@
   "sufijo": "",
   "en": "Press A to view",
   "es": "Pulsa A para ver",
-  "pt": "Aperte A para ver"
+  "pt": "Aperte A para ver",
+  "de": "A drücken zum Öffnen",
+  "fr": "Appuyez sur A pour voir",
+  "pl": "Naciśnij A, by zobaczyć"
  },
  {
   "id": "o_a1",
@@ -957,7 +1203,10 @@
   "sufijo": "",
   "en": "Up/Down: choose option",
   "es": "Arriba/abajo: elegir opción",
-  "pt": "Cima/baixo: escolher opção"
+  "pt": "Cima/baixo: escolher opção",
+  "de": "Hoch/runter: Option wählen",
+  "fr": "Haut/bas : choisir",
+  "pl": "Góra/dół: wybór opcji"
  },
  {
   "id": "o_a2",
@@ -967,7 +1216,10 @@
   "sufijo": "",
   "en": "◀▶ change  B save and exit",
   "es": "◀▶ cambia  B guardar y salir",
-  "pt": "◀▶ mudar  B salvar e sair"
+  "pt": "◀▶ mudar  B salvar e sair",
+  "de": "◀▶ ändern  B sichern und raus",
+  "fr": "◀▶ changer  B garder et sortir",
+  "pl": "◀▶ zmień  B zapisz i wyjdź"
  },
  {
   "id": "o_gg",
@@ -977,7 +1229,10 @@
   "sufijo": "",
   "en": "Game Genie cheats",
   "es": "Trucos Game Genie",
-  "pt": "Truques Game Genie"
+  "pt": "Truques Game Genie",
+  "de": "Game-Genie-Codes",
+  "fr": "Codes Game Genie",
+  "pl": "Kody Game Genie"
  },
  {
   "id": "o_ggn",
@@ -987,7 +1242,10 @@
   "sufijo": "",
   "en": "Start on a game opens them",
   "es": "Start en un juego los abre",
-  "pt": "Start no jogo os abre"
+  "pt": "Start no jogo os abre",
+  "de": "Start auf Spiel öffnet sie",
+  "fr": "Start sur un jeu les ouvre",
+  "pl": "Start na grze otwiera je"
  },
  {
   "id": "c_l",
@@ -997,7 +1255,10 @@
   "sufijo": "",
   "en": "In the list",
   "es": "En la lista",
-  "pt": "Na lista"
+  "pt": "Na lista",
+  "de": "In der Liste",
+  "fr": "Dans la liste",
+  "pl": "Na liście"
  },
  {
   "id": "c1",
@@ -1007,7 +1268,10 @@
   "sufijo": "",
   "en": "A / Start     open or play",
   "es": "A / Start     abrir o jugar",
-  "pt": "A / Start     abrir ou jogar"
+  "pt": "A / Start     abrir ou jogar",
+  "de": "A / Start     öffnen, spielen",
+  "fr": "A / Start     ouvrir ou jouer",
+  "pl": "A / Start     otwórz lub graj"
  },
  {
   "id": "c2",
@@ -1017,7 +1281,10 @@
   "sufijo": "",
   "en": "B             go back",
   "es": "B             volver atrás",
-  "pt": "B             voltar"
+  "pt": "B             voltar",
+  "de": "B             zurück",
+  "fr": "B             retour",
+  "pl": "B             wróć"
  },
  {
   "id": "c3",
@@ -1027,7 +1294,10 @@
   "sufijo": "",
   "en": "Up/Down       move (hold)",
   "es": "Arriba/abajo  mover (mantén)",
-  "pt": "Cima/baixo    mover (segure)"
+  "pt": "Cima/baixo    mover (segure)",
+  "de": "Hoch/runter   wählen (halten)",
+  "fr": "Haut/bas      bouger (tenir)",
+  "pl": "Góra/dół      ruch (trzymaj)"
  },
  {
   "id": "c4",
@@ -1037,7 +1307,10 @@
   "sufijo": "",
   "en": "◀▶            change page",
   "es": "◀▶            cambiar página",
-  "pt": "◀▶            mudar página"
+  "pt": "◀▶            mudar página",
+  "de": "◀▶            Seite wechseln",
+  "fr": "◀▶            changer de page",
+  "pl": "◀▶            zmiana strony"
  },
  {
   "id": "c5",
@@ -1047,7 +1320,10 @@
   "sufijo": "",
   "en": "Select+◀▶     jump by letter",
   "es": "Select+◀▶     saltar de letra",
-  "pt": "Select+◀▶     pular por letra"
+  "pt": "Select+◀▶     pular por letra",
+  "de": "Select+◀▶     zum Buchstaben",
+  "fr": "Select+◀▶     changer lettre",
+  "pl": "Select+◀▶     skok do litery"
  },
  {
   "id": "c6",
@@ -1057,7 +1333,10 @@
   "sufijo": "",
   "en": "Select+Start  options",
   "es": "Select+Start  opciones",
-  "pt": "Select+Start  opções"
+  "pt": "Select+Start  opções",
+  "de": "Select+Start  Optionen",
+  "fr": "Select+Start  options",
+  "pl": "Select+Start  opcje"
  },
  {
   "id": "c11",
@@ -1067,7 +1346,10 @@
   "sufijo": "",
   "en": "Up/Down at the edge: page",
   "es": "Arriba/abajo al borde: página",
-  "pt": "Cima/baixo na borda: página"
+  "pt": "Cima/baixo na borda: página",
+  "de": "Hoch/runter am Rand: Seite",
+  "fr": "Haut/bas au bord : page",
+  "pl": "Góra/dół na skraju: strona"
  },
  {
   "id": "c_j",
@@ -1077,7 +1359,10 @@
   "sufijo": "",
   "en": "In a game",
   "es": "Durante el juego",
-  "pt": "No jogo"
+  "pt": "No jogo",
+  "de": "Im Spiel",
+  "fr": "En jeu",
+  "pl": "W grze"
  },
  {
   "id": "c7",
@@ -1087,7 +1372,10 @@
   "sufijo": "",
   "en": "Hold RESET    back to menu",
   "es": "Mantén RESET  volver al menú",
-  "pt": "Segure RESET  voltar ao menu"
+  "pt": "Segure RESET  voltar ao menu",
+  "de": "RESET halten  zum Menü",
+  "fr": "Tenir RESET   retour au menu",
+  "pl": "Trzymaj RESET powrót do menu"
  },
  {
   "id": "c8",
@@ -1097,7 +1385,10 @@
   "sufijo": "",
   "en": "Lava kit: Select 2.5 s,",
   "es": "Kit Lava: Select 2,5 s y",
-  "pt": "Kit Lava: Select 2,5 s e"
+  "pt": "Kit Lava: Select 2,5 s e",
+  "de": "Lava-Kit: Select 2,5 s,",
+  "fr": "Kit Lava : Select 2,5 s,",
+  "pl": "Zestaw Lava: Select 2,5 s,"
  },
  {
   "id": "c9",
@@ -1107,7 +1398,10 @@
   "sufijo": "",
   "en": "then Select+A 5 s",
   "es": "después Select+A 5 s",
-  "pt": "depois Select+A 5 s"
+  "pt": "depois Select+A 5 s",
+  "de": "dann Select+A 5 s",
+  "fr": "puis Select+A 5 s",
+  "pl": "potem Select+A 5 s"
  },
  {
   "id": "c10",
@@ -1117,7 +1411,10 @@
   "sufijo": "",
   "en": "FDS: B+Select flips the side",
   "es": "FDS: B+Select cambia de cara",
-  "pt": "FDS: B+Select troca o lado"
+  "pt": "FDS: B+Select troca o lado",
+  "de": "FDS: B+Select wendet die Disk",
+  "fr": "FDS : B+Select change la face",
+  "pl": "FDS: B+Select zmienia stronę"
  },
  {
   "id": "c_v",
@@ -1127,7 +1424,10 @@
   "sufijo": "",
   "en": "A, B or Start: back",
   "es": "A, B o Start: volver",
-  "pt": "A, B ou Start: voltar"
+  "pt": "A, B ou Start: voltar",
+  "de": "A, B oder Start: zurück",
+  "fr": "A, B ou Start : retour",
+  "pl": "A, B lub Start: powrót"
  },
  {
   "id": "d_tit",
@@ -1137,7 +1437,10 @@
   "sufijo": "",
   "en": "About",
   "es": "Acerca de",
-  "pt": "Sobre"
+  "pt": "Sobre",
+  "de": "Über",
+  "fr": "À propos",
+  "pl": "O programie"
  },
  {
   "id": "d1",
@@ -1147,7 +1450,10 @@
   "sufijo": "",
   "en": "Free firmware for the",
   "es": "Firmware libre para el",
-  "pt": "Firmware livre para o"
+  "pt": "Firmware livre para o",
+  "de": "Freie Firmware für das",
+  "fr": "Firmware libre pour",
+  "pl": "Wolne oprogramowanie dla"
  },
  {
   "id": "d2",
@@ -1157,7 +1463,10 @@
   "sufijo": "",
   "en": "EverDrive N8 (Chinese clone)",
   "es": "EverDrive N8 (clon chino)",
-  "pt": "EverDrive N8 (clone chinês)"
+  "pt": "EverDrive N8 (clone chinês)",
+  "de": "EverDrive N8 (China-Klon)",
+  "fr": "EverDrive N8 (clone chinois)",
+  "pl": "EverDrive N8 (chiński klon)"
  },
  {
   "id": "d3",
@@ -1167,7 +1476,10 @@
   "sufijo": "",
   "en": "Developer:",
   "es": "Desarrollador:",
-  "pt": "Desenvolvedor:"
+  "pt": "Desenvolvedor:",
+  "de": "Entwickler:",
+  "fr": "Développeur :",
+  "pl": "Autor:"
  },
  {
   "id": "d4",
@@ -1177,7 +1489,10 @@
   "sufijo": "",
   "en": "License: GPL-3.0-or-later",
   "es": "Licencia: GPL-3.0-or-later",
-  "pt": "Licença: GPL-3.0-or-later"
+  "pt": "Licença: GPL-3.0-or-later",
+  "de": "Lizenz: GPL-3.0-or-later",
+  "fr": "Licence : GPL-3.0-or-later",
+  "pl": "Licencja: GPL-3.0-or-later"
  },
  {
   "id": "d5",
@@ -1187,7 +1502,10 @@
   "sufijo": "",
   "en": "Source code:",
   "es": "Código fuente:",
-  "pt": "Código-fonte:"
+  "pt": "Código-fonte:",
+  "de": "Quellcode:",
+  "fr": "Code source :",
+  "pl": "Kod źródłowy:"
  },
  {
   "id": "d6",
@@ -1197,6 +1515,9 @@
   "sufijo": "",
   "en": "Support the project:",
   "es": "Apoya el proyecto:",
-  "pt": "Apoie o projeto:"
+  "pt": "Apoie o projeto:",
+  "de": "Projekt unterstützen:",
+  "fr": "Soutenir le projet :",
+  "pl": "Wesprzyj projekt:"
  }
 ]

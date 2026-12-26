@@ -55,17 +55,17 @@ como manda el formato; 0 sin el FDS) y, si el NSF no tiene bancos y carga por en
 La ROM del OS de la 1.1.1 tenía unos 40 bytes libres. En la ROM solo va `nsf.s`: reconocer la firma `NESM` (también
 para la fila de información del menú, que enseña el título) y leer el resto del lanzador. Ese resto (`nsf_ovl.s`,
 segmento `NSFOVL`) se enlaza con el OS para correr en `$D580`, pero ld65 lo deja en `build/NSFOVL.BIN` (1 KiB) y el
-Makefile lo pone **al principio de `EDFC/NSFPLAY.BIN`**, delante del reproductor en los tres idiomas del menú:
+Makefile lo pone **al principio de `EDFC/NSFPLAY.BIN`**, delante del reproductor en los seis idiomas del menú:
 
 ```
-NSFPLAY.BIN (25600 bytes) = NSFOVL.BIN (2 sectores: el lanzador)
-                          + nsf_en/banco.bin + nsf_es/banco.bin + nsf_pt/banco.bin (16 sectores cada uno: los bancos 126,
+NSFPLAY.BIN (50176 bytes) = NSFOVL.BIN (2 sectores: el lanzador)
+                          + nsf_XX/banco.bin de en, es, pt, de, fr y pl (16 sectores cada uno: los bancos 126,
                             la fuente, y 127, el reproductor)
 ```
 
-El lanzador copia el banco del idioma que muestra el menú (`idioma_cargado`: 0 inglés, 1 español, 2 portugués; si
+El lanzador copia el banco del idioma que muestra el menú (`idioma_cargado`: 0 inglés, 1 español, 2 portugués, 3 alemán, 4 francés, 5 polaco; si
 está a medio copiar, el inglés). `gen_pantalla.py SALIDA idioma` genera los textos de cada banco (tabla `TXT`); el
-código es el mismo en los tres. Para que quepan: los tiles de más van en `$A0-$FF` y `$10-$1F` (las repeticiones de
+código es el mismo en los seis. Para que quepan: los tiles de más van en `$A0-$FF` y `$10-$1F` (las repeticiones de
 los textos, `$02-$0F`), la banda de la fila 2 la dibuja el código y la fuente del banco llega hasta `$7A` (`` ` { | } ~ ``
 salen como espacio en el título, el autor y los derechos).
 
@@ -121,7 +121,7 @@ como en Lagrange Point.
 Como el resto, es un medidor de registros: al soltar la tecla la barra baja aunque la nota siga sonando en su caída. El
 reproductor suelta las 6 teclas al empezar cada pista (como pone a cero los otros chips) y enseña las barras F1-F6.
 
-Para que quepa en los 4 KiB del banco en los tres idiomas, la tabla de barras va por grupos (bit del chip, registro y
+Para que quepa en los 4 KiB del banco en todos los idiomas, la tabla de barras va por grupos (bit del chip, registro y
 letras del primero, cuántos) y la consola es un grupo más (bit `$80`), en lugar de una entrada por canal y un bucle
 aparte: las mismas barras que antes con todas las combinaciones de chips (comprobado con un 6502 simulado).
 
@@ -157,7 +157,7 @@ a cero. Con bancos, como en el 107 (`0x00000 + (carga & $FFF)`) y los bancos de 
 
 El reproductor pone los 10 bancos (`$5FF6-$5FFF`; en el 107 y el 108 los dos primeros no los mira nadie) y acepta la
 ventana de PLAY desde `$6000` para la pantalla en vivo (el banco del reproductor entra en `$5FF6` o `$5FF7` como en
-las demás). Para que el banco siga cabiendo en los tres idiomas, el arranque ya no pone a cero el sonido de la consola
+las demás). Para que el banco siga cabiendo en todos los idiomas, el arranque ya no pone a cero el sonido de la consola
 (lo hace el principio de cada pista).
 
 ## El reproductor

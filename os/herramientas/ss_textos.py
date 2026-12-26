@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""ss_textos.py — los textos del menú y de los mensajes de los save states dentro del juego (os/src/ss_res.s), en los tres
+"""ss_textos.py — los textos del menú y de los mensajes de los save states dentro del juego (os/src/ss_res.s), en los seis
 idiomas del OS, con los códigos de la fuente (fuente.py). GPL-3.0-or-later.
 
 El bloque de idioma del OS (textos.json) está lleno, así que estos van aparte: un bloque por idioma con una tabla de
-desplazamientos (2 bytes por texto, desde el principio del bloque) y las cadenas terminadas en 0. ss_res.s copia al lanzar
-el del idioma del menú a su zona residente (SS_TXT_MAX bytes como mucho).
+desplazamientos (2 bytes por texto, desde el principio del bloque) y las cadenas terminadas en 0. El inglés va en el
+overlay 5; los demás, en LANG.BIN (textos.py), de donde ss_res.s lee al lanzar el del idioma del menú (SS_TXT_MAX bytes como mucho).
 
 Uso: ss_textos.py salida.inc [glifos.inc]
 """
@@ -14,30 +14,49 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fuente  # noqa: E402
 
-# (id, inglés, español, portugués). Las que acaban en espacio llevan detrás el número de la ranura.
+# (id, inglés, español, portugués, alemán, francés, polaco). Las que acaban en espacio llevan detrás el número de la ranura.
 TEXTOS = [
-    ('TITULO',   'SAVE STATES', 'SAVE STATES', 'SAVE STATES'),
-    ('GUARDAR',  'Save to slot ', 'Guardar en la ranura ', 'Salvar no slot '),
-    ('CARGAR',   'Load slot ', 'Cargar la ranura ', 'Carregar o slot '),
-    ('JUEGO',    'Back to the game', 'Volver al juego', 'Voltar ao jogo'),
-    ('MENU_OS',  'Back to the OS menu', 'Volver al menú del OS', 'Voltar ao menu do OS'),
-    ('RANURA',   'Slot ', 'Ranura ', 'Slot '),
-    ('OCUPADA',  ': saved', ': ocupada', ': ocupado'),
-    ('VACIA',    ': empty', ': vacía', ': vazio'),
-    ('GUARDADO', 'Saved to slot ', 'Guardado en la ranura ', 'Salvo no slot '),
-    ('CARGADO',  'Loaded slot ', 'Cargada la ranura ', 'Carregado o slot '),
-    ('NADA',     'Nothing in slot ', 'Nada en la ranura ', 'Nada no slot '),
-    ('ERROR_SD', 'SD card error', 'Error de la SD', 'Erro no cartão SD'),
-    ('SOLO_RAM', 'Saved in memory only', 'Guardado solo en memoria', 'Salvo só na memória'),
-    ('DE_RAM',   'Loaded from memory', 'Cargado de memoria', 'Carregado da memória'),
-    ('NADA_RAM', 'Nothing saved', 'Nada guardado', 'Nada salvo'),
-    ('AYUDA',    'A OK  B back  ◀▶ slot', 'A elige  B vuelve  ◀▶ ranura', 'A OK  B voltar  ◀▶ slot'),
-    ('SIN_SD',   'No file: memory only', 'Sin archivo: solo memoria', 'Sem arquivo: só memória'),
+    ('TITULO',   'SAVE STATES', 'SAVE STATES', 'SAVE STATES',
+                 'SAVE STATES', 'SAVE STATES', 'SAVE STATES'),
+    ('GUARDAR',  'Save to slot ', 'Guardar en la ranura ', 'Salvar no slot ',
+                 'Speichern in Slot ', 'Sauvegarder : slot ', 'Zapisz w slocie '),
+    ('CARGAR',   'Load slot ', 'Cargar la ranura ', 'Carregar o slot ',
+                 'Laden: Slot ', 'Charger : slot ', 'Wczytaj slot '),
+    ('JUEGO',    'Back to the game', 'Volver al juego', 'Voltar ao jogo',
+                 'Zurück zum Spiel', 'Retour au jeu', 'Powrót do gry'),
+    ('MENU_OS',  'Back to the OS menu', 'Volver al menú del OS', 'Voltar ao menu do OS',
+                 'Zurück zum OS-Menü', "Retour au menu de l'OS", 'Powrót do menu OS'),
+    ('RANURA',   'Slot ', 'Ranura ', 'Slot ',
+                 'Slot ', 'Slot ', 'Slot '),
+    ('OCUPADA',  ': saved', ': ocupada', ': ocupado',
+                 ': belegt', ' : occupé', ': zajęty'),
+    ('VACIA',    ': empty', ': vacía', ': vazio',
+                 ': leer', ' : vide', ': pusty'),
+    ('GUARDADO', 'Saved to slot ', 'Guardado en la ranura ', 'Salvo no slot ',
+                 'Gespeichert in Slot ', 'Sauvegardé : slot ', 'Zapisano w slocie '),
+    ('CARGADO',  'Loaded slot ', 'Cargada la ranura ', 'Carregado o slot ',
+                 'Geladen: Slot ', 'Chargé : slot ', 'Wczytano slot '),
+    ('NADA',     'Nothing in slot ', 'Nada en la ranura ', 'Nada no slot ',
+                 'Nichts in Slot ', 'Rien dans le slot ', 'Pusto w slocie '),
+    ('ERROR_SD', 'SD card error', 'Error de la SD', 'Erro no cartão SD',
+                 'Fehler der SD-Karte', 'Erreur de la carte SD', 'Błąd karty SD'),
+    ('SOLO_RAM', 'Saved in memory only', 'Guardado solo en memoria', 'Salvo só na memória',
+                 'Nur im Speicher gesichert', 'Gardé en mémoire seulement', 'Zapisano tylko w pamięci'),
+    ('DE_RAM',   'Loaded from memory', 'Cargado de memoria', 'Carregado da memória',
+                 'Aus dem Speicher geladen', 'Chargé depuis la mémoire', 'Wczytano z pamięci'),
+    ('NADA_RAM', 'Nothing saved', 'Nada guardado', 'Nada salvo',
+                 'Nichts gespeichert', 'Rien de sauvegardé', 'Nic nie zapisano'),
+    ('AYUDA',    'A OK  B back  ◀▶ slot', 'A elige  B vuelve  ◀▶ ranura', 'A OK  B voltar  ◀▶ slot',
+                 'A OK  B zurück  ◀▶ Slot', 'A OK  B retour  ◀▶ slot', 'A OK  B wróć  ◀▶ slot'),
+    ('SIN_SD',   'No file: memory only', 'Sin archivo: solo memoria', 'Sem arquivo: só memória',
+                 'Keine Datei: nur Speicher', 'Sans fichier : mémoire seule', 'Brak pliku: tylko pamięć'),
 ]
 MAX_COL = 28
+IDIOMAS = ('en', 'es', 'pt', 'de', 'fr', 'pl')                # (el orden de textos.py)
 
 
-def bloque(i):
+def bloque(idioma):
+    i = 1 + IDIOMAS.index(idioma)
     cadenas = [bytes(fuente.codigo(c) for c in t[i]) + b'\0' for t in TEXTOS]
     for t, c in zip(TEXTOS, cadenas):
         assert len(c) - 1 + (1 if t[i].endswith(' ') else 0) <= MAX_COL, (t[0], t[i])
@@ -58,11 +77,11 @@ def glifos():
 
 
 def main():
-    bloques = [bloque(i) for i in (1, 2, 3)]
+    bloques = [bloque(i) for i in IDIOMAS]
     lineas = ['; generado por herramientas/ss_textos.py: no editar', f'SS_TXT_N = {len(TEXTOS)}']
     lineas += [f'ST_{t[0]} = {2 * k}' for k, t in enumerate(TEXTOS)]
     lineas.append(f'SS_TXT_MAX = {max(len(b) for b in bloques)}')
-    for nombre, b in zip(('en', 'es', 'pt'), bloques):
+    for nombre, b in (('en', bloques[0]),):         # los demás, en LANG.BIN (textos.py)
         lineas.append(f'ss_txt_{nombre}:')
         for k in range(0, len(b), 16):
             lineas.append('        .byte   ' + ', '.join(f'${x:02X}' for x in b[k:k + 16]))

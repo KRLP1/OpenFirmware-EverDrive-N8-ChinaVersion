@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""textos.py textos.json SALIDA/ — Genera los textos del OS en los tres idiomas (inglés, español y portugués de Brasil).
+"""textos.py textos.json SALIDA/ — Genera los textos del OS en los seis idiomas (inglés, español, portugués de
+Brasil, alemán, francés y polaco).
 GPL-3.0-or-later.
 
-La única fuente de los textos es os/textos.json: una lista de entradas {id, seccion, donde, max, sufijo, en, es, pt}.
+La única fuente de los textos es os/textos.json: una lista de entradas {id, seccion, donde, max, sufijo, en, es, pt, de, fr, pl}.
 `max` son las columnas que caben (los caracteres del texto; el código puede añadir además `sufijo`, como el «xx» de un
 número). Este script comprueba que cada texto cabe y que cada carácter existe en la fuente (fuente.py) y escribe en SALIDA/:
 
@@ -10,8 +11,8 @@ número). Este script comprueba que cada texto cabe y que cada carácter existe 
                    IDIOMA_TAM (bytes de un bloque = tamaño de la ranura del OS), IDIOMA_SEC (sectores por bloque en LANG.BIN)
                    e IDIOMA_HASH (huella de la lista de ids: LANG.BIN de otra versión del OS se rechaza)
   idioma_en.bin    el bloque inglés, relleno hasta IDIOMA_TAM: va dentro de OS.BIN (idioma.s: segmento IDIOMA)
-  LANG.BIN         EDFC/LANG.BIN: cabecera de un sector y los tres bloques (inglés, español y portugués), cada uno de
-                   IDIOMA_SEC sectores
+  LANG.BIN         EDFC/LANG.BIN: cabecera de un sector, los seis bloques, cada uno de IDIOMA_SEC sectores, y los textos
+                   de los save states (ss_textos.py), un sector por idioma
 
 Bloque de idioma: tabla de punteros (un desplazamiento de 16 bits, desde el principio del bloque, por texto, en el orden
 de los ids) y las cadenas de 0 terminado con los códigos de la fuente (os.inc: C_*). Es independiente de la dirección:
@@ -21,14 +22,17 @@ Orden de la tabla: m0 (vacío), m1-m27 (mensajes: el número L_* / M_* de os.inc
 15 y 24 no tienen: salen vacíos) y después el resto de ids en el orden del JSON.
 
 Cabecera de LANG.BIN (sector 0; el resto del sector, a cero):
-  +0  "N8LG"        +4 formato (1)     +5 idiomas (3: 0 = inglés, 1 = español, 2 = portugués)
+  +0  "N8LG"        +4 formato (2)     +5 idiomas (6: el orden de IDIOMAS)
   +6  huella (2, little endian)        +8 IDIOMA_TAM (2)        +10 IDIOMA_SEC     +11 0
-  +12 suma de los bytes de cada bloque (16 bits, little endian), de 3 en 3 (inglés, español, portugués)
-El bloque i empieza en el sector 1 + i * IDIOMA_SEC."""
+  +12 suma de los bytes de cada bloque (16 bits, little endian), uno por idioma
+El bloque i empieza en el sector 1 + i * IDIOMA_SEC; los textos de los save states del idioma i están en el sector
+1 + 6 * IDIOMA_SEC + i. La huella cubre también sus ids. Los nombres de los idiomas y los textos de los trucos y de parte de las
+Opciones van en los overlays (ovl_textos.py)."""
 import importlib.util, json, pathlib, struct, sys
 
-FORMATO = 1
-IDIOMAS = ('en', 'es', 'pt')
+FORMATO = 2
+IDIOMAS = ('en', 'es', 'pt', 'de', 'fr', 'pl')            # el orden es el número del idioma en el OS (opc_idi)
+NOMBRES = ('English', 'Español', 'Português', 'Deutsch', 'Français', 'Polski')
 
 
 def cargar_fuente():
@@ -51,7 +55,7 @@ def crc16(datos):
 def ordenar(entradas):
     """Los ids en el orden de la tabla y los textos: m0, m1-m27, a0, a1-a27 (con huecos vacíos), resto."""
     por_id = {e['id']: e for e in entradas}
-    vacio = {'en': '', 'es': '', 'pt': '', 'max': 0, 'sufijo': ''}
+    vacio = dict({i: '' for i in IDIOMAS}, max=0, sufijo='')
     nm = max(int(i[1:]) for i in por_id if i[0] == 'm' and i[1:].isdigit())
     orden = []
     for letra in 'ma':
@@ -63,6 +67,8 @@ def ordenar(entradas):
 
 
 def main():
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import ss_textos                        # (los textos de los save states, detrás de los bloques)
     fuente = cargar_fuente()
     entradas = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
     salida = pathlib.Path(sys.argv[2])
@@ -108,7 +114,8 @@ def main():
     usados = max(len(b) for b in bloques)
     tam = (usados + 15) & ~15
     sec = (tam + 511) // 512
-    huella = crc16(','.join(e['id'] for e in orden).encode())
+    ss = [ss_textos.bloque(i) for i in IDIOMAS]
+    huella = crc16(','.join([e['id'] for e in orden] + [t[0] for t in ss_textos.TEXTOS]).encode())
     bloques = [b.ljust(tam, b'\0') for b in bloques]
 
     inc = ['; textos_ids.inc — GENERADO por herramientas/textos.py desde textos.json: no se edita.',
@@ -128,6 +135,9 @@ def main():
     lang = bytes(cab).ljust(512, b'\0')
     for b in bloques:
         lang += b.ljust(sec * 512, b'\0')
+    for b in ss:
+        assert len(b) <= 512
+        lang += b.ljust(512, b'\0')
     (salida / 'LANG.BIN').write_bytes(lang)
     print(f'textos: {len(orden)} textos, bloque de {tam} bytes ({usados} usados), '
           f'LANG.BIN {len(lang)} bytes')

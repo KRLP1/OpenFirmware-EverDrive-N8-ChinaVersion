@@ -31,6 +31,10 @@ IZQUIERDA = '◀'                     # $8D
 BLOQUE = '█'                        # $8F
 PUNTOS = '…'                        # $85 (el de CP-1252)
 ESPECIALES = {CURSOR: 0x81, IZQUIERDA: 0x8D, BLOQUE: 0x8F}
+# Las letras polacas que Windows-1252 no tiene, en el sitio de signos que ningún texto usa ($90 y $9D están sin definir; los demás:
+# ƒ † ‡ ˆ ‰ ˜ ¤ ¦ ¨ ¬ guion opcional ¯ ¶ ¸). En un nombre de archivo con uno de esos signos se ve la letra.
+POLACO = dict(zip('ĄĆĘŁŃŚŹŻąćęłńśźż', (0x83, 0x86, 0x87, 0x88, 0x89, 0x90, 0x98, 0x9D, 0xA4, 0xA6, 0xA8, 0xAC, 0xAD, 0xAF, 0xB6, 0xB8)))
+ESPECIALES.update(POLACO)
 
 G = {}
 
@@ -286,6 +290,18 @@ g(CURSOR, "........ .##..... .####... .######. .######. .####... .##.....")
 g(IZQUIERDA, "........ .....##. ...####. .######. .######. ...####. .....##.")
 g(BLOQUE, "#######. #######. #######. #######. #######. #######. #######. #######.")
 
+# ---------------------------------------------------------------- polaco
+for car, base in [('ć', 'c'), ('ń', 'n'), ('ś', 's'), ('ź', 'z')]:
+    con_marca(car, 'agudo', base)
+for car, base in [('Ć', 'C'), ('Ń', 'N'), ('Ś', 'S'), ('Ź', 'Z')]:
+    con_marca(car, 'agudo', base, mayus=True)
+g('ż', "........ ...##... ........ " + MINUS4['z'])
+g('Ż', "...##... ........ " + MAYUS5['Z'])
+for car, base in [('ą', 'a'), ('ę', 'e'), ('Ą', 'A'), ('Ę', 'E')]:    # el rabillo (ogonek), en la fila 7
+    g(car, ' '.join(G[base][:7]) + ' .....##.')
+g('ł', "........ ..###... ...##... ...###.. ..###... ...##... ..####..")
+g('Ł', "........ .##..... .##..... .####... ###..... .##..... .######.")
+
 g('¿', "........ ...##... ........ ...##... ..##.... .##..##. ..####..")
 g('¡', "........ ...##... ........ ...##... ...##... ...##... ...##...")
 
@@ -306,7 +322,8 @@ def tile(filas, rojo=False):
 
 def glifos():
     """Los 224 glifos de los códigos $20-$FF, 8 bytes cada uno (un bit por columna, el bit 7 a la izquierda)."""
-    por_codigo = {codigo(c): f for c, f in G.items()}
+    por_codigo = {codigo(c): f for c, f in G.items() if c not in ESPECIALES}
+    por_codigo.update({codigo(c): G[c] for c in ESPECIALES})    # (encima de los signos cuyo sitio ocupan)
     salida = bytearray()
     for c in range(0x20, 0x100):
         salida += tile(por_codigo.get(c, G[' ']))[:8]

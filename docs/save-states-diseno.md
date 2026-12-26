@@ -315,8 +315,8 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
   restaura A (el juego sigue como estaba). Cada salida restaura **entero** (nametables, paleta, CHR-RAM, PRG-RAM, OAM,
   RAM...), porque el mensaje o el menú pisan las nametables y la paleta.
 - **Menú y mensajes**: residente en la zona de trabajo (`$D580`: hoy 1,9 KiB de 3,9; el menú y la lista caben). Textos en
-  inglés, español y portugués dentro de `ss.s` (el bloque de idioma del OS está lleno): al lanzar se copia al residente
-  solo el del idioma del OS. El menú lee el mando por `$4016` (la CPU lo lee directo en las dos consolas), espera el VBlank
+  inglés dentro del overlay 5 (el bloque de idioma del OS está lleno) y los demás idiomas en `EDFC/LANG.BIN` (desde el 26-12): al lanzar se
+  copia al residente solo el del idioma del OS; si no se puede leer, el inglés. El menú lee el mando por `$4016` (la CPU lo lee directo en las dos consolas), espera el VBlank
   leyendo `$2002` y lee las cabeceras de las 4 ranuras al abrirse para decir cuáles están ocupadas.
 - **Opciones**: la fila «Save states» abre con A (o ▶) una página como la de Volumen: **Save states Sí/No**, **Guardar**,
   **Cargar** y **Menú**, cada combinación elegida de una lista (◀▶): Abajo+Start, Arriba+Start, Izquierda+Start,

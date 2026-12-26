@@ -29,7 +29,7 @@
 
         .export principal, nmi, ppu_dir, cadena, info_de_ent, dec16, fila_blanca, copia_src, fuente
         .export vol_reg, textos_fijos, espacio, sin_scroll, repetir, subir_filas, releer_lista
-        .export fila_roja, fila_info, reencender, firma_opc, opc_bits, opc_rst, pintar_fijos, compon_ayuda, temas
+        .export fila_roja, fila_info, reencender, firma_opc, opc_bits, opc_idi, opc_rst, pintar_fijos, compon_ayuda, temas
         .exportzp antes, nuevos, fila_sub, filas_pend, sel_ant
         .import txt_src, txt_ptr, idioma_arranque, ovl_localizar, ovl_cargar
         .exportzp ptr, dst, src, botones, nmis, mando_on, w16
@@ -117,9 +117,10 @@ mando_lo:   .res 1              ; byte bajo de la dirección de la PPU donde van
 vol_reg:    .res 6              ; volumen del sonido de expansión de cada chip: FDS, VRC6, VRC7, 5B, N163, MMC5; 0-8 (4 = calibrado),
                                 ; el valor del reg 137 al lanzar un juego con ese chip (lanzar.s)
 opc_rst:    .res 1              ; RESET reinicia el juego (1; de fábrica 0): N8OP +15 (y +16 = su suma + $A5); lanzar.s, reg 136
+opc_idi:    .res 1              ; idioma elegido (0-5: os.inc, IDIOMAS): N8OP +23 (y +24 = su suma con +7)
 opc_bits:   .res 1              ; opciones: bit 0 = diagnóstico a la vista (de fábrica, 0); bit 1 = 1: no abrir el último juego al
                                 ; encender (de fábrica, 0 = sí); bits 2-3 = tema de colores (0 = clásico); bits 4-5 = idioma
-                                ; (0 inglés, 1 español, 2 portugués; el 3 no vale); bit 6 = 1: tras RESET en un juego, el menú
+                                ; (solo al guardar y al cargar; el que vale es opc_idi); bit 6 = 1: tras RESET en un juego, el menú
                                 ; abre la raíz con el cursor arriba (de fábrica, 0 = vuelve al juego); bit 7 = 1: trucos Game Genie
                                 ; activados (de fábrica, 0 = no) (opciones.s, idioma.s, gg.s)
 diag_err:   .res 1              ; código del error de la tarjeta o de la FAT que se ve en la fila de la SD
@@ -2103,7 +2104,7 @@ cargar_ultimo:
 ; ------------------------------------------------------------------------------------------------ opciones
 ; Select+Start: la pantalla de opciones (opciones.s, el overlay 1) corre en el banco 8: ovl_cargar lo lee de la tarjeta y deja
 ; el banco 8 en la ventana. Si no se puede (OS.BIN no encontrado o de otra compilación...), el mensaje L_SD con su código.
-OPC = $6120                     ; banco 8: "N8OP", +4 paso del FDS (0-8), +5 suma, +6 opciones, +7 suma + $A5, +8..+13 pasos de FDS, VRC6, VRC7, 5B, N163 y MMC5, +14 $5A + su suma, +15 RESET reinicia el juego (0/1), +16 suma + $A5
+OPC = $6120                     ; banco 8: "N8OP", +4 paso del FDS (0-8), +5 suma, +6 opciones, +7 suma + $A5, +8..+13 pasos de FDS, VRC6, VRC7, 5B, N163 y MMC5, +14 $5A + su suma, +15 RESET reinicia el juego (0/1), +16 suma + $A5, +23 idioma, +24 su suma con +7
 opciones:
         lda     #0
         sta     esc_act
@@ -2126,11 +2127,14 @@ opc_cargar:
         lda     #0
         sta     opc_bits
         sta     opc_rst
+        sta     opc_idi
         jsr     banco_marca
         ldx     #3
 @f:     lda     OPC,x
         cmp     firma_opc,x
-        bne     @no
+        beq     :+
+        rts
+:
         dex
         bpl     @f
         lda     OPC+4                   ; el paso del FDS (de la v1.0.0, el de todos los chips)
@@ -2178,12 +2182,22 @@ opc_cargar:
         bne     @no
         lda     OPC+6
         sta     opc_bits
-        and     #%110000                ; el idioma 3 no existe: inglés
-        cmp     #%110000
+        lsr                             ; el idioma: en los bits 4-5 (los tres primeros: lo que escribía un OS de antes)
+        lsr
+        lsr
+        lsr
+        and     #3
+        cmp     #3
+        beq     :+
+        sta     opc_idi
+:       lda     OPC+23                  ; o en +23, si cuadra con +7 (un OS de antes que cambie las opciones lo invalida)
+        cmp     #IDIOMAS
+        bcs     @no
+        tax
+        adc     OPC+7                   ; (acarreo = 0)
+        cmp     OPC+24
         bne     @no
-        lda     opc_bits
-        and     #%11001111
-        sta     opc_bits
+        stx     opc_idi
 @no:    rts
 
 ; NMI: lee el mando una vez por fotograma, como el v13 (puerto 1 y el de expansión de la Famicom: bits 0 y 1 de

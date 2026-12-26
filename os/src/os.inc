@@ -94,6 +94,7 @@ M_DISCO     = 24                ; al arrancar: disco FDS guardado en la SD (fds_
 L_EEPROM    = 25                ; la ventana de la EEPROM no responde (RBF sin ella o lectura que no llega)
 M_EEPPERD   = 26                ; al arrancar: la consola se apagó sin RESET y la EEPROM de esa sesión se perdió
 ; idiomas (idioma.s)
+IDIOMAS    = 6                 ; 0 inglés, 1 español, 2 portugués, 3 alemán, 4 francés, 5 polaco (textos.py)
 L_SINLANG   = 27                ; no está EDFC/LANG.BIN (o no es de esta versión del OS, o no cuadra su suma)
 ; reproductor NSF (nsf.s)
 L_NSFFDS    = 28                ; (ya no se usa: los NSF del FDS van al 109.RBF desde la 1.3.0)

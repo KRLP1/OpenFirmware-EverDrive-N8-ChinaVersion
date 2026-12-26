@@ -60,7 +60,7 @@
         .import lfn_val, igual_largo, igual_corto, pt_lfn, pt_corto, pt_nom, pt_len, l_prg16
         .importzp l_mapper, l_n20
         .import sd_leer_sector
-        .import opc_bits, ppu_dir, espacio, sin_scroll, repetir, subir_filas, reencender, pintar_fijos, compon_ayuda
+        .import opc_bits, opc_idi, ppu_dir, espacio, sin_scroll, repetir, subir_filas, reencender, pintar_fijos, compon_ayuda
         .import fila_roja, fila_info
         .importzp sd_lba, sd_ptr, nombre, dir_ent
         .import ovl_entrada0
@@ -122,7 +122,6 @@ g_e:        .res 1              ; fin del nombre en la línea
 g_w:        .res 1              ; columnas del nombre (15 con resultado, 26 sin él)
 g_w1:       .res 1              ; g_w - 1 (la del «…»)
 g_rt:       .res 1              ; el texto del resultado de la fila (1-3), 0 = sin resultado
-g_ioff:     .res 1              ; desplazamiento de los textos del idioma en gtab
 g_num:      .res 1
 g_pa:       .res 2              ; dirección de la PPU de una fila del aviso
 g_ce:       .res 1              ; compat: la entrada de ctab
@@ -1147,27 +1146,18 @@ es_nes: ldy     #8
         bne     @l
 @r:     rts
 
-; g_ioff = el desplazamiento de los textos del idioma del menú en gtab.
-idioma_off:
-        lda     opc_bits
-        lsr
-        lsr
-        lsr
-        lsr
-        and     #3
-        tax
-        lda     ioff_t,x
-        sta     g_ioff
-        rts
-
 ; A = texto -> ptr.
-gtxt:   asl
+gtxt:   ldx     opc_idi                 ; (Y no cambia)
         clc
-        adc     g_ioff
+        adc     gx,x
         tax
-        lda     gtab,x
+        lda     goff,x
+        ldx     opc_idi
+        clc
+        adc     gb_lo,x
         sta     ptr
-        lda     gtab + 1,x
+        lda     #0
+        adc     gb_hi,x
         sta     ptr + 1
         rts
 
@@ -1219,7 +1209,6 @@ gg_pantalla:
 @nada:  clc
         rts
 @hallado:
-        jsr     idioma_off
         jsr     prepara_clave
         lda     #0
         sta     PPUMASK
@@ -1543,7 +1532,6 @@ salta:  lda     linea,x
 gg_aviso:
         jsr     es_nes
         bne     @no
-        jsr     idioma_off
         jsr     prepara_clave
         ini_lista MODO_CUENTA
         jsr     trabajo
@@ -1690,38 +1678,6 @@ letras: .byte   "APZLGITYEOXUKSVN"
 ext_tab: .byte   "txtsrm"
 nes_t:  .byte   "NES"
 cero:   .byte   0
-ioff_t: .byte   0, 18, 36
 
-; Los textos de la pantalla de trucos, en los tres idiomas (no caben en el bloque de idioma del OS: 127 textos como mucho):
-; 0 título, 1 aplicado, 2 no encontrado, 3 no válido (hasta 10 letras), 4 y 5 ayuda de las filas 26 y 27 (hasta 30),
-; 6 y 7 el aviso («#» = un número), 8 sin trucos (hasta 28).
-gtab:   .word   en0, en1, en2, en3, en4, en5, en6, en7, en8
-        .word   es0, es1, es2, es3, es4, es5, es6, es7, es8
-        .word   pt0, pt1, pt2, pt3, pt4, pt5, pt6, pt7, pt8
-en0:    .byte   "Cheats: ", 0
-en1:    .byte   "applied", 0
-en2:    .byte   "not found", 0
-en3:    .byte   "invalid", 0
-en4:    .byte   "Up/Down  A: on/off", 0
-en5:    .byte   "Start: launch  B: back", 0
-en6:    .byte   "Cheats on: #", 0
-en7:    .byte   "Invalid: #", 0
-en8:    .byte   "No cheats in the file", 0
-es0:    .byte   "Trucos: ", 0
-es1:    .byte   "aplicado", 0
-es2:    .byte   "no hallado", 0
-es3:    .byte   "no v", C_a, "lido", 0
-es4:    .byte   "Arriba/abajo  A: s", C_i, "/no", 0
-es5:    .byte   "Start: lanzar  B: volver", 0
-es6:    .byte   "Trucos activos: #", 0
-es7:    .byte   "No v", C_a, "lidos: #", 0
-es8:    .byte   "El archivo no tiene trucos", 0
-pt0:    .byte   "Truques: ", 0
-pt1:    .byte   "aplicado", 0
-pt2:    .byte   "n", C_at, "o achado", 0
-pt3:    .byte   "inv", C_a, "lido", 0
-pt4:    .byte   "Cima/baixo  A: sim/n", C_at, "o", 0
-pt5:    .byte   "Start: iniciar  B: voltar", 0
-pt6:    .byte   "Truques ativos: #", 0
-pt7:    .byte   "Inv", C_a, "lidos: #", 0
-pt8:    .byte   "O arquivo n", C_at, "o tem truques", 0
+; Los textos de la pantalla de trucos, en los seis idiomas (ovl_textos.py; no caben en el bloque de idioma del OS: 127 textos como mucho)
+        .include "gg_textos.inc"
