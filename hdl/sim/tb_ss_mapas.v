@@ -341,6 +341,43 @@ module tb_ss_mapas;
         cpu_write(16'h43F6, 8'h00);
         salida;
         back_to_menu;
+        // ================================================= motor v7: la CHR prestada (juegos con 512 KiB de CHR-ROM), $43F7 bit 3
+        for (c73 = 0; c73 < 4; c73 = c73 + 1) begin
+            m5e = c73 == 0 ? 8'd4 : c73 == 1 ? 8'd187 : c73 == 2 ? 8'd23 : 8'd112;
+            arrancar1(m5e);
+            gancho;
+            cpu_write(16'h43F7, 8'h08);                              // (fuera del modo SS no hace nada)
+            check(dut.ss_presta === 1'b0, "prestada: solo en el modo SS");
+            cpu_write(16'h43F5, 8'h00);
+            ppu_a = 14'h0456; ppu_wr_n = 1'b0; #200;
+            check(chr_we_n, "prestada: sin el bit 3, la CHR-ROM no se escribe");
+            ppu_wr_n = 1'b1; #200;
+            cpu_write(16'h43F7, 8'h08);
+            ppu_a = 14'h0456; ppu_wr_n = 1'b0; #200;
+            check(!chr_ce_n && !chr_we_n && chr_addr_now == 19'h00456, "prestada: se escribe en $0456");
+            ppu_a = 14'h1ABC; #200;
+            check(!chr_ce_n && !chr_we_n && chr_addr_now == 19'h01ABC, "prestada: y en $1ABC");
+            ppu_a = 14'h2456; #200;
+            check(chr_we_n, "prestada: las nametables no van a la SRAM CHR");
+            ppu_wr_n = 1'b1; #200;
+            expect_chr(14'h0456, 19'h00456, "prestada: la pantalla lee la fuente de ahí");
+            cpu_write(16'h43F6, 8'h00);
+            check(dut.ss_presta === 1'b0, "prestada: salir la apaga");
+            ppu_a = 14'h0456; ppu_wr_n = 1'b0; #200;
+            check(chr_we_n, "prestada: el juego no escribe su CHR-ROM");
+            ppu_wr_n = 1'b1; #200;
+            salida;
+            // un RESET corto con el reg 136 a 1: al juego si no está prestada (también en el modo SS), al menú si lo está
+            #4000; cpu_read(16'h0000); cpu_read(16'h0000);
+            check(!dut.os_mode, "prestada: RESET en el juego, sigue el juego");
+            gancho; cpu_write(16'h43F5, 8'h00);
+            #4000; cpu_read(16'h0000); cpu_read(16'h0000);
+            check(!dut.os_mode && !dut.ss_os, "prestada: RESET en el modo SS sin prestar, sigue el juego");
+            gancho; cpu_write(16'h43F5, 8'h00); cpu_write(16'h43F7, 8'h08);
+            #4000; cpu_read(16'h0000); cpu_read(16'h0000);
+            check(dut.os_mode && !dut.ss_os && !dut.ss_presta && dut.ss_cfg == 8'd0, "prestada: RESET, al menú del OS");
+        end
+
         // ================================================= 60: solo los resets y el programa de la M4K mueven el contador
         // (la última: con el registro 136 a 1, back_to_menu no vuelve al menú)
         arrancar1(12'd60);

@@ -23,6 +23,8 @@
 // configurar la FPGA, así que un OS que no lo escriba (el v13 de fábrica) deja el volumen calibrado.
 // Reg 144 (propio): save states (ss_motor.v); bit 0 = gancho del NMI activo. 0 al configurar y al volver al menú.
 // Modo SS (ss_os, de ss_motor.v): el mapa de la CPU es el del OS y se aceptan los regs 128-130 (ventanas), nada más.
+// ss_presta (motor v7): con la fuente puesta en la CHR-ROM del juego, el RESET corto también va al menú: si el juego se reiniciara,
+// seguiría con esos gráficos cambiados.
 // ss_al_os (fase 2, menú dentro del juego): vuelve al modo OS como el RESET largo; el OS entra luego por su vector de RESET.
 
 module n8_os_iface (
@@ -38,6 +40,7 @@ module n8_os_iface (
     input  wire        ppu_rd_n,
     input  wire        ss_os,       // modo SS de los save states: el OS corre en mitad del juego
     input  wire        ss_al_os,    // save states: volver al menú del OS (como el RESET largo, sin parar M2)
+    input  wire        ss_presta,   // save states: la CHR-ROM del juego lleva la fuente: un RESET, aunque sea corto, al menú
 
     // configuración para el juego
     output reg  [7:0]  mapper_id,   // bits 7-0 del mapper
@@ -238,7 +241,8 @@ module n8_os_iface (
                 end else
                     n_res <= (hueco != RAFAGA) ? n_res + 2'd1 : 2'd1;
             end
-            map_reset <= long_reset ? ((parado == LONG_IDLE && idle >= SHORT_IDLE) || rafaga) : (idle >= SHORT_IDLE);
+            map_reset <= long_reset ? ((parado == LONG_IDLE && idle >= SHORT_IDLE) || rafaga || (ss_presta && idle >= SHORT_IDLE))
+                                    : (idle >= SHORT_IDLE);
         end
         // el hueco entre resets: a cero al acabar uno (M2 vuelve a correr CORRE_MIN seguidos), y cuenta fuera de los resets
         if (en_reset && idle < SHORT_IDLE && corre == CORRE_MIN) begin

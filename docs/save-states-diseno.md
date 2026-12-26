@@ -350,7 +350,7 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
 
 ### 6. Riesgos
 - El contador de IRQ del MMC3 al cargar (ver arriba): un fotograma raro en juegos que lo programan fuera del NMI.
-- Si un juego cambia el banco 127 de la CHR (solo con CHR de 512 KiB: excluidos) el menú saldría sin letras.
+- Si un juego cambia el banco 127 de la CHR (solo con CHR de 512 KiB: excluidos hasta el motor v7, ver el final) el menú saldría sin letras.
 - La zona de trabajo y la ranura de overlay 4 (4 KiB): si no caben el menú y la preparación, la preparación pasa a la
   ranura 5 (libre).
 
@@ -887,7 +887,7 @@ licenciados son registros solo de escritura, como los de la fase 3: serían una 
   con lo último grabado. Son hasta 448 KiB.
 - La fase de las ondas, las envolventes a medias y la longitud exacta de una nota del MMC5: una nota puede volver a atacar.
 - Una IRQ ya pendiente al guardar. La línea del MMC5 se rehace sola en cada fotograma.
-- MMC5 con CHR de 512 KiB (Just Breed, Metal Slader Glory): excluidos como hasta ahora, porque el menú usa el último banco.
+- MMC5 con CHR de 512 KiB (Metal Slader Glory): excluidos como hasta ahora, porque el menú usa el último banco. (Con el motor v7 también: ver el final.)
 - Si la SD falla justo en la segunda lectura de los 24 KiB, la RAM queda a medias y hay que reiniciar el juego.
 
 ### 7. Pruebas
@@ -1331,6 +1331,7 @@ Save states en los 60 mappers de la tanda 6a. Con ellos son 141 de los 199 que c
 - El 137 se admite con la marca de 4 pantallas (The Great Wall la usa como «espejo del mapper»), igual que ya pasaba con el 78 y el 154.
 - Siguen sin save states los juegos con 512 KiB de CHR-ROM, porque el menú necesita el banco 127 para su fuente: Action 52 (228), Maxi 15
   (234), Fengshenbang (246), Rumble Station (46), Fighting Hero III (112) y Janggun-ui Adeul (156).
+  (Desde el motor v7 ya no los excluye la CHR: ver el final. Action 52 no se carga por otra cosa: su PRG es de 1,5 MB.)
 - El 60 solo cambia de juego con la opción de RESET que se queda en el juego; con la otra, el RESET vuelve al menú.
 
 ### Pruebas en el PC
@@ -1387,7 +1388,8 @@ Save states en los 33 mappers de la tanda 6b. Con ellos son 174 de los 199 que c
 - El 176 usa la ranura grande, de 48 KiB, por sus 32 KiB de PRG-RAM: tiene 2 ranuras.
 - El 176 y el 268 se admiten con CHR-ROM o con 8 KiB de CHR-RAM declarados en la cabecera NES 2.0. Con más CHR-RAM, o sin declararla, el
   juego se lanza sin save states. El número interno del 268 es el 62.
-- Siguen sin save states los juegos con 512 KiB de CHR-ROM: los que hay del 12, 134 y 197, y parte de los del 45, 121, 187 y 215.
+- Siguen sin save states los juegos con 512 KiB de CHR-ROM: los que hay del 12, 134 y 197, y parte de los del 45, 121, 187 y 215. (Desde el motor v7
+  ya no: ver el final; los del 12, 134 y 197 esperan su prueba en consola.)
 
 ### Pruebas en el PC
 - `tb_ss_mapas`: 338 bloques de la 6b bien. Se comprueban también los valores de encendido de los 33 mappers, los registros del 116 y el 176
@@ -1440,3 +1442,44 @@ Decisión del usuario: solo los que no han dado ningún error. Se toma como crit
 - **En la Famicom (25-12-2026, OS 1.3.0.69, la compilación publicada).** Minky Momo guarda, carga dos veces y vuelve del menú dos veces sin
   colgarse. Siguen bien Super Mario Bros., Mega Man 2, Contra, Gradius, SMB3, Battletoads-Double Dragon, Castlevania III, Just Breed, Megami
   Tensei II, Akumajou Densetsu, Gimmick!, Lagrange Point y SMB2 de FDS; el NSF suena con 107, 108 y 109. En la NES aún no ha corrido.
+
+## Motor v7: juegos con 512 KiB de CHR-ROM (26-12-2026, bien en el PC; sin probar en consola)
+Ocupan toda la SRAM CHR, también el banco 127, donde el OS deja la fuente del menú y de los mensajes. Hasta ahora se lanzaban sin save states.
+La solución es prestar a la fuente los primeros 8 KiB de su CHR y reponerlos al salir. El motor pasa a la **versión 7**: el OS y los RBF 100-106 y
+254 van juntos (con unos RBF anteriores, este OS lanza los juegos sin save states).
+
+### En la FPGA
+- **`$43F7`, bit 3 = CHR prestada** (`ss_presta`). En el modo SS deja escribir en `$0000-$1FFF` aunque la CHR sea ROM. Se borra al salir del modo SS.
+- **RESET con la fuente puesta.** Con la opción «RESET corto reinicia el juego», el juego volvería a empezar con las letras del menú entre sus gráficos.
+  Con el bit 3 a 1, un RESET corto va también al menú del OS (`n8_os_iface.v`, `map_reset`), que carga el juego entero al lanzarlo.
+
+### En el OS
+- `capturar` guarda esos 8 KiB en el segundo banco de la zona A, el de la CHR-RAM: `hay_chr_ram` dice que sí también con 512 KiB de CHR-ROM.
+- `prog_fuente` (`ss_prog.s`, overlay 4) pone la fuente antes de cada pantalla: los glifos `$20-$7F` de la ROM del OS y los seis de la mitad alta que
+  usan los textos (`ss_glifos.inc`, que saca `ss_textos.py`).
+- El bit 3 sigue a 1 desde que se escribe la fuente hasta que `restaurar` ha repuesto la CHR, también mientras espera a que se suelten los botones.
+- `restaurar` repone siempre la copia de la zona A, no la del `.sst`: un estado de otra versión de la ROM no puede estropear los gráficos.
+- Los `.sst` no cambian de formato; en estos juegos llevan 8 KiB de su CHR-ROM en el sitio de la CHR-RAM.
+- El residente (overlay 5) se queda con **0 bytes libres**; al overlay 4 le quedan 518 con `N8_SS_TODOS=1`. Lo próximo que crezca en el residente
+  tendrá que ir al overlay 4 (por ejemplo, `pantalla_limpia`).
+
+### Qué juegos
+De los 83 archivos locales con 512 KiB de CHR:
+- 18 pasan a tener save states: mappers 23, 45, 112, 115, 116, 121, 156, 176, 187, 215 y 268.
+- 16 son de mappers en `EN_ESPERA` (12, 134, 197, 234 y 246): los tendrán cuando se compruebe su mapper en consola.
+- 3 del MMC5 (Metal Slader Glory y Street Fighter II Nostalgic) siguen sin ellos: en ese sitio de la zona A va el banco alto de su PRG-RAM.
+- 19 son de la tanda 6c, 24 de mappers que el firmware no tiene y 3 de Action 52 (228), que no se cargan por su PRG de 1,5 MB, no por la CHR.
+
+### Pruebas en el PC
+- FPGA: `make -C hdl sim` entera (59 bancos) sin fallos, con el motor v7 y la «CHR prestada» en los mappers 4, 23, 112 y 187 (`tb_ss_mapas`).
+- OS: `probar_ss.py`, 822 comprobaciones, 0 fallos (56 nuevas en el apartado 10m: mappers 5, 23, 45, 176, 187 y 268); `probar_os.py`, 802, 0 fallos.
+- Fallos puestos a propósito, todos detectados: tres en la FPGA (4, 8 y 17 comprobaciones en rojo) y dos en el OS, no reponer la CHR y apagar el
+  bit 3 antes de tiempo (6 cada uno).
+- Quartus: 100-106 y 254 compilados (58-85 % de la FPGA), holgura mínima 0,215 ns, ninguna negativa. 107-109 y 255, sin recompilar: hay que
+  hacerlo para la release.
+
+### Pruebas en consola
+Pendientes en las dos. Lo que el PC no enseña: que la PPU escriba bien la CHR de estos juegos en el modo SS (es el mismo camino que la CHR-RAM, ya
+probado) y el RESET corto con el menú abierto. Si la
+FPGA no llegara a ver un RESET muy corto (en la NES M2 llega a pararse menos de 0,16 ms), el modo SS seguiría puesto y la CPU arrancaría en el mapa
+del OS, no en el del juego: tampoco ahí correría con los gráficos cambiados.

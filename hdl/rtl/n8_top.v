@@ -133,6 +133,7 @@ module n8_top (
     wire [1:0]  ss_chr_b;           // save states: banco de CHR-RAM en el modo SS
     wire        ss_repon;           // save states: un programa de la M4K repone los registros del mapper
     wire        ss_gancho;          // save states: el NMI enganchado, hasta que vuelve el juego
+    wire        ss_presta;          // save states: la fuente, en la CHR-ROM del juego (512 KiB)
     wire        ss_vista, ss_al_os; // save states: modo SS con la fuente del OS en la CHR; volver al menú del OS
     // Los mappers del juego no ven las escrituras de la CPU en el modo SS (fase 2): el OS corre ahí con su zona de trabajo en
     // $D580 (variables y código automodificable), que tocaría los registros del mapper (el serie del MMC1, el latch del MMC3).
@@ -151,7 +152,7 @@ module n8_top (
     n8_os_iface os (
         .clk(clk), .m2(m2), .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n),
         .cpu_rw(cpu_rw), .bios_off(cpld_bios_off), .ppu_a(ppu_a), .ppu_wr_n(ppu_wr_n), .ppu_rd_n(ppu_rd_n),
-        .ss_os(ss_os), .ss_al_os(ss_al_os), .ss_cfg(ss_cfg),
+        .ss_os(ss_os), .ss_al_os(ss_al_os), .ss_presta(ss_presta), .ss_cfg(ss_cfg),
         .mapper_id(mapper_os), .mapper_hi(mapper_hi), .submapper(submapper), .os_mode(os_mode), .cfg(cfg),
         .prg_size(prg_size), .chr_size(chr_size), .vol_paso(vol_paso),
         .m2_ok(m2_ok), .mem_off(mem_off), .map_reset(map_reset),
@@ -925,6 +926,7 @@ module n8_top (
     // bancos: por el mapa del juego se leería desordenada o incompleta), escribibles solo si son RAM (cfg[7]); con la vista
     // de la fuente (menú y mensajes dentro del juego), el banco 127 de 4 KiB, donde el menú del OS deja su fuente de color 1
     // (principal.s: subir_fuente, con REG_CHR = 0), en las dos tablas y sin escribir.
+    // Con 512 KiB de CHR-ROM ese banco es del juego: el OS pone la fuente en los primeros 8 KiB (ss_presta) y luego los repone.
     wire ss_chr = ss_os && !ppu_a[13];
     // El TQROM (119) tiene CHR-ROM y, aparte, 8 KiB de CHR-RAM en 0x7C000 (mapper_mmc3.v): el modo SS ve esa RAM.
     // Igual los Waixing y el 165 (fase 6b: 74, 165, 191, 192, 194, 195 y 199) y el 77, con 6 KiB en 0x7C800-0x7DFFF (mapper_latch.v). En el 30, el 28 y el 96 (32 KiB de CHR-RAM) y el 13 (16 KiB), el
@@ -978,7 +980,7 @@ module n8_top (
     wire s_prg_wr         = os_map  ? os_prg_wr     : g_prg_wr;
     wire s_chr_en         = os_mode ? os_chr_en     : nt_ram ? 1'b1       : ss_nt ? 1'b0      : ss_chr ? 1'b1 : g_chr_en;
     wire s_chr_wr         = os_mode ? os_chr_wr     : nt_ram ? !ppu_wr_n  : ss_nt ? 1'b0      :
-                            ss_chr  ? ((cfg[7] || ss_tq || ss_51 || ss_fk) && !ss_vista && !ppu_wr_n) : g_chr_wr;
+                            ss_chr  ? ((cfg[7] || ss_tq || ss_51 || ss_fk || ss_presta) && !ss_vista && !ppu_wr_n) : g_chr_wr;
     wire s_ciram_en       = os_mode ? os_ciram_en   : nt_ram ? 1'b0       : ss_nt ? 1'b1      : ss_chr ? 1'b0 : g_ciram_en;
     wire s_ciram_a10      = os_mode ? os_ciram_a10  : ss_nt  ? ppu_a[10]  : g_ciram_a10;
     wire s_irq            = os_map  ? 1'b0          : g_irq;
@@ -1142,12 +1144,12 @@ module n8_top (
         .clk(clk), .m2(m2), .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw),
         .os_mode(os_mode), .mem_off(mem_off), .ss_cfg(ss_cfg), .map_exp(ss_map), .snd_we(ss_snd_we), .snd_i(ss_snd_i),
         .ss_os(ss_os), .dout(ss_dout), .drive(ss_drive), .vec_now(ss_vec),
-        .ss_vista(ss_vista), .ss_al_os(ss_al_os), .ss_chr_b(ss_chr_b), .repon(ss_repon), .gancho(ss_gancho), .espia00(ss_espia00) );
+        .ss_vista(ss_vista), .ss_al_os(ss_al_os), .ss_chr_b(ss_chr_b), .ss_presta(ss_presta), .repon(ss_repon), .gancho(ss_gancho), .espia00(ss_espia00) );
 `else
     assign ss_os = 1'b0;
     assign ss_repon = 1'b0;
     assign ss_gancho = 1'b0;
-    assign ss_vista = 1'b0, ss_al_os = 1'b0, ss_chr_b = 2'd0;
+    assign ss_vista = 1'b0, ss_al_os = 1'b0, ss_chr_b = 2'd0, ss_presta = 1'b0;
     wire [7:0] ss_dout = 8'd0;
     wire       ss_drive = 1'b0, ss_vec = 1'b0, ss_espia00 = 1'b0;
 `endif

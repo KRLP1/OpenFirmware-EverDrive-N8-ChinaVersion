@@ -907,6 +907,93 @@ for k, (n, si, _) in casosK.items():
         pulsar(m, 0x18)
         comprobar(bytes(m.chr[chr_]) == c and bytes(m.prgram[ram_]) == q, f'{k}.NES ({ranura + 1}): y cargar los repone')
 
+# ================================================================== 10m. juegos con 512 KiB de CHR-ROM: la fuente, prestada en sus primeros 8 KiB
+# Ocupan el banco 127, el de la fuente del menú. El OS captura los primeros 8 KiB de su CHR, pone ahí la fuente con el bit 3 de $43F7 (la
+# FPGA deja escribir la CHR-ROM y un RESET va al menú del OS) y los repone antes de volver. Con el MMC5, sin save states: ese sitio de
+# la zona A es de su PRG-RAM. En el 176 y el 268, por su banco de CHR-RAM, la zona que se ve es otra (0x40000 el 176).
+FUENTE = (pathlib.Path(a.os).parent / 'fuente.glf').read_bytes()
+def rom_512(n):
+    r = bytearray(rom_cab(n, 64))
+    if n > 255 or n == 176:
+        r[11] = 0
+    return bytes(r)
+def glifo(c):
+    return FUENTE[(c - 0x20) * 8:(c - 0x20) * 8 + 8] + bytes(8)
+TROZOS = 6                                      # (como en 10b: un proceso por mapper)
+k_, n_ = (int(x) for x in os.environ.get('N8_TROZO', '0/1').split('/'))
+for n in [x for x in (23, 45, 187, 268, 176, 5) if x in EN_OS][k_::n_]:
+    nom = f'G{n}'
+    m, _ = arrancar(imagen(f'ss10m{n}.img', {f'{nom}.NES': rom_512(n)}, states=True))
+    ok = lanzar(m, nom)
+    if n == 5:
+        comprobar(ok and m.mapper == 5 and not m.fpga.get(144, 0) & 1, f'{nom}.NES (512 KiB de CHR-ROM): lanzado, sin save states')
+        continue
+    comprobar(ok and m.mapper == n & 0xFF and m.fpga.get(144, 0) & 1, f'{nom}.NES (512 KiB de CHR-ROM): lanzado con los save states')
+    z = m._chr_dir(0)
+    m.correr(3000)
+    fotogramas(m, 5)
+    todo = bytes(m.chr)
+    comprobar(len(set(todo[0x7F000:])) > 100, f'{nom}.NES: el banco 127 es del juego')
+    mal = []
+    def prestada(m):
+        """Con la CHR del juego cambiada (se mira la «A»), el bit 3 tiene que estar a 1: si no, un RESET dejaría el juego con la fuente."""
+        if m.chr[z + 0x410:z + 0x420] != todo[z + 0x410:z + 0x420] and not m.ss_ctl & 8:
+            mal.append(m.cpu.pc)
+        return False
+    def espera(m, texto):
+        m.correr(4_000_000, solo_es(lambda m: prestada(m) or m.ss_os and m.ppu_mask & 8 and texto in m.pantalla() if m.ss_ctl & 8 else prestada(m)), nmi_cada=NMI_CADA)
+        m.correr(200)
+        p_ = m.pantalla()
+        codigos = {c for c in m.nt[:0x3C0]}
+        return (texto in p_ and m.ss_ctl == 8 and 0x20 in codigos and
+                all(bytes(m.chr[z + c * 16:z + c * 16 + 16]) == glifo(c) for c in codigos))
+    def vuelta(m):
+        m.correr(4_000_000, solo_es(lambda m: prestada(m) or m.ppu_ctrl & 0x80 and m.cpu.pc >= 0xC000 and not m.ss_os), nmi_cada=NMI_CADA)
+        m.correr(100)
+        return bytes(m.chr) == todo and m.ss_ctl == 0 and not m.ss_os
+    fotogramas(m, 3, 0x18)
+    comprobar(espera(m, 'Nada en la ranura 1') and vuelta(m), f'{nom}.NES: cargar sin nada guardado: el mensaje se lee y la CHR vuelve')
+    fotogramas(m, 3)
+    fotogramas(m, 3, 0x14)
+    comprobar(espera(m, 'Guardado en la ranura 1') and vuelta(m), f'{nom}.NES: guardar: el mensaje se lee y la CHR vuelve')
+    g = m.ram[0x12]
+    fotogramas(m, 9)
+    fotogramas(m, 3, 0x28)
+    comprobar(espera(m, 'Volver al menú del OS') and 'Ranura 1: ocupada' in m.pantalla() and '◀▶' in m.pantalla(), f'{nom}.NES: el menú se lee, con sus acentos y flechas')
+    tecla_menu(m, 0x01)                         # la ranura 2, y guardar
+    m.pad = 0x80
+    m.correr(3000)
+    m.pad = 0
+    comprobar(espera(m, 'Guardado en la ranura 2') and vuelta(m), f'{nom}.NES: guardar desde el menú: el mensaje se lee y la CHR vuelve')
+    fotogramas(m, 3)
+    fotogramas(m, 3, 0x28)
+    ok = espera(m, 'Volver al menú del OS')
+    m.pad = 0x40                                # B mantenida: mientras espera a que se suelte, la CHR sigue prestada
+    m.correr(4000, solo_es(prestada))
+    ok = ok and m.ss_os and m.ss_ctl == 8 and m.chr[z + 0x410:z + 0x420] != todo[z + 0x410:z + 0x420]
+    m.pad = 0
+    comprobar(ok and vuelta(m), f'{nom}.NES: volver al juego: la CHR vuelve')
+    # un estado con otra CHR en su sitio (de otra versión de la ROM): se repone siempre la del juego lanzado
+    lba = int.from_bytes(ss_reg(m)[5:9], 'little')
+    m.sd.img[lba * 512 + 0x2000:lba * 512 + 0x4000] = bytes(0x2000)
+    m.prgram[0x10170] = 0
+    fotogramas(m, 9)
+    fotogramas(m, 3, 0x18)
+    comprobar(espera(m, 'Cargada la ranura 1') and vuelta(m) and m.ram[0x12] == g, f'{nom}.NES: cargar: el estado vuelve, y la CHR es la del juego ({m.ram[0x12]:02X} {g:02X})')
+    comprobar(not mal and m.chr_perdidas == 0, f'{nom}.NES: con la fuente puesta, siempre el bit 3 ({[hex(x) for x in mal[:3]]}, {m.chr_perdidas})')
+    # al menú del OS con la fuente puesta: al volver a lanzarlo, la CHR se carga entera
+    fotogramas(m, 3)
+    fotogramas(m, 3, 0x28)
+    espera(m, 'Volver al menú del OS')
+    for _ in range(3):
+        tecla_menu(m, 0x04)
+    m.pad = 0x80
+    m.correr(6000)
+    m.pad = 0
+    m.correr(3_000_000, nmi_cada=9000)
+    comprobar(m.mapper == 0xFF and nom in m.pantalla(), f'{nom}.NES: volver al menú del OS')
+    comprobar(lanzar(m, nom) and m.mapper == n & 0xFF and bytes(m.chr) == rom_512(n)[-0x80000:], f'{nom}.NES: lanzado otra vez, su CHR entera')
+
 # ================================================================== 10l. los que esperan su prueba en consola: se lanzan, sin save states
 ESPERA = sorted(set(ss_mapas.ADMITIDOS) - EN_OS)
 for k in range(0, len(ESPERA), 8):

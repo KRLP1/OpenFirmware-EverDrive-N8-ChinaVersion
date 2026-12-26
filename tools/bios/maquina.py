@@ -251,7 +251,8 @@ class Maquina:
         self.map_ultimo = 0            # el registro del mapper (0, 2, 3 y 7: el último byte escrito en $8000-$FFFF)
         self.ss_nmi = False            # la salida del residente ya encendió el NMI
         self.ss_nmi_salta = False      # y el que toque ahora por la cuenta es demasiado pronto
-        self.ss_ctl = 0                # $43F7 (fase 2): bit 0 = vista de la fuente (CHR del banco 127), bit 7 = al menú del OS
+        self.chr_perdidas = 0          # escrituras en la CHR-ROM en el modo SS sin el bit 3 de $43F7: la FPGA no las hace
+        self.ss_ctl = 0                # $43F7 (fase 2): bit 0 = vista de la fuente (CHR del banco 127), bit 3 = CHR prestada (v7), bit 7 = al menú del OS
         self.mapper_reiniciar()
         self.ganchos = 0               # NMI con gancho (para las pruebas)
         self.entradas = 0              # entradas en el modo SS (para las pruebas)
@@ -329,7 +330,7 @@ class Maquina:
                 return self.mapper_exportar()[r & 7]
             return [self.ss_t & 0xFF, self.ss_t >> 8, (0x80 if self.ss_w else 0) | self.ss_x, self.ss_r2000, self.ss_r2001,
                     0x60 | (self.fpga.get(144, 0) & 1) << 4 | int(self.ss_armado()) << 3 | self.ss_est << 1 | int(self.ss_os),
-                    0x06, 0xA5][r]
+                    0x07, 0xA5][r]
         return self.m4k[i]
 
     def ss_escribir(self, a, v):
@@ -598,6 +599,10 @@ class Maquina:
 
     def _ppu_wr(self, a, v):
         if a < 0x2000:
+            if self.ss_os and (self.ss_ctl & 1 or not (self.ss_ctl & 8 or self.fpga.get(133, 0) & 0x80 or
+                                                       self.mapper in (119, 77, 74, 165, 191, 192, 194, 195, 199, 51, 176))):
+                self.chr_perdidas += 1
+                return
             self.chr[self._chr_dir(a)] = v
         elif a < 0x3F00:
             self.nt[self._nt_dir(a)] = v

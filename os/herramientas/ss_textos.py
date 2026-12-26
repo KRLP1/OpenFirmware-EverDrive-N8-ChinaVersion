@@ -6,7 +6,7 @@ El bloque de idioma del OS (textos.json) está lleno, así que estos van aparte:
 desplazamientos (2 bytes por texto, desde el principio del bloque) y las cadenas terminadas en 0. ss_res.s copia al lanzar
 el del idioma del menú a su zona residente (SS_TXT_MAX bytes como mucho).
 
-Uso: ss_textos.py salida.inc
+Uso: ss_textos.py salida.inc [glifos.inc]
 """
 import os
 import sys
@@ -49,6 +49,14 @@ def bloque(i):
     return bytes(b for d in desp for b in (d & 0xFF, d >> 8)) + bytes(salida)
 
 
+def glifos():
+    """Los caracteres de la mitad alta de la fuente que usan los textos: con la CHR prestada (juegos con 512 KiB de CHR-ROM)
+    los pone ss_prog.s; los de $20-$7F están en la ROM del OS."""
+    usados = sorted({fuente.codigo(c) for t in TEXTOS for s in t[1:] for c in s if fuente.codigo(c) >= 0x80})
+    datos = fuente.glifos()
+    return [(c, datos[(c - 0x20) * 8:(c - 0x20) * 8 + 8]) for c in usados]
+
+
 def main():
     bloques = [bloque(i) for i in (1, 2, 3)]
     lineas = ['; generado por herramientas/ss_textos.py: no editar', f'SS_TXT_N = {len(TEXTOS)}']
@@ -61,6 +69,11 @@ def main():
     lineas.append('ss_txt_fin:')
     with open(sys.argv[1], 'w') as f:
         f.write('\n'.join(lineas) + '\n')
+    if len(sys.argv) > 2:
+        with open(sys.argv[2], 'w') as f:
+            f.write('; generado por herramientas/ss_textos.py: no editar. Código (alto y bajo de su sitio en la PPU: código x 16) y glifo\n')
+            for c, g in glifos():
+                f.write(f'        .byte   ${c >> 4:02X}, ${(c << 4) & 0xF0:02X}, ' + ', '.join(f'${x:02X}' for x in g) + '\n')
 
 
 if __name__ == '__main__':

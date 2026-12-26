@@ -27,7 +27,7 @@
         .include "version.inc"
         .include "textos_ids.inc"
 
-        .export principal, nmi, ppu_dir, cadena, info_de_ent, dec16, fila_blanca, copia_src
+        .export principal, nmi, ppu_dir, cadena, info_de_ent, dec16, fila_blanca, copia_src, fuente
         .export vol_reg, textos_fijos, espacio, sin_scroll, repetir, subir_filas, releer_lista
         .export fila_roja, fila_info, reencender, firma_opc, opc_bits, opc_rst, pintar_fijos, compon_ayuda, temas
         .exportzp antes, nuevos, fila_sub, filas_pend, sel_ant

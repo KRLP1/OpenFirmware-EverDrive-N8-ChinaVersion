@@ -9,12 +9,14 @@
 ;                 de SALIDA, que queda montado en SS_SALIDA: los registros del mapper, A, X, Y y el salto al NMI del juego. Lo del
 ;                 mapper, solo al restaurar la zona B: con la A no ha cambiado.
 ;                 Antes, la EEPROM del Bandai (eep_poner).
+;   prog_fuente   la fuente a la tabla de patrones $0000, para los juegos con 512 KiB de CHR-ROM (ss_res.s, prestada).
 ;   prog_exram    al capturar: la ExRAM del MMC5 o la EEPROM del Bandai a la RAM de la consola ($0300-$06FF).
 ;
 ; Las tablas (ss_tablas.inc) salen de tools/bios/ss_mapas.py, que explica su codificación.
 
         .import obj, r_reg, pon_mapa, m_i, m_pad, m_nuevo, e_lo, e_hi, e_modo, ss_especial
-        .export prog_poner, prog_exram
+        .import fuente, prestada
+        .export prog_poner, prog_exram, prog_fuente
 
 O_MAP     = obj + 80            ; los 16 bytes del mapper que se reponen
 PREVIO_MAX = SS_APU - 4 - 30    ; un previo se cierra al pasar de aquí: el trozo más largo mide 29 bytes y el cierre, 4
@@ -377,6 +379,63 @@ esp_fds:
         rts
 
 ; MMC5, al capturar: la ExRAM a $0300-$06FF, con el modo 2 (el único en que se lee y se escribe) y luego el del juego.
+; La fuente en la CHR del juego, en el color 1 (plano 0): los glifos $20-$7F de la ROM del OS y, de la mitad alta, los que usan los
+; textos de los save states (ss_glifos.inc). Los demás tiles no salen en pantalla. Pantalla apagada.
+prog_fuente:
+        jsr     prestada                ; (los demás juegos la ven en el banco 127)
+        beq     @r
+        sta     SS_CTL                  ; prestada, hasta que restaurar la reponga
+        lda     #$02                    ; tile $20
+        sta     PPUADDR
+        lda     #$00
+        sta     PPUADDR
+        lda     #<fuente
+        sta     pp
+        lda     #>fuente
+        sta     pp+1
+        ldx     #96
+@t:     ldy     #0
+@g:     lda     (pp),y
+        sta     PPUDATA
+        iny
+        cpy     #8
+        bne     @g
+        jsr     @ceros
+        lda     pp
+        clc
+        adc     #8
+        sta     pp
+        bcc     :+
+        inc     pp+1
+:       dex
+        bne     @t
+@a:     lda     ss_glifos,x             ; (X = 0) dirección y glifo: 10 bytes cada uno
+        sta     PPUADDR
+        lda     ss_glifos+1,x
+        sta     PPUADDR
+        ldy     #8
+@b:     lda     ss_glifos+2,x
+        sta     PPUDATA
+        inx
+        dey
+        bne     @b
+        jsr     @ceros
+        inx
+        inx
+        cpx     #ss_glifos_fin - ss_glifos
+        bne     @a
+@r:     rts
+@ceros: lda     #0
+        ldy     #8
+@z:     sta     PPUDATA
+        dey
+        bne     @z
+        rts
+ss_glifos:
+        .include "ss_glifos.inc"
+ss_glifos_fin:
+        .assert ss_glifos_fin - ss_glifos < 256, error, "ss_glifos: no cabe en el indice"
+
 prog_exram:
         lda     r_reg+9
         cmp     #5

@@ -35,8 +35,10 @@
 //    de n8_top; esos ocho de la APU espiada, $4018-$401F, no valen nada).
 // 7. Control del modo SS (fase 2, $43F7, solo en el modo SS; a 0 al salir): bit 0 = vista de la fuente (n8_top: la PPU
 //    lee sus patrones del banco 127 de la CHR, la fuente del menú del OS: el menú y los mensajes dentro del juego), bits 2-1 =
-//    el banco de 8 KiB de la CHR-RAM que se ve en $0000-$1FFF (fase 5d: los 32 KiB del mapper 30; 5e: 28, 96 y los 16 KiB del 13), bit 7 =
-//    al menú del OS (n8_os_iface vuelve al modo OS como con el RESET largo, sin parar M2).
+//    el banco de 8 KiB de la CHR-RAM que se ve en $0000-$1FFF (fase 5d: los 32 KiB del mapper 30; 5e: 28, 96 y los 16 KiB del 13), bit 3 =
+//    CHR prestada (v7): los juegos con 512 KiB de CHR-ROM ocupan el banco 127, así que el OS copia sus primeros 8 KiB, pone ahí
+//    la fuente y los repone al salir; el bit deja escribir en la CHR-ROM y, mientras vale 1, cualquier RESET va al menú del OS
+//    (que vuelve a cargar el juego), bit 7 = al menú del OS (n8_os_iface vuelve al modo OS como con el RESET largo, sin parar M2).
 // 8. Fase 3: copia de la paleta en $42E0-$42FF (las escrituras del juego en $3F00-$3F1F por $2007, con el registro v
 //    que siguen $2006 y $2007), por si la PPU no devuelve bien la paleta (revisión E de la Famicom, clónicas); y la
 //    página de la última DMA de la OAM ($4014) en $43FC y bit 7 de $43FD = vista: el OS saca la OAM de la RAM en vez de
@@ -55,7 +57,7 @@
 //   $43C0-$43DF  la APU espiada ($4000-$401F; solo valen $4000-$4017)
 //   $43E0 t[7:0]  $43E1 t[14:8]  $43E2 bit 7 = w, bits 2-0 = x  $43E3 $2000  $43E4 $2001
 //   $43E5 estado: bit 0 = modo SS, bits 2-1 = est, bit 3 = gancho armado, bit 4 = reg 144 bit 0
-//   $43E6 versión del motor (6)  $43E7 $A5   $43E8-$43EF y $43D8-$43DF registros del mapper
+//   $43E6 versión del motor (7)  $43E7 $A5   $43E8-$43EF y $43D8-$43DF registros del mapper
 //   $4230-$42BF los registros de sonido de expansión y otros del mapper (copia: el OS le pone los valores de encendido al
 //   lanzar)
 //   $42E0-$42FF la paleta del juego (copia: el OS la llena de $FF al lanzar)   $43FC página de la DMA de la OAM, $43FD bit 7
@@ -86,6 +88,7 @@ module ss_motor (
     output wire        ss_vista,    // modo SS con la vista de la fuente ($43F7 bit 0)
     output wire        ss_al_os,    // al menú del OS ($43F7 bit 7)
     output wire [1:0]  ss_chr_b,    // modo SS: banco de 8 KiB de la CHR-RAM que ve la PPU ($43F7 bits 2-1; mappers 30, 28, 96 y 13)
+    output wire        ss_presta,   // modo SS: la CHR-ROM se puede escribir y un RESET va al menú ($43F7 bit 3)
     output wire        repon,       // un programa de la M4K escribe en el mapper (gancho, fuera del modo SS): fase 6a
     output wire        gancho,      // el NMI enganchado (vector, programa, modo SS y salida)
     output wire        espia00      // pedir el modo 00 del CPLD en las lecturas de $4016 (n8_top pone el ciclo)
@@ -257,6 +260,8 @@ module ss_motor (
     assign ss_vista = ss_os && ctl[0];
     assign ss_al_os = ss_os && ctl[7];
     assign ss_chr_b = ctl[2:1];
+    // (sin ss_os: con M2 parado los dos siguen como estaban, y ctl solo se escribe en el modo SS y se borra al salir)
+    assign ss_presta = ctl[3];
 
     // ------------------------------------------------------------ M4K (512 x 8, en el dominio de clk)
     // La escritura se toma en la bajada de M2 (dirección y dato) y se hace en la M4K 2-3 ciclos de clk después.
@@ -300,7 +305,7 @@ module ss_motor (
             4'h3: reg_q = r2000;
             4'h4: reg_q = r2001;
             4'h5: reg_q = {3'b011, ss_cfg[0], armado, est, ss_os};     // (bits 6-5: el espía siempre, desde la v5)
-            4'h6: reg_q = 8'h06;
+            4'h6: reg_q = 8'h07;
             4'h7: reg_q = 8'hA5;
             default: reg_q = map_exp[{cpu_a[2:0], 3'b000} +: 8];
         endcase

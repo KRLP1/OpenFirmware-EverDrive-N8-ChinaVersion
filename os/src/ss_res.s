@@ -39,7 +39,7 @@
 
         .import sd_iniciar, sd_leer_sector, sd_escribir_sector
         .importzp sd_lba, sd_ptr, pp
-        .import ovl_cargar, prog_poner, prog_exram
+        .import ovl_cargar, prog_poner, prog_exram, prog_fuente
         .import idioma_cargado, opc_bits, temas
         .import __SSRES_LOAD__, __SSRES_RUN__, __SSRES_SIZE__
 
@@ -752,6 +752,8 @@ vram_escribir:
 ; ================================================================ texto (con la vista de la fuente)
 ; La pantalla en negro con texto: nametable 0 en blanco (tile $20, atributos 0), paleta negro/blanco. Pantalla apagada.
 pantalla_limpia:
+        banco   8                       ; con 512 KiB de CHR-ROM, la fuente, en su CHR (ya capturada; restaurar la repone)
+        jsr     prog_fuente
         lda     #>NT0
         sta     PPUADDR
         lda     #<NT0
@@ -827,8 +829,10 @@ texto_n:
 
 ; Encender la pantalla con la vista de la fuente (scroll a 0, nametable 0, fondo sí, sprites no) y apagarla.
 encender:
+        jsr     prestada
+        bne     :+
         lda     #1
-        sta     SS_CTL
+:       sta     SS_CTL
         bit     PPUSTATUS
 :       bit     PPUSTATUS               ; en el VBlank
         bpl     :-
@@ -847,6 +851,7 @@ apagar:
         bpl     :-
         lda     #0
         sta     PPUMASK
+        jsr     prestada                ; (la CHR prestada sigue así hasta reponerla)
         sta     SS_CTL
         rts
 
@@ -1203,34 +1208,35 @@ leer_mando:
         lda     m_pad
         rts
 
-; ¿Hay CHR-RAM que guardar? Z = 1 si la cabecera no trae CHR-ROM o es el TQROM (119), que tiene las dos: la FPGA enseña su
-; RAM en el modo SS. Igual en el 77. El 51 solo lleva CHR-RAM, diga lo que diga la cabecera (mapper_latch.v).
+; ¿Hay CHR que guardar? Z = 1 si la cabecera no trae CHR-ROM; si el mapper tiene las dos (el TQROM, el 77, y desde la fase 6b los
+; Waixing, el 165 y el 176: la FPGA enseña su RAM en el modo SS; el 51 solo lleva CHR-RAM, diga lo que diga la cabecera: mapper_latch.v);
+; o si trae 512 KiB de CHR-ROM: sus primeros 8 KiB dejan sitio a la fuente (prestada).
 hay_chr_ram:
         lda     r_reg+12
-        beq     :+
+        beq     @si
+        cmp     #64
+        beq     @si
         lda     r_reg+9
-        cmp     #119
-        beq     :+
-        cmp     #51
-        beq     :+
-        cmp     #77
-        beq     :+
-        cmp     #74                     ; (fase 6b: los Waixing y el 165; el 199 no trae CHR-ROM)
-        beq     :+
-        cmp     #165
-        beq     :+
-        cmp     #191
-        beq     :+
-        cmp     #192
-        beq     :+
-        cmp     #194
-        beq     :+
-        cmp     #195
-        beq     :+
-        cmp     #199
-        beq     :+
-        cmp     #176
-:       rts
+        ldx     #con_chr_fin - con_chr
+@m:     cmp     con_chr - 1,x
+        beq     @si
+        dex
+        bne     @m
+        inx                             ; (Z = 0)
+@si:    rts
+con_chr: .byte  119, 51, 77, 74, 165, 191, 192, 194, 195, 199, 176
+con_chr_fin:
+
+; Juegos con 512 KiB de CHR-ROM: ocupan el banco 127, el de la fuente. La fuente va entonces en sus primeros 8 KiB, que capturar guarda
+; en la zona A y restaurar repone. A = 8 (el bit 3 de SS_CTL: la CHR se puede escribir y un RESET va al menú del OS, que carga
+; el juego otra vez) y Z = 0; en los demás, A = 0 y Z = 1.
+prestada:
+        lda     r_reg+12                ; (0-64 bancos de 8 KiB: ss.s)
+        lsr
+        lsr
+        lsr
+        and     #%00001000
+        rts
 
 ; 30 y 77: las otras dos nametables de las 4 pantallas ($2800-$2FFF; sin ellas, un espejo) en el tercer banco de la zona, el de
 ; la PRG-RAM, que estos dos no tienen. En el 13 van ahí los otros 8 KiB de su CHR-RAM. A = ese banco, acarreo = 0 leer de la PPU, 1 escribir.
@@ -1317,8 +1323,12 @@ restaurar:
         jsr     chr_extra
 :       jsr     hay_chr_ram
         bne     @chr_rom
-        lda     area_rest
-        clc
+        jsr     prestada                ; (la prestada, siempre la de este juego: la zona A)
+        beq     :+
+        lda     #B_A
+        bne     :++
+:       lda     area_rest
+:       clc
         adc     #1
         banco_a
         lda     #$00
@@ -1591,4 +1601,4 @@ tema:       .res 4              ; fondo, texto, fila elegida, línea de informac
 espera:     .res 1              ; soltar: fotogramas que quedan
 e_modo:     .res 1              ; ss_prog.s: 0 los previos, 1 la salida
 ss_especial: .res 1             ; lo especial del mapper (ss_mapas.py)
-        .export obj, r_reg, pon_mapa, m_i, m_pad, m_nuevo, e_lo, e_hi, e_modo, ss_especial
+        .export prestada, obj, r_reg, pon_mapa, m_i, m_pad, m_nuevo, e_lo, e_hi, e_modo, ss_especial

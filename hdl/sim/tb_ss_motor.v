@@ -184,7 +184,7 @@ module tb_ss_motor;
         leer_esperar(16'h4202, 8'h43, "OS: M4K $4202");
         leer_esperar(16'h43BF, 8'h5C, "OS: M4K $43BF");
         leer_esperar(16'h43E7, 8'hA5, "OS: firma del motor $43E7");
-        leer_esperar(16'h43E6, 8'h06, "OS: versión del motor (6)");
+        leer_esperar(16'h43E6, 8'h07, "OS: versión del motor (7)");
         // en el modo OS no hay gancho
         cpu_read(16'hFFFA);
         check(last_cpu_d === 8'hzz, "OS: $FFFA sin gancho");

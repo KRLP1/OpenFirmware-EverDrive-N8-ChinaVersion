@@ -93,9 +93,7 @@ ss_preparar:
         cmp     #77
         bne     @no
 :
-        lda     l_chr8                  ; CHR de 512 KiB: no (pisaría el banco 127, la fuente del menú dentro del juego)
-        cmp     #64
-        bcs     @no
+                                        ; (con 512 KiB de CHR-ROM, lo más que carga lanzar.s, la fuente va en su CHR: ss_res.s, prestada)
         lda     ss_num
         ldx     #SS_TODOS_N             ; (1..N: son más de 128)
 @m:     cmp     ss_admitidos - 1,x
@@ -103,9 +101,11 @@ ss_preparar:
         dex
         bne     @m
         rts
-@si:    cmp     #5                      ; el MMC5 con CHR-RAM (ningún juego comercial): no, ese sitio de la ranura es de su banco 4
-        bne     :+
+@si:    cmp     #5                      ; el MMC5 con CHR-RAM (ningún juego comercial): no, ese sitio de la ranura es de su banco 4;
+        bne     :+                      ; ni con 512 KiB de CHR-ROM (Metal Slader Glory), por lo mismo
         lda     l_chr8
+        beq     @no
+        cmp     #64
         beq     @no
 :       cmp     #176                    ; el 176 y el 268 (62), con más de 8 KiB de CHR-RAM o sin declararla: no (el bloque guarda 8)
         beq     :+
