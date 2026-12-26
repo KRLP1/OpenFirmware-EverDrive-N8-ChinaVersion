@@ -141,6 +141,7 @@ module tb_ss_motor;
             ext_on = 1'b0;
         end
     endtask
+    reg con_mando2 = 1'b1;
     task juego_n(input [7:0] pad, input integer n);    // strobe y n lecturas
         integer k;
         begin
@@ -151,7 +152,11 @@ module tb_ss_motor;
         end
     endtask
     task juego_corta(input [7:0] pad);                 // como Egger Land: 4 y las direcciones hasta la primera pulsada
-        juego_n(pad, pad[3] ? 5 : pad[2] ? 6 : pad[1] ? 7 : 8);
+        integer k;
+        begin
+            juego_n(pad, pad[3] ? 5 : pad[2] ? 6 : pad[1] ? 7 : 8);
+            if (con_mando2) for (k = 0; k < 8; k = k + 1) cpu_read(16'h4017);   // y las 8 del mando 2, con el mismo strobe
+        end
     endtask
     // Fotogramas de Egger Land con la combinación: dispara una vez, con su acción, y mantenerla no repite.
     task corta_accion(input [7:0] pad, input [7:0] esperada);
@@ -667,10 +672,12 @@ module tb_ss_motor;
         // ---- issue 43, Egger Land (FDS): lee las direcciones solo hasta la primera pulsada (5-8 lecturas)
         cpu_write(16'h43F9, 8'h14); cpu_write(16'h43FA, 8'h18); cpu_write(16'h43FB, 8'h28);
         arrancar(8'd0, 8'h00, 8'h01);
-        for (i = 0; i < 3; i = i + 1) begin
+        for (i = 0; i < 6; i = i + 1) begin
+            con_mando2 = i < 3;
             juego_corta(8'h00); calma(256);
-            corta_accion(i == 0 ? 8'h14 : i == 1 ? 8'h18 : 8'h28, i + 1);
+            corta_accion(i % 3 == 0 ? 8'h14 : i % 3 == 1 ? 8'h18 : 8'h28, i % 3 + 1);
         end
+        con_mando2 = 1'b1;
         // las cuatro direcciones, y una combinación de la que sí lee las 8 (Derecha es la octava)
         cpu_write(16'h43F9, 8'h12); cpu_write(16'h43FA, 8'h11);           // (con el juego en marcha no se escriben)
         back_to_menu;

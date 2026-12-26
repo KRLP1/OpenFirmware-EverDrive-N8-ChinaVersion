@@ -146,7 +146,8 @@ module ss_motor (
     wire bit_mando = cpu_d[0] | cpu_d[1];
     wire [7:0] pad_juego = {sh[6:0], bit_mando};
     // la lectura cortada en una dirección pulsada: las 5-7 leídas, a la izquierda, y el resto a 0
-    wire       corta     = pend && n16[2] && n16[1:0] != 2'd0 && sh[0];
+    // (sin mirar pend: Egger Land lee después las 8 de $4017, que lo borran; el strobe pone n16 a 0, así que no se repite)
+    wire       corta     = !n16[3] && n16[2] && n16[1:0] != 2'd0 && sh[0];
     wire [7:0] pad_corto = n16[1:0] == 2'd1 ? {sh[4:0], 3'd0} : n16[1:0] == 2'd2 ? {sh[5:0], 2'd0} : {sh[6:0], 1'b0};
     wire [7:0] pad_nuevo = a_4016 && wr ? pad_corto : pad_juego;    // el strobe cierra la cortada; si no, la octava
     // el byte del mando de 8 lecturas: la acción (dispara el segundo seguido igual; mantenerlo no repite)

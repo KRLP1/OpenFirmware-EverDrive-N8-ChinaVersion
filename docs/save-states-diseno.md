@@ -1490,7 +1490,8 @@ De los 83 archivos locales con 512 KiB de CHR:
 - **Pruebas en el PC.** `probar_ss.py`, apartado 10m, con el mapper 5 (con el banco alto puesto a propósito, 6 comprobaciones en rojo), y la CHR prestada
   del mapper 5 en `tb_ss_mapas`.
 - **En la Famicom (26-12-2026, OS 1.3.0.7), bien.** Guardar y cargar dos veces en el título y en una escena ilustrada; el menú dentro del juego se
-  lee y la imagen vuelve limpia; el estado se carga también después de volver al OS y lanzarlo otra vez. Street Fighter II Nostalgic, sin probar.
+  lee y la imagen vuelve limpia; el estado se carga también después de volver al OS y lanzarlo otra vez. Street Fighter II Nostalgic, bien
+  en pleno combate (guardar, cargar dos veces y el menú).
 
 ### Egger Land (FDS): las teclas no hacían nada (issue 43)
 - **Causa.** Jugando (rutina en `$DECA`, dentro del NMI) el juego lee A, B, Select y Start y después las direcciones solo hasta la primera
@@ -1500,8 +1501,13 @@ De los 83 archivos locales con 512 KiB de CHR:
 - **Arreglo** (`ss_motor.v`). Si al llegar el strobe siguiente la lectura se quedó en 5-7 y la última dio 1, las que faltan cuentan como sin
   pulsar y se compara igual: hace falta la misma dos veces seguidas y mantenerla no repite. Las lecturas que se quedan en la cuarta (Metroid) o
   que acaban en 0 siguen sin contar: no se sabe qué hay detrás. El OS no cambia y la versión del motor tampoco (7).
-- **Prueba.** `tb_ss_motor` imita la lectura del juego con las cinco combinaciones posibles (con el motor anterior, 4 en rojo). En la consola, pendiente.
-- El motor va en todos los RBF de juegos: recompilados los 12 (holgura mínima 0,215 ns en los ocho que lo llevan); `make -C hdl sim` entera, sin fallos.
+- **Primer intento, fallido en la Famicom** (`f6a1fc6`): guardaba en la portada pero no en la partida. Después de la lectura cortada del mando 1 el
+  juego lee las 8 de `$4017`, que borran `pend`, y el arreglo exigía `pend`; la prueba no leía el mando 2. Ahora solo cuentan `n16` y el último bit.
+- **Prueba.** `tb_ss_motor` imita la lectura del juego, con y sin el mando 2, con las cinco combinaciones posibles (con el primer intento, 4 en rojo).
+  Además, la traza de `$4016`/`$4017` y del NMI grabada en Mesen2 en la partida, pasada por el motor: dispara guardar, cargar y menú, una vez cada uno;
+  con el primer intento, ninguno, como en la consola.
+- En la partida, Start es la pausa: Abajo+Start y Arriba+Start también la ponen o la quitan.
+- El motor va en todos los RBF de juegos: recompilados los 12.
 
 ### Pruebas en consola
 **Famicom (26-12-2026, OS 1.3.0.5).** Guardar y cargar dos veces, bien: Fighting Hero III (112), Street Fighter Zero 2 '97 (121), Janggun-ui
