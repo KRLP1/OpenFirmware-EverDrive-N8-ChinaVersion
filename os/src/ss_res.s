@@ -412,11 +412,10 @@ capturar:
         sta     EXB+$300,x
         inx
         bne     @ex
-        lda     r_reg+9
-        cmp     #5
+        jsr     con_b_alto
         bne     @sin_ex
         lda     #B_A + 1                ; y en el MMC5 el banco alto de la PRG-RAM (el segundo chip de las ETROM: Uncharted Waters) al sitio de
-        sta     cp_db                   ; la CHR-RAM, que con el MMC5 no hay (ss.s)
+        sta     cp_db                   ; la CHR-RAM, que con el MMC5 no hay (ss.s; con 512 KiB de CHR-ROM va ahí la prestada)
         lda     #$60
         sta     cp_dp
         lda     #<(SS_COPIA + $23)      ; $5113
@@ -502,6 +501,18 @@ copiar_zona:
         bne     @b
         rts
 
+; Z = 1: MMC5 con su banco alto en el bloque. Con 512 KiB de CHR-ROM no: ese sitio es de la CHR prestada. El único juego comercial así, Metal
+; Slader Glory, solo tiene los 8 KiB del banco 0 (medido en Mesen2: nunca pone RAM en $8000-$DFFF y $5113 es siempre $80).
+con_b_alto:
+        lda     r_reg+12
+        cmp     #64
+        beq     @no
+        lda     r_reg+9
+        cmp     #5
+        rts
+@no:    lsr                             ; (64 / 2: Z = 0)
+        rts
+
 ; MMC5: el banco alto (4-7) de la PRG-RAM que el juego tiene puesto, según $5113-$5116 (en pp: la copia del espía o la del
 ; bloque). En las placas ETROM es el segundo chip, de 8 KiB, repetido del 4 al 7: Uncharted Waters usa el 5. Si no hay, el 4.
 banco_alto:
@@ -563,8 +574,7 @@ cargar:
         lda     #0
         jsr     leer_bancos
         bcs     @err
-        lda     r_reg+9                 ; MMC5: la zona B (bancos 5-7) es también el segundo chip del juego: se restaura desde la A
-        cmp     #5
+        jsr     con_b_alto              ; MMC5: la zona B (bancos 5-7) es también el segundo chip del juego: se restaura desde la A
         bne     @cargado
         lda     #B_B
         ldx     #B_A
@@ -1379,8 +1389,7 @@ restaurar:
         ldy     #32
         jsr     vram_escribir
 @chr_rom:
-        lda     r_reg+9                 ; MMC5: area + 1 -> el banco alto de la PRG-RAM (siempre: cargar lo ha podido pisar)
-        cmp     #5
+        jsr     con_b_alto              ; MMC5: area + 1 -> el banco alto de la PRG-RAM (siempre: cargar lo ha podido pisar)
         bne     @sin_b4
         lda     area_rest
         banco_a

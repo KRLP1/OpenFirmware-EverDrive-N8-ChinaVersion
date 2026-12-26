@@ -342,8 +342,8 @@ module tb_ss_mapas;
         salida;
         back_to_menu;
         // ================================================= motor v7: la CHR prestada (juegos con 512 KiB de CHR-ROM), $43F7 bit 3
-        for (c73 = 0; c73 < 4; c73 = c73 + 1) begin
-            m5e = c73 == 0 ? 8'd4 : c73 == 1 ? 8'd187 : c73 == 2 ? 8'd23 : 8'd112;
+        for (c73 = 0; c73 < 5; c73 = c73 + 1) begin
+            m5e = c73 == 0 ? 8'd4 : c73 == 1 ? 8'd187 : c73 == 2 ? 8'd23 : c73 == 3 ? 8'd112 : 8'd5;
             arrancar1(m5e);
             gancho;
             cpu_write(16'h43F7, 8'h08);                              // (fuera del modo SS no hace nada)

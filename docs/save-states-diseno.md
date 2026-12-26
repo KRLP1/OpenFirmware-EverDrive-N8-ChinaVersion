@@ -888,7 +888,7 @@ licenciados son registros solo de escritura, como los de la fase 3: serían una 
   con lo último grabado. Son hasta 448 KiB.
 - La fase de las ondas, las envolventes a medias y la longitud exacta de una nota del MMC5: una nota puede volver a atacar.
 - Una IRQ ya pendiente al guardar. La línea del MMC5 se rehace sola en cada fotograma.
-- MMC5 con CHR de 512 KiB (Metal Slader Glory): excluidos como hasta ahora, porque el menú usa el último banco. (Con el motor v7 también: ver el final.)
+- MMC5 con CHR de 512 KiB (Metal Slader Glory): excluidos como hasta ahora, porque el menú usa el último banco. (Desde el 26-12 sí los tienen: ver el final.)
 - Si la SD falla justo en la segunda lectura de los 24 KiB, la RAM queda a medias y hay que reiniciar el juego.
 
 ### 7. Pruebas
@@ -1444,7 +1444,7 @@ Decisión del usuario: solo los que no han dado ningún error. Se toma como crit
   colgarse. Siguen bien Super Mario Bros., Mega Man 2, Contra, Gradius, SMB3, Battletoads-Double Dragon, Castlevania III, Just Breed, Megami
   Tensei II, Akumajou Densetsu, Gimmick!, Lagrange Point y SMB2 de FDS; el NSF suena con 107, 108 y 109. En la NES aún no ha corrido.
 
-## Motor v7: juegos con 512 KiB de CHR-ROM (26-12-2026, bien en el PC; sin probar en consola)
+## Motor v7: juegos con 512 KiB de CHR-ROM (26-12-2026, bien en el PC y en la Famicom; falta la NES)
 Ocupan toda la SRAM CHR, también el banco 127, donde el OS deja la fuente del menú y de los mensajes. Hasta ahora se lanzaban sin save states.
 La solución es prestar a la fuente los primeros 8 KiB de su CHR y reponerlos al salir. El motor pasa a la **versión 7**: el OS y los RBF 100-106 y
 254 van juntos (con unos RBF anteriores, este OS lanza los juegos sin save states).
@@ -1468,7 +1468,7 @@ La solución es prestar a la fuente los primeros 8 KiB de su CHR y reponerlos al
 De los 83 archivos locales con 512 KiB de CHR:
 - 18 pasan a tener save states: mappers 23, 45, 112, 115, 116, 121, 156, 176, 187, 215 y 268.
 - 16 son de mappers en `EN_ESPERA` (12, 134, 197, 234 y 246): los tendrán cuando se compruebe su mapper en consola.
-- 3 del MMC5 (Metal Slader Glory y Street Fighter II Nostalgic) siguen sin ellos: en ese sitio de la zona A va el banco alto de su PRG-RAM.
+- 3 del MMC5 (Metal Slader Glory y Street Fighter II Nostalgic): ver el apartado siguiente.
 - 19 son de la tanda 6c, 24 de mappers que el firmware no tiene y 3 de Action 52 (228), que no se cargan por su PRG de 1,5 MB, no por la CHR.
 
 ### Pruebas en el PC
@@ -1479,8 +1479,22 @@ De los 83 archivos locales con 512 KiB de CHR:
 - Quartus: 100-106 y 254 compilados (58-85 % de la FPGA), holgura mínima 0,215 ns, ninguna negativa. 107-109 y 255, sin recompilar: hay que
   hacerlo para la release.
 
+### MMC5 con 512 KiB de CHR-ROM: Metal Slader Glory
+- **Por qué se excluía.** En el MMC5 el segundo banco de la zona A es del banco alto (4-7) de la PRG-RAM, el segundo chip de las ETROM; con
+  512 KiB de CHR-ROM ahí van los 8 KiB de la CHR prestada.
+- **Qué usa el juego.** Medido en Mesen2 (dos partidas de 11 000 fotogramas con botones al azar): `$5113` es siempre `$80` (banco 0) y
+  `$5114`-`$5116` seleccionan siempre ROM. No toca los bancos 4-7. Street Fighter II Nostalgic (9000 fotogramas) no pone RAM en ningún sitio.
+- **Cambio** (solo el OS; los RBF no cambian). `con_b_alto` (`ss_res.s`): con 512 KiB de CHR-ROM no se guarda ni se repone el banco alto, y
+  el sitio es de la CHR prestada, como en los demás mappers. Los bancos 0-3 y la ExRAM se siguen guardando.
+- **Límite.** Una ROM casera de MMC5 con 512 KiB de CHR-ROM que use los bancos 4-7 de la PRG-RAM no los recuperaría al cargar.
+- **Pruebas en el PC.** `probar_ss.py`, apartado 10m, con el mapper 5 (con el banco alto puesto a propósito, 6 comprobaciones en rojo), y la CHR prestada
+  del mapper 5 en `tb_ss_mapas`. Sin probar en consola: hace falta copiar el OS nuevo a la SD.
+
 ### Pruebas en consola
-Pendientes en las dos. Lo que el PC no enseña: que la PPU escriba bien la CHR de estos juegos en el modo SS (es el mismo camino que la CHR-RAM, ya
+**Famicom (26-12-2026, OS 1.3.0.5).** Guardar y cargar dos veces, bien: Fighting Hero III (112), Street Fighter Zero 2 '97 (121), Janggun-ui
+Adeul (156), The King of Fighters '96 (187) y los dos del 215. El RESET corto con el menú abierto, sin comprobar en estos juegos.
+
+**NES.** Pendiente. Lo que el PC no enseña: que la PPU escriba bien la CHR de estos juegos en el modo SS (es el mismo camino que la CHR-RAM, ya
 probado) y el RESET corto con el menú abierto. Si la
 FPGA no llegara a ver un RESET muy corto (en la NES M2 llega a pararse menos de 0,16 ms), el modo SS seguiría puesto y la CPU arrancaría en el mapa
 del OS, no en el del juego: tampoco ahí correría con los gráficos cambiados.

@@ -909,11 +909,13 @@ for k, (n, si, _) in casosK.items():
 
 # ================================================================== 10m. juegos con 512 KiB de CHR-ROM: la fuente, prestada en sus primeros 8 KiB
 # Ocupan el banco 127, el de la fuente del menú. El OS captura los primeros 8 KiB de su CHR, pone ahí la fuente con el bit 3 de $43F7 (la
-# FPGA deja escribir la CHR-ROM y un RESET va al menú del OS) y los repone antes de volver. Con el MMC5, sin save states: ese sitio de
-# la zona A es de su PRG-RAM. En el 176 y el 268, por su banco de CHR-RAM, la zona que se ve es otra (0x40000 el 176).
+# FPGA deja escribir la CHR-ROM y un RESET va al menú del OS) y los repone antes de volver. Con el MMC5 (Metal Slader Glory), ese sitio de
+# la zona A deja de ser del banco alto de su PRG-RAM. En el 176 y el 268, por su banco de CHR-RAM, la zona que se ve es otra (0x40000 el 176).
 FUENTE = (pathlib.Path(a.os).parent / 'fuente.glf').read_bytes()
 def rom_512(n):
     r = bytearray(rom_cab(n, 64))
+    if n == 5:                                  # (rom_sin_prgram le pone ya 8 KiB de CHR)
+        del r[-0x82000:-0x80000]
     if n > 255 or n == 176:
         r[11] = 0
     return bytes(r)
@@ -925,9 +927,6 @@ for n in [x for x in (23, 45, 187, 268, 176, 5) if x in EN_OS][k_::n_]:
     nom = f'G{n}'
     m, _ = arrancar(imagen(f'ss10m{n}.img', {f'{nom}.NES': rom_512(n)}, states=True))
     ok = lanzar(m, nom)
-    if n == 5:
-        comprobar(ok and m.mapper == 5 and not m.fpga.get(144, 0) & 1, f'{nom}.NES (512 KiB de CHR-ROM): lanzado, sin save states')
-        continue
     comprobar(ok and m.mapper == n & 0xFF and m.fpga.get(144, 0) & 1, f'{nom}.NES (512 KiB de CHR-ROM): lanzado con los save states')
     z = m._chr_dir(0)
     m.correr(3000)
@@ -954,6 +953,8 @@ for n in [x for x in (23, 45, 187, 268, 176, 5) if x in EN_OS][k_::n_]:
     fotogramas(m, 3, 0x18)
     comprobar(espera(m, 'Nada en la ranura 1') and vuelta(m), f'{nom}.NES: cargar sin nada guardado: el mensaje se lee y la CHR vuelve')
     fotogramas(m, 3)
+    if n == 5:
+        m.prgram[:0x2000] = partida = random.Random('ss10m').randbytes(0x2000)
     fotogramas(m, 3, 0x14)
     comprobar(espera(m, 'Guardado en la ranura 1') and vuelta(m), f'{nom}.NES: guardar: el mensaje se lee y la CHR vuelve')
     g = m.ram[0x12]
@@ -977,9 +978,13 @@ for n in [x for x in (23, 45, 187, 268, 176, 5) if x in EN_OS][k_::n_]:
     lba = int.from_bytes(ss_reg(m)[5:9], 'little')
     m.sd.img[lba * 512 + 0x2000:lba * 512 + 0x4000] = bytes(0x2000)
     m.prgram[0x10170] = 0
+    if n == 5:
+        m.prgram[:0x2000] = bytes(0x2000)
     fotogramas(m, 9)
     fotogramas(m, 3, 0x18)
     comprobar(espera(m, 'Cargada la ranura 1') and vuelta(m) and m.ram[0x12] == g, f'{nom}.NES: cargar: el estado vuelve, y la CHR es la del juego ({m.ram[0x12]:02X} {g:02X})')
+    if n == 5:
+        comprobar(bytes(m.prgram[:0x2000]) == partida, f'{nom}.NES: cargar: y los 8 KiB de su PRG-RAM')
     comprobar(not mal and m.chr_perdidas == 0, f'{nom}.NES: con la fuente puesta, siempre el bit 3 ({[hex(x) for x in mal[:3]]}, {m.chr_perdidas})')
     # al menú del OS con la fuente puesta: al volver a lanzarlo, la CHR se carga entera
     fotogramas(m, 3)

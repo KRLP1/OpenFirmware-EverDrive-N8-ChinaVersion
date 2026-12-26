@@ -102,11 +102,9 @@ ss_preparar:
         dex
         bne     @m
         rts
-@si:    cmp     #5                      ; el MMC5 con CHR-RAM (ningún juego comercial): no, ese sitio de la ranura es de su banco 4;
-        bne     :+                      ; ni con 512 KiB de CHR-ROM (Metal Slader Glory), por lo mismo
+@si:    cmp     #5                      ; el MMC5 con CHR-RAM (ningún juego comercial): no, ese sitio de la ranura es de su banco 4
+        bne     :+                      ; (con 512 KiB de CHR-ROM, Metal Slader Glory, es de la CHR prestada: ss_res.s, con_b_alto)
         lda     l_chr8
-        beq     @no
-        cmp     #64
         beq     @no
 :       cmp     #176                    ; el 176 y el 268 (62), con más de 8 KiB de CHR-RAM o sin declararla: no (el bloque guarda 8)
         beq     :+
