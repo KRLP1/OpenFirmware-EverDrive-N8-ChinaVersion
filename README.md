@@ -368,6 +368,7 @@ ones; 8-letter codes patch every 8 KiB page where the compare byte matches. Deta
 | **Last game after RESET** | Yes / No | When a game goes back to the menu with RESET, the menu opens its folder with the cursor on it. With No, it opens the root (the battery save is written anyway) |
 | **Game Genie cheats** | Yes / No | **No by default.** With Yes, Start on a game with a file in `EDFC/GG` opens its cheats screen and the active cheats are applied when launching (see [Game Genie cheats](#game-genie-cheats)) |
 | **RESET restarts game** | Yes / No | **No by default** (any RESET goes back to the menu). With Yes, a short RESET restarts the game like the original cartridge; **hold RESET 3 s**, or press it three times in a row, to go back to the menu (the Lava RGB kit's controller reset does the latter). NSF files always go back to the menu |
+| **Save states** | page: On / Off, buttons for save, load and menu, messages On / Off | **Off by default.** Press A to open the page and turn them on. With messages off, the game goes on without the "Saved" / "Loaded" notice; errors are always shown |
 | **Expansion audio volume** | page: FDS, VRC6, VRC7, 5B, N163, MMC5, each −4 … 0 … +4 | Cartridge sound volume against the console's, **per chip**. 0 = calibrated (games without a chip are unchanged). Only heard on a Famicom or a modded NES |
 | **Controls** | | Button summary |
 | **About** | | Version, developer, licence and links |
@@ -864,6 +865,7 @@ o en `$C000-$FFFF` si es mayor; los de 8 letras parchean cada página de 8 KiB d
 | **Último juego tras RESET** | Sí / No | Al volver de un juego con RESET, el menú abre su carpeta con el cursor sobre él. Con No, abre la raíz (la partida se guarda igual) |
 | **Trucos Game Genie** | Sí / No | **De fábrica, No.** Con Sí, Start sobre un juego con archivo en `EDFC/GG` abre su pantalla de trucos y los trucos activados se aplican al lanzar (ver [Trucos Game Genie](#trucos-game-genie)) |
 | **RESET reinicia el juego** | Sí / No | **De fábrica, No** (cualquier RESET vuelve al menú). Con Sí, un RESET corto reinicia el juego como el cartucho original; para volver al menú, **mantén RESET 3 s** o púlsalo tres veces seguidas (es lo que hace el reset por mando del kit Lava RGB). Los NSF siempre vuelven al menú |
+| **Save states** | página: Activado / Desactivado, botones de guardar, cargar y menú, mensaje Activado / Desactivado | **De fábrica, desactivado.** Pulsa A para abrir la página y activarlos. Con el mensaje desactivado, el juego sigue sin el aviso de «Guardado» o «Cargada»; los errores salen siempre |
 | **Volumen expansión de audio** | página: FDS, VRC6, VRC7, 5B, N163, MMC5, cada uno −4 … 0 … +4 | Volumen del sonido del cartucho frente al de la consola, **por chip**. 0 = calibrado (los juegos sin chip no cambian). Solo se oye en la Famicom o en una NES modificada |
 | **Controles** | | Resumen de los botones |
 | **Acerca de** | | Versión, desarrollador, licencia y enlaces |

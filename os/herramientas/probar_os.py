@@ -1381,10 +1381,19 @@ def rst_fila(v, idioma='es'):
     return RST_ETQ[idioma].ljust(22) + sino(v, idioma)
 # «Save states» (save states, ss.s): también con sus textos en el overlay de opciones
 SS_ETQ = 'Save states'
-SS_DESC = {'en': 'Press A: choose buttons', 'es': 'Pulsa A: elegir botones', 'pt': 'Aperte A: escolher teclas'}
-SS_DESC.update(de='A drücken: Tasten wählen', fr='A : choisir les boutons', pl='Naciśnij A: wybór klawiszy')
-def ss_fila(v, idioma='es'):
-    return SS_ETQ.ljust(22) + sino(v, idioma)
+SS_DESC = {'en': 'Press A: turn on, buttons', 'es': 'Pulsa A: activar y botones', 'pt': 'Aperte A: ativar e teclas'}
+SS_DESC.update(de='A: einschalten und Tasten', fr='A : activer et boutons', pl='A: włącz i wybierz klawisze')
+SS_ESTADO = {'en': ('Off', 'On'), 'es': ('Desactivado', 'Activado'), 'pt': ('Desativado', 'Ativado'), 'de': ('Aus', 'An'),
+             'fr': ('Désactivé', 'Activé'), 'pl': ('Wyłączone', 'Włączone')}
+SS_MSJ = {'en': ('Messages', 'Messages: on save and load'), 'es': ('Mensaje', 'Mensaje: al guardar y cargar'),
+          'pt': ('Aviso', 'Aviso: ao salvar e carregar'), 'de': ('Meldung', 'Meldung: beim Sichern, Laden'),
+          'fr': ('Message', 'Message : sauver et charger'), 'pl': ('Komunikaty', 'Komunikaty: zapis, wczytanie')}
+def ss_msj_fila(v, idioma='es'):
+    """La última fila de la página de save states: los mensajes al guardar y cargar."""
+    return SS_MSJ[idioma][0].ljust(13) + valor_opc(SS_ESTADO[idioma][v])
+def ss_estado_fila(v, idioma='es'):
+    """La primera fila de la página de save states."""
+    return SS_ETQ.ljust(13) + valor_opc(SS_ESTADO[idioma][v])
 # descripción de cada opción: el texto de la fila 25 (None = vacía); la 24 ya es Acerca de
 DESC_OPC = {'idioma': None, 'diag': 'o_dn', 'colores': None, 'ultimo': 'o_un', 'ultimo_reset': 'o_urn', 'gg': 'o_ggn', 'reset': 'RST',
             'ss': 'SS', 'volumen': 'o_vd1', 'controles': 'o_pag', 'acerca': 'o_pag'}
@@ -1728,7 +1737,7 @@ v = Vigilante(m)
 pan = m.pantalla()
 volcados_b3.append(('pantalla de opciones (de fábrica)', pan))
 comprobar([fila_texto(pan, r) for r in (FILA_TIT_OPC,) + tuple(FILA_OPC[o] for o in ORDEN_OPC)] ==
-          [tx('o_tit'), tx('o_idi'), tx('o_dia'), tx('o_col'), tx('o_ule'), tx('o_ulr'), gg_fila(0), rst_fila(0), ss_fila(0), tx('o_vol'),
+          [tx('o_tit'), tx('o_idi'), tx('o_dia'), tx('o_col'), tx('o_ule'), tx('o_ulr'), gg_fila(0), rst_fila(0), SS_ETQ, tx('o_vol'),
            tx('o_ctl'), tx('o_acd')]
           and fila_texto(pan, VALOR_OPC['idioma']) == idi_txt(1) and fila_texto(pan, VALOR_OPC['colores']) == tema_txt(0)
           and fila_texto(pan, VALOR_OPC['ultimo']) == sino(1) and fila_texto(pan, VALOR_OPC['ultimo_reset']) == sino(1)
@@ -2449,7 +2458,7 @@ for n, idioma in enumerate(IDIOMAS):
     volcados_idioma.append((f'pantalla de opciones, {idioma}', pan))
     esperado = {3: tx('o_tit', idioma), 5: tx('o_idi', idioma), 6: idi_txt(n), 8: tx('o_dia', idioma), 9: sino(0, idioma),
                 11: tx('o_col', idioma), 12: tema_txt(0, idioma), 14: tx('o_ule', idioma), 15: sino(1, idioma),
-                17: tx('o_ulr', idioma), 18: sino(1, idioma), 19: gg_fila(0, idioma), 20: rst_fila(0, idioma), 21: ss_fila(0, idioma),
+                17: tx('o_ulr', idioma), 18: sino(1, idioma), 19: gg_fila(0, idioma), 20: rst_fila(0, idioma), 21: SS_ETQ,
                 22: tx('o_vol', idioma),
                 23: tx('o_ctl', idioma), 24: tx('o_acd', idioma),
                 26: tx('o_a1', idioma), 27: tx('o_a2', idioma)}
@@ -3480,6 +3489,9 @@ SS_OFF = {'en': 'Off', 'es': 'Desactivada', 'pt': 'Desativada'}
 SS_OFF.update(de='Aus', fr='Désactivé', pl='Wyłączone')
 SS_FABRICA = [0, 1, 5]
 FILA_SSP = [7, 9, 11]
+FILA_SSE = 5                                              # activado o desactivado: la primera fila de la página
+FILA_SSM = 13                                             # los mensajes: la última
+FILAS_P = [FILA_SSE] + FILA_SSP + [FILA_SSM]
 def combo_txt(i, idioma='es'):
     if i == SS_NINGUNA:
         return SS_OFF[idioma]
@@ -3488,8 +3500,10 @@ def combo_txt(i, idioma='es'):
     return SS_DIRS[idioma][i & 3] + ('+Start' if i < 4 else '+Select')
 def ssp_fila(k, i, idioma='es'):
     return SS_FILAS[idioma][k].ljust(9) + valor_opc(combo_txt(i, idioma))
-def ssp_ok(pan, sk, idioma='es'):
-    return (fila_texto(pan, FILA_TIT_OPC) == SS_ETQ and all(fila_texto(pan, FILA_SSP[k]) == ssp_fila(k, sk[k], idioma) for k in range(3))
+def ssp_ok(pan, sk, idioma='es', activo=None, msj=1):
+    est = [ss_estado_fila(v_, idioma) for v_ in ((0, 1) if activo is None else (activo,))]
+    return (fila_texto(pan, FILA_TIT_OPC) == SS_ETQ and fila_texto(pan, FILA_SSE) in est
+            and fila_texto(pan, FILA_SSM) == ss_msj_fila(msj, idioma) and fila_texto(pan, 20) == SS_MSJ[idioma][1] and all(fila_texto(pan, FILA_SSP[k]) == ssp_fila(k, sk[k], idioma) for k in range(3))
             and fila_texto(pan, 21) == SS_NOTA[idioma][0] and fila_texto(pan, 22) == SS_NOTA[idioma][1]
             and fila_texto(pan, 26) == tx('o_a1', idioma) and fila_texto(pan, 27) == tx('o_a2', idioma))
 def ss_teclas_guardadas(m):
@@ -3518,34 +3532,48 @@ for j in range(SS_COMBOS):                               # (la tabla de nombres 
 m = opc_abre()
 baja(m, 7)
 pan = m.pantalla()
-comprobar(m.rojas() == ROJO_OPC['ss'] and fila_texto(pan, 21) == ss_fila(0) and desc_ok(pan, 'ss'),
-          f'save states: elegida (en rojo, No de fábrica) con su nota «{fila_texto(pan, 25)}»')
-baja(m, 1, 0x01)
-comprobar(fila_texto(m.pantalla(), 21) == ss_fila(1), 'save states: ▶ pone Sí (◀▶ siguen siendo Sí / No)')
+comprobar(m.rojas() == ROJO_OPC['ss'] and fila_texto(pan, 21) == SS_ETQ and desc_ok(pan, 'ss'),
+          f'save states: elegida (en rojo, sin valor en la fila) con su nota «{fila_texto(pan, 25)}»')
+baja(m, 1, 0x02)
+comprobar(m.pantalla() == pan and m.rojas() == ROJO_OPC['ss'], 'save states: ◀ en Opciones no cambia nada')
+toca(m, 0x01)
+m.correr(300_000, nmi_cada=9000)
+comprobar(ssp_ok(m.pantalla(), SS_FABRICA, activo=0) and m.rojas() == {FILA_SSE}, 'save states: ▶ también abre la página, y no los activa')
+pulsa(m, 0x40, 300_000)
 v = Vigilante(m)
 toca(m, 0x80)
 m.correr(300_000, nmi_cada=9000)
 pan = m.pantalla()
-comprobar(ssp_ok(pan, SS_FABRICA) and m.rojas() == {FILA_SSP[0]} and 'Opciones' not in pan and m.ppu_mask & 0x08,
-          f'A sobre Save states: la página con Guardar «{fila_texto(pan, 7)}», Cargar «{fila_texto(pan, 9)}» y Menú «{fila_texto(pan, 11)}» de fábrica, nota y ayudas; la primera en rojo')
+comprobar(ssp_ok(pan, SS_FABRICA, activo=0) and m.rojas() == {FILA_SSE} and 'Opciones' not in pan and m.ppu_mask & 0x08,
+          f'A sobre Save states: la página con «{fila_texto(pan, FILA_SSE)}» (de fábrica), Guardar «{fila_texto(pan, 7)}», Cargar «{fila_texto(pan, 9)}» y Menú «{fila_texto(pan, 11)}» de fábrica, nota y ayudas; la primera en rojo')
+est_ = []
+for tecla in (0x02, 0x01, 0x01, 0x02, 0x01):                # ◀ desactiva y ▶ activa, sin dar la vuelta ni tocar las combinaciones
+    baja(m, 1, tecla)
+    est_.append(ssp_ok(m.pantalla(), SS_FABRICA, activo=int(tecla == 0x01)))
+comprobar(all(est_), f'save states: ▶ «{ss_estado_fila(1)}», ◀ «{ss_estado_fila(0)}», y las combinaciones no cambian ({est_})')
+activo = msj = 1
 sk = list(SS_FABRICA)
-fila = 0
+fila = -1                                                   # -1 = la de activado; 0-2, las combinaciones; 3 = los mensajes
 # una secuencia fija (con las vueltas y los saltos) y otra al azar, comparadas con el modelo
 import random
 rnd = random.Random(14)
 secuencia = [(0x01, 0), (0x02, 0), (0x02, 0), (0x02, 0), (0x04, 0), (0x01, 1), (0x01, 1), (0x04, 0), (0x01, 2), (0x08, 0), (0x08, 0),
-             (0x08, 0), (0x02, 0)] + [(rnd.choice([0x01, 0x02, 0x04, 0x08]), 0) for _ in range(14)]
+             (0x08, 0), (0x02, 0), (0x08, 0), (0x02, 0), (0x02, 0), (0x08, 0), (0x02, 0)] + [(rnd.choice([0x01, 0x02, 0x04, 0x08]), 0) for _ in range(14)]
 paso_mal = None
 for n, (tecla, _) in enumerate(secuencia):
     baja(m, 1, tecla)
     if tecla == 0x04:
-        fila = (fila + 1) % 3
+        fila = (fila + 2) % 5 - 1
     elif tecla == 0x08:
-        fila = (fila - 1) % 3
+        fila = fila % 5 - 1
+    elif fila < 0:
+        activo = int(tecla == 0x01)
+    elif fila == 3:
+        msj = int(tecla == 0x01)
     else:
         sk[fila] = ssp_siguiente(sk, fila, 1 if tecla == 0x01 else -1)
     pan = m.pantalla()
-    if not (ssp_ok(pan, sk) and m.rojas() == {FILA_SSP[fila]} and len(set(k_ for k_ in sk if k_ != SS_NINGUNA)) ==
+    if not (ssp_ok(pan, sk, activo=activo, msj=msj) and m.rojas() == {FILAS_P[fila + 1]} and len(set(k_ for k_ in sk if k_ != SS_NINGUNA)) ==
             sum(1 for k_ in sk if k_ != SS_NINGUNA) and sk[2] != SS_NINGUNA and 'Opciones' not in pan):
         paso_mal = (n, hex(tecla), sk, [fila_texto(pan, r) for r in FILA_SSP])
         break
@@ -3558,26 +3586,32 @@ for _ in range(80):                                         # de ▶ en ▶ hast
     if sk == OBJETIVO:
         break
     cand = [k for k in range(3) if sk[k] != OBJETIVO[k] and OBJETIVO[k] not in [sk[j] for j in range(3) if j != k]]
-    k = cand[0] if cand else fila                           # (si el objetivo de todas está ocupado, se mueve la de ahora)
+    k = cand[0] if cand else min(max(fila, 0), 2)                           # (si el objetivo de todas está ocupado, se mueve la de ahora)
     while fila != k:
         baja(m, 1, 0x04)
-        fila = (fila + 1) % 3
+        fila = (fila + 2) % 5 - 1
     baja(m, 1, 0x01)
     sk[k] = ssp_siguiente(sk, k, 1)
+while fila != -1:                                           # y se deja activado y sin mensajes (▲ desde la primera: la última)
+    baja(m, 1, 0x04)
+    fila = (fila + 2) % 5 - 1
+baja(m, 1, 0x01)
+baja(m, 1, 0x08)
+baja(m, 1, 0x02)
 comprobar(sk == OBJETIVO, f'save states: se llega a Select+B, Derecha+Start e Izquierda+Select (guardar, cargar, menú): {sk}')
 pan = m.pantalla()
-comprobar(ssp_ok(pan, sk), f'save states: combinaciones elegidas {sk}')
+comprobar(ssp_ok(pan, sk, activo=1, msj=0), f'save states: activado, sin mensajes y con las combinaciones elegidas {sk}')
 volcados_b3.append(('página de save states', pan))
-# B: vuelve a las opciones con Save states elegida (y Sí); aún sin guardar; B otra vez: guarda
+# B: vuelve a las opciones con Save states elegida; aún sin guardar; B otra vez: guarda
 elegidas = list(sk)
 pulsa(m, 0x40, 300_000)
 pan = m.pantalla()
-comprobar('Opciones' in pan and m.rojas() == ROJO_OPC['ss'] and fila_texto(pan, 21) == ss_fila(1) and desc_ok(pan, 'ss'),
-          'save states: B vuelve a las opciones con Save states elegida y en Sí (sin guardar todavía)')
+comprobar('Opciones' in pan and m.rojas() == ROJO_OPC['ss'] and fila_texto(pan, 21) == SS_ETQ and desc_ok(pan, 'ss'),
+          'save states: B vuelve a las opciones con Save states elegida (sin guardar todavía)')
 comprobar(ss_teclas_guardadas(m) != elegidas, 'y aún no se ha guardado nada en N8OP +19..+22')
 toca(m, 0x80)                                               # A otra vez: la página con lo que se dejó
 m.correr(300_000, nmi_cada=9000)
-comprobar(ssp_ok(m.pantalla(), elegidas), 'save states: entrar otra vez en la página enseña lo elegido')
+comprobar(ssp_ok(m.pantalla(), elegidas, activo=1, msj=0), 'save states: entrar otra vez en la página enseña lo elegido')
 pulsa(m, 0x10, 300_000)                                     # Start también vuelve a las opciones
 comprobar('Opciones' in m.pantalla() and m.rojas() == ROJO_OPC['ss'], 'save states: Start también vuelve a las opciones')
 pulsa(m, 0x40, 400_000)
@@ -3585,12 +3619,13 @@ r = m.prgram[0x10133:0x10137]
 comprobar(list(r[:3]) == elegidas and r[3] == (sum(elegidas) + 0xA5) & 0xFF and ss_teclas_guardadas(m) == elegidas,
           f'save states: B guarda en N8OP +19..+21 los índices {elegidas} y en +22 su suma + $A5 ({list(r)})')
 comprobar(m.prgram[0x10131] == 1 and m.prgram[0x10132] == 0xA6 and opc_bits_guardados(m) == LB,
-          'save states: el Sí en N8OP +17 (+18 = $A6) y las opciones de +6 no cambian')
+          'save states: el activado en N8OP +17 (+18 = $A6) y las opciones de +6 no cambian')
+comprobar(bytes(m.prgram[0x10139:0x1013B]) == b'\x01\xA6', 'save states: sin mensajes, N8OP +25 = 1 y +26 = $A6')
 # al encender con la RAM de antes: la página enseña lo guardado
 m2, _ = encender(bytes(m.sd.img), prgram=bytearray(m.prgram))
 sel_start(m2)
 abre_ssp(m2)
-comprobar(ssp_ok(m2.pantalla(), elegidas), 'save states: tras apagar y encender, la página enseña las tres combinaciones guardadas')
+comprobar(ssp_ok(m2.pantalla(), elegidas, activo=1, msj=0), 'save states: tras apagar y encender, la página enseña «Activado», los mensajes desactivados y las tres combinaciones guardadas')
 # N8OP sin las combinaciones, con la suma mal, con un índice >= 9 o con dos iguales: de fábrica
 def ssp_con(teclas, suma=None):
     ram = bytearray(m.prgram)
@@ -3599,13 +3634,14 @@ def ssp_con(teclas, suma=None):
     mm, _ = encender(bytes(m.sd.img), prgram=ram)
     sel_start(mm)
     abre_ssp(mm)
-    return ssp_ok(mm.pantalla(), SS_FABRICA), ssp_ok(mm.pantalla(), teclas)
+    return ssp_ok(mm.pantalla(), SS_FABRICA, msj=0), ssp_ok(mm.pantalla(), teclas, msj=0)
 ram = bytearray(m.prgram)
 ram[0x10133:0x10137] = bytes(4)
+ram[0x1013A] = 0                                            # (y la suma de los mensajes, mal: activados)
 mm, _ = encender(bytes(m.sd.img), prgram=ram)
 sel_start(mm)
 abre_ssp(mm)
-comprobar(ssp_ok(mm.pantalla(), SS_FABRICA), 'save states: N8OP sin las combinaciones (+19..+22 a cero): las de fábrica (Abajo+Start, Arriba+Start, Arriba+Select)')
+comprobar(ssp_ok(mm.pantalla(), SS_FABRICA), 'save states: N8OP sin las combinaciones (+19..+22 a cero) y con +26 mal: los mensajes activados y las de fábrica (Abajo+Start, Arriba+Start, Arriba+Select)')
 comprobar(ssp_con([4, 2, 7], suma=0)[0], 'save states: suma de +22 mal: las de fábrica')
 comprobar(ssp_con([4, 10, 7])[0], 'save states: un índice igual a 10 (no existe): las de fábrica')
 comprobar(ssp_con([4, 2, 200])[0], 'save states: un índice mayor que 10: las de fábrica')
@@ -3626,14 +3662,22 @@ for n, idioma in enumerate(IDIOMAS):
     mi.correr(PASOS, nmi_cada=9000)
     sel_start(mi)
     baja(mi, 7)
-    comprobar(fila_texto(mi.pantalla(), 21) == ss_fila(0, idioma) and desc_ok(mi.pantalla(), 'ss', idioma),
+    comprobar(fila_texto(mi.pantalla(), 21) == SS_ETQ and desc_ok(mi.pantalla(), 'ss', idioma),
               f'({idioma}) la opción Save states con su nota «{fila_texto(mi.pantalla(), 25)}»')
     vi = Vigilante(mi)
     toca(mi, 0x80)
     mi.correr(300_000, nmi_cada=9000)
     volcados_idioma.append((f'página de save states, {idioma}', mi.pantalla()))
-    comprobar(ssp_ok(mi.pantalla(), SS_FABRICA, idioma) and mi.rojas() == {FILA_SSP[0]},
-              f'({idioma}) página de save states con los textos exactos (filas, combinaciones, nota y ayudas)')
+    ok0 = ssp_ok(mi.pantalla(), SS_FABRICA, idioma, activo=0) and mi.rojas() == {FILA_SSE}
+    baja(mi, 1, 0x01)
+    ok1 = ssp_ok(mi.pantalla(), SS_FABRICA, idioma, activo=1)
+    baja(mi, 1, 0x08)
+    baja(mi, 1, 0x02)
+    ok1 = ok1 and mi.rojas() == {FILA_SSM} and ssp_ok(mi.pantalla(), SS_FABRICA, idioma, activo=1, msj=0)
+    baja(mi, 1, 0x01)
+    baja(mi, 2, 0x04)
+    comprobar(ok0 and ok1 and ssp_ok(mi.pantalla(), SS_FABRICA, idioma, activo=1) and mi.rojas() == {FILA_SSP[0]},
+              f'({idioma}) página de save states con los textos exactos (activado y desactivado, mensajes, filas, combinaciones, nota y ayudas)')
     skl = list(SS_FABRICA)
     todos = []
     for _ in range(SS_COMBOS):                              # la fila Guardar da la vuelta por todas menos las otras dos

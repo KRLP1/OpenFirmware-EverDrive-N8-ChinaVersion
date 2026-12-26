@@ -134,6 +134,7 @@ SS_C_NINGUNA = 9
 SS_C_GUARDAR = 0                ; de fábrica: Abajo+Start
 SS_C_CARGAR  = 1                ;             Arriba+Start
 SS_C_MENU    = 5                ;             Arriba+Select
+OPC_SS_MSJ = $6120 + 25          ; N8OP +25: 1 = sin los mensajes de «Guardado» y «Cargado» en el juego; +26 su suma + $A5
 OPC_SS_TECLAS = $6120 + 19      ; N8OP +19..+22
 .macro ss_combos_tabla
         .byte   $14, $18, $12, $11      ; Abajo, Arriba, Izquierda, Derecha + Start

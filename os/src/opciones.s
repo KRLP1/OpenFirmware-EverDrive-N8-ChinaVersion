@@ -25,9 +25,11 @@
 ; activados (de fábrica 0 = No: con No, gg.s no se carga ni al lanzar ni con Start).
 ;  - Trucos Game Genie: Sí o No (de fábrica, No); el valor va en la misma fila que la etiqueta (columna 23).
 ;  - RESET reinicia el juego: Sí o No (de fábrica, No; opc_rst, N8OP +15 y +16 = suma + $A5); igual que los trucos, en la fila 20.
-;  - Save states: Sí o No (de fábrica, No; opc_ss, N8OP +17 y +18 = suma + $A5); igual, en la fila 21. Con Sí, al lanzar un juego
-;    de un mapper admitido (tools/bios/ss_mapas.py) gg.s encadena ss.s (docs/save-states-diseno.md). A abre la página «Save
-;    states» (como la de Volumen: ▲ ▼ eligen la fila, ◀ ▶ cambian, B o Start vuelven): las combinaciones de botones que guardan,
+;  - Save states (fila 21, sin valor: A o ▶ abren su página, como la de Volumen: ▲ ▼ eligen la fila, ◀ ▶ cambian, B o Start vuelven).
+;    La primera fila es «Activado» o «Desactivado» (de fábrica, desactivado; opc_ss, N8OP +17 y +18 = suma + $A5): activado, al
+;    lanzar un juego de un mapper admitido (tools/bios/ss_mapas.py) gg.s encadena ss.s (docs/save-states-diseno.md). La última, los
+;    mensajes de «Guardado» y «Cargado» en el juego (opc_sm, N8OP +25 = 1 sin ellos y +26 = suma + $A5; los errores salen siempre). Las otras tres,
+;    las combinaciones de botones que guardan,
 ;    cargan y abren el menú dentro del juego (ranuras 1-4). Son índices de la tabla ss_combos_tabla (os.inc, SS_COMBOS = 10); ◀ ▶
 ;    recorren la lista saltándose las que usan las otras dos filas (nunca dos iguales). La última, «Desactivada» (issue #32),
 ;    solo en guardar y cargar, y esas dos sí pueden estar las dos desactivadas: quedan solo el menú. De fábrica: Abajo+Start
@@ -72,8 +74,8 @@ O_VOL    = 8                    ; Volumen (abre la página de volumen),
 O_PAG1   = 9                    ; Controles (9) y Acerca de (10): abren su página
 CHIP0    = OPCIONES             ; los seis chips de la página de volumen: 11-16
 CHIP_FIN = CHIP0 + 6
-SSP0     = CHIP_FIN             ; las tres filas de la página de save states (guardar, cargar, menú): 17-19
-SSP_FIN  = SSP0 + 3
+SSP0     = CHIP_FIN             ; las cinco filas de la página de save states (activado, guardar, cargar, menú, mensajes): 17-21
+SSP_FIN  = SSP0 + 5
 T_PROPIO = $F0                  ; textos que no están en el bloque de idioma (lleno: 127) sino aquí (txt_x): $F0 etiqueta y
                                 ; $F1 descripción de «RESET reinicia el juego»; $F2 y $F3, los de «Save states»
 FILA_ENC = NT + 3 * 32 + 1      ; el título (la cabecera de la lista)
@@ -84,7 +86,8 @@ FILA_UL  = NT + 15 * 32 + 3     ; el último juego al encender: Sí / No
 FILA_UR  = NT + 18 * 32 + 3     ; el último juego tras RESET: Sí / No
 FILA_GG  = NT + 19 * 32 + 23    ; los trucos Game Genie: Sí / No (a la derecha de su etiqueta)
 FILA_RST = NT + 20 * 32 + 23    ; RESET reinicia el juego: Sí / No (igual)
-FILA_SS  = NT + 21 * 32 + 23    ; save states: Sí / No (igual)
+FILA_SSE = NT + 5 * 32 + 2      ; en la página de save states: activado o desactivado
+FILA_SSM = NT + 13 * 32 + 2     ; y los mensajes al guardar y cargar: igual
 OPC_SS   = OPC + 17             ; N8OP +17: save states (0/1) y +18 su suma + $A5
 FILA_D1  = NT + 25 * 32 + 3     ; la descripción de la opción elegida (una línea)
 
@@ -125,6 +128,7 @@ opc_idi_cambio: .res 1          ; 1 = se ha cambiado de idioma: al salir hay que
 opc_k:      .res 1              ; txt_x: la línea del texto propio
 opc_fallo:  .res 1              ; 1 = no se pudo cargar el idioma: la próxima vez que se pinta, el aviso
 opc_ss:     .res 1              ; save states: 0 No, 1 Sí (N8OP +17)
+opc_sm:     .res 1              ; 1 = sin los mensajes de guardar y cargar (N8OP +25)
 opc_sk:     .res 3              ; las combinaciones de guardar, cargar y menú (índices de ss_combos_tabla; N8OP +19..+21)
 
         .segment "OPCOVL"
@@ -142,7 +146,16 @@ opc_pantalla:
         cmp     OPC_SS + 1
         bne     :+
         stx     opc_ss
-:       lda     #SS_C_GUARDAR           ; las combinaciones de save states: las guardadas (+19..+21 y su suma +22) o de fábrica
+:       ldx     #0                      ; los mensajes: lo guardado (+25 y su suma +26) o activados
+        lda     OPC_SS_MSJ
+        cmp     #1
+        bne     :+
+        lda     OPC_SS_MSJ + 1
+        cmp     #1 + $A5
+        bne     :+
+        inx
+:       stx     opc_sm
+        lda     #SS_C_GUARDAR           ; las combinaciones de save states: las guardadas (+19..+21 y su suma +22) o de fábrica
         sta     opc_sk
         lda     #SS_C_CARGAR
         sta     opc_sk + 1
@@ -254,18 +267,11 @@ opc_pantalla:
         lda     opc_sel
         sta     opc_ant
         sec
-        sbc     #O_VOL                  ; Volumen, Controles y Acerca de (8-10): A o ▶ abren su página
-        cmp     #3
-        bcs     @ssa
+        sbc     #O_SS                   ; Save states, Volumen, Controles y Acerca de (7-10): A o ▶ abren su página
+        cmp     #4
+        bcs     @mover
         lda     nuevos
         and     #%10000001
-        beq     @mover
-        jmp     @ctl
-@ssa:   lda     opc_sel                 ; Save states (7): solo A abre su página (◀ ▶ cambian Sí / No)
-        cmp     #O_SS
-        bne     @mover
-        lda     nuevos
-        and     #%10000000
         beq     @mover
         jmp     @ctl
 @mover: lda     nuevos
@@ -310,7 +316,7 @@ opc_pantalla:
 @ctl:   lda     opc_sel
         cmp     #O_SS
         bne     :+
-        lda     #SSP0                   ; la página de save states: las tres filas (17-19), la primera elegida
+        lda     #SSP0                   ; la página de save states: las cinco filas (17-21), la primera elegida
         sta     opc_sel
         sta     opc_ini
         lda     #SSP_FIN
@@ -609,8 +615,6 @@ opc_cambia:
         beq     @gg
         cmp     #O_RST
         beq     @rst
-        cmp     #O_SS
-        beq     @ss
         bcs     @fin
         ldx     #%0010                  ; 3: al encender (bit 1); 4: tras RESET (bit 6)
         cmp     #3
@@ -650,12 +654,6 @@ opc_cambia:
         rol
         sta     opc_rst
         rts
-@ss:    lda     nuevos                  ; save states (opc_ss): ▶ = Sí (1), ◀ = No (0)
-        lsr
-        lda     #0
-        rol
-        sta     opc_ss
-        rts
 @vol:   tax                             ; página de volumen: el paso del chip (10-15), 0-8
         lda     nuevos
         lsr
@@ -687,7 +685,7 @@ opc_cambia:
         ora     opc_tmp
         jmp     @st
 
-; El valor de la opción X; Volumen, Controles y Acerca de no tienen. X = 10-15: la fila de un chip de
+; El valor de la opción X; Save states, Volumen, Controles y Acerca de no tienen. X = 10-15: la fila de un chip de
 ; la página de volumen.
 opc_val:
         cpx     #CHIP0
@@ -696,7 +694,7 @@ opc_val:
         bcc     @vf
         jmp     ssp_fila
 @vf:    jmp     vol_fila
-:       cpx     #O_VOL
+:       cpx     #O_SS
         bcs     @n
         lda     val_hi,x
         pha
@@ -748,9 +746,6 @@ opc_rstv:
         en      FILA_RST
         lda     opc_rst
         jmp     sino8
-opc_ssv:
-        en      FILA_SS
-        lda     opc_ss
 sino8:  sta     opc_tmp
         lda     #C_IZQ
         jsr     pon
@@ -881,11 +876,28 @@ vol_fila:
         jmp     rellena
 
 ; ------------------------------------------------------------------------------------------------ página de save states
-; ◀ ▶ sobre una fila de la página (opc_sel 17-19): la combinación siguiente (▶) o la anterior (◀) de las SS_COMBOS, dando la
+; ◀ ▶ sobre una fila de la página (opc_sel 17-21). La primera: ▶ activa los save states y ◀ los desactiva; la última, igual con los mensajes. Las otras: la combinación siguiente (▶) o la anterior (◀) de las SS_COMBOS, dando la
 ; vuelta y saltándose las que ya usan las otras dos filas. «Desactivada» (la última) solo en guardar y cargar.
 ssp_cambia:
         sec
         sbc     #SSP0
+        beq     @act
+        cmp     #4
+        bcc     @combo
+        lda     nuevos                  ; los mensajes: ▶ activados (0), ◀ desactivados (1)
+        lsr
+        lda     #0
+        rol
+        eor     #1
+        sta     opc_sm
+        rts
+@act:   lda     nuevos
+        lsr
+        lda     #0
+        rol
+        sta     opc_ss
+        rts
+@combo: sbc     #0                      ; (acarreo = 0: uno menos)
         sta     opc_c                   ; la fila: 0 guardar, 1 cargar, 2 menú
         tax
         lda     opc_sk,x
@@ -925,7 +937,7 @@ ssp_cambia:
         rts
 
 ; ptr = el texto propio X de la página de save states, en el idioma actual: 0-3 Abajo, Arriba, Izquierda, Derecha; 4-6 las
-; etiquetas de guardar, cargar y menú; 7-8 las dos líneas de la nota.
+; etiquetas de guardar, cargar y menú; 7-8 las dos líneas de la nota; 10 y 11, activado y desactivado; 12 y 13, los mensajes (etiqueta y nota).
 txt_s:  inx
         inx
         inx
@@ -945,13 +957,46 @@ ssp_fijos:
         en      NT + 22 * 32 + 1
         ldx     #8
         jsr     txt_s
+        jsr     cadm
+        en      NT + 20 * 32 + 1
+        ldx     #13
+        jsr     txt_s
         jmp     cadm
 
-; La fila X (17-19) de la página: «Guardar  ◀ Abajo+Start ▶» (etiqueta en 9 columnas, la combinación y el resto en blanco).
+; La fila X (17-21) de la página: «Save states  ◀ Activado ▶» o «Guardar  ◀ Abajo+Start ▶» (etiqueta en 9 columnas, la combinación y el resto en blanco).
 ssp_fila:
         txa
         sec
         sbc     #SSP0
+        beq     @act
+        cmp     #4
+        bcc     @combo
+        en      FILA_SSM
+        ldx     #12
+        jsr     txt_s
+        lda     opc_sm
+        eor     #1
+        bpl     @si                     ; (siempre)
+@act:   en      FILA_SSE
+        ldx     #T_PROPIO + 2
+        jsr     txt_x
+        lda     opc_ss
+@si:    sta     opc_tmp
+        jsr     cadm
+        lda     #13
+        jsr     rellena
+        lda     #C_IZQ
+        jsr     pon
+        jsr     espm
+        sty     opc_y
+        ldx     #10
+        lda     opc_tmp
+        bne     :+
+        inx
+:       jsr     txt_s
+        jsr     cadm
+        jmp     @cola
+@combo: sbc     #0                      ; (acarreo = 0: uno menos)
         sta     opc_c
         tax
         lda     vol_hi,x                ; (las mismas filas 7, 9 y 11 que los tres primeros chips de volumen)
@@ -977,7 +1022,7 @@ ssp_fila:
         sty     opc_y
         lda     opc_p
         jsr     ssp_nombre
-        tya
+@cola:  tya
         clc
         adc     opc_y
         tay
@@ -1060,6 +1105,11 @@ opc_guardar:
         clc
         adc     #$A5
         sta     OPC_SS + 1
+        lda     opc_sm                  ; +25 sin mensajes (0 o 1) y +26 su suma + $A5
+        sta     OPC_SS_MSJ
+        clc
+        adc     #$A5
+        sta     OPC_SS_MSJ + 1
         lda     opc_sk                  ; +19 guardar, +20 cargar, +21 menú (índices) y +22 su suma + $A5
         sta     OPC_SS_TECLAS
         clc
@@ -1085,19 +1135,17 @@ etq_lo:     .byte   <(NT + 5 * 32 + 1), <(NT + 8 * 32 + 1), <(NT + 11 * 32 + 1),
             .byte   <(NT + 19 * 32 + 1), <(NT + 20 * 32 + 1), <(NT + 21 * 32 + 1), <(NT + 22 * 32 + 1), <(NT + 23 * 32 + 1)
             .byte   <(NT + 24 * 32 + 1)
 ; REG_ROJA de cada opción elegida (17: las once y los seis chips): la fila de tiles de su etiqueta (más la siguiente: el valor) o
-; la fila del chip (los trucos Game Genie, RESET reinicia el juego y save states llevan el valor en la misma fila que la etiqueta)
+; la fila del chip (los trucos Game Genie y RESET reinicia el juego llevan el valor en la misma fila que la etiqueta)
 roja_reg:   .byte   5 | $40, 8 | $40, 11 | $40, 14 | $40, 17 | $40, 19, 20, 21, 22, 23, 24
             .byte   7, 9, 11, 13, 15, 17
-            .byte   7, 9, 11                                ; las tres filas de la página de save states
-; Rutinas que pintan el valor de las ocho primeras (menos 1: opc_val salta a ellas con un RTS)
+            .byte   5, 7, 9, 11, 13                           ; las cinco filas de la página de save states
+; Rutinas que pintan el valor de las siete primeras (menos 1: opc_val salta a ellas con un RTS)
 val_lo:     .byte   <(opc_idiv - 1), <(opc_diag - 1), <(opc_color - 1), <(opc_ult - 1), <(opc_ulr - 1), <(opc_gg - 1), <(opc_rstv - 1)
-            .byte   <(opc_ssv - 1)
 val_hi:     .byte   >(opc_idiv - 1), >(opc_diag - 1), >(opc_color - 1), >(opc_ult - 1), >(opc_ulr - 1), >(opc_gg - 1), >(opc_rstv - 1)
-            .byte   >(opc_ssv - 1)
 ; Descripción de la opción elegida ($FF = ninguna; una línea, la 25), de cada opción (17: las once y los seis chips)
 desc:       .byte   $FF, T_O_DN, $FF, T_O_UN, T_O_URN, T_O_GGN, T_PROPIO + 1, T_PROPIO + 3, T_O_VD1, T_O_PAG, T_O_PAG
             .byte   $FF, $FF, $FF, $FF, $FF, $FF
-            .byte   $FF, $FF, $FF
+            .byte   $FF, $FF, $FF, $FF, $FF
 idi_bits:   .byte   $00, $10, $20, $00, $00, $00
 ; Los textos propios (txt_x, txt_s) y los nombres de los idiomas, en los seis: ovl_textos.py
         .include "opc_textos.inc"

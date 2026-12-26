@@ -1235,6 +1235,66 @@ comprobar(m.al_os == 1 and m.mapper == 0xFF, f'({m.al_os} {m.mapper} {m.ss_os} p
 m.correr(3_000_000, nmi_cada=9000)
 comprobar('JUEGO' in m.pantalla() and m.mapper == 0xFF, 'y el OS vuelve a su lista (entra por su RESET, como una VUELTA)')
 
+# ================================================================== 11a. sin los mensajes de guardar y cargar (N8OP +25 y +26)
+def con_mensajes(v, suma=None, archivo=True):
+    m = Maquina(bios, SD(pathlib.Path(img11).read_bytes(), sdhc=True))
+    m.arrancar_bios()
+    n8op(m)
+    m.prgram[0x10139:0x1013B] = bytes([v, (v + 0xA5) & 0xFF if suma is None else suma])
+    m.correr(2_500_000, nmi_cada=9000)
+    lanzar(m, 'JUEGO')
+    m.correr(3000)
+    fotogramas(m, 5)
+    return m
+def con_testigo(m, hacer):
+    """Hace `hacer()` y dice si el modo SS ha llegado a encender la pantalla (un mensaje o el menú)."""
+    visto = []
+    vuelta = lambda m: m.ppu_ctrl & 0x80 and m.cpu.pc >= 0xC000 and not m.ss_os
+    hacer()
+    m.correr(4_000_000, solo_es(lambda m: (m.ss_os and m.ss_ctl & 1 and not visto.append(1)) or vuelta(m)), nmi_cada=NMI_CADA)
+    return bool(visto), m.pantalla() if visto else ''
+for v_, suma_, sale in ((0, None, True), (1, 0, True), (2, None, True), (1, None, False)):
+    m = con_mensajes(v_, suma_)
+    que = f'N8OP +25 = {v_}' + (' con la suma mal' if suma_ is not None else '')
+    g_ = m.ram[0x12]
+    visto_, _ = con_testigo(m, lambda: fotogramas(m, 3, 0x14))
+    acabar(m)
+    sst = bloque_sd(m)
+    comprobar(visto_ == sale and sst[:4] == b'N8ST' and m.nt[0] == 0x33 and m.chr[0] == 0x22 and m.pal[1] == 0x16 and m.ss_ctl == 0,
+              f'{que}: guardar {"con" if sale else "sin"} mensaje, el bloque en la SD y el juego como estaba')
+    g_ = sst[0x200 + 0x12]                                    # (la RAM $12 del bloque)
+    fotogramas(m, 20)
+    m.prgram[0] = 0x66
+    visto_, _ = con_testigo(m, lambda: fotogramas(m, 3, 0x18))
+    acabar(m)
+    comprobar(visto_ == sale and m.prgram[0] == 0x11 and (m.ram[0x12] - g_) & 0xFF < 4 and m.nt[0] == 0x33 and m.ss_ctl == 0,
+              f'{que}: cargar {"con" if sale else "sin"} mensaje, y el estado vuelve ({m.ram[0x12]:02X} {g_:02X})')
+# (m: sin mensajes) el menú sigue saliendo; guardar desde él, tampoco dice nada; los avisos, sí
+fotogramas(m, 2)
+fotogramas(m, 3, 0x28)
+comprobar('SAVE STATES' in pantalla_ss(m), 'sin mensajes: el menú dentro del juego sale igual')
+tecla_menu(m, 0x01)
+m.pad = 0x80
+m.correr(3000)
+m.pad = 0
+txt_ = []
+m.correr(4_000_000, solo_es(lambda m: (m.ppu_ctrl & 0x80 and m.cpu.pc >= 0xC000 and not m.ss_os) or ('Guardado' in m.pantalla() and not txt_.append(1))),
+         nmi_cada=NMI_CADA)
+acabar(m)
+comprobar(not txt_ and bloque_sd(m)[48 * 512:48 * 512 + 4] == b'N8ST' and m.nt[0] == 0x33 and m.chr[0] == 0x22,
+          'sin mensajes: guardar en la ranura 2 desde el menú, sin mensaje, y el juego como estaba')
+fotogramas(m, 2)
+fotogramas(m, 3, 0x28)
+pantalla_ss(m)
+tecla_menu(m, 0x01)
+tecla_menu(m, 0x04)
+m.pad = 0x80
+m.correr(3000)
+m.pad = 0
+p_ = pantalla_ss(m, lambda m: 'Nada en la ranura 3' in m.pantalla(), 200)
+comprobar('Nada en la ranura 3' in p_, 'sin mensajes: cargar una ranura vacía sí lo dice')
+acabar(m)
+
 # ================================================================== 11b. el menú dentro del juego en los seis idiomas (LANG.BIN)
 sys.path.insert(0, str(RAIZ / 'os/herramientas'))
 import ss_textos as sst  # noqa: E402

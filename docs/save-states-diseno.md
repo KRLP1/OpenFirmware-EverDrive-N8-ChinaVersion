@@ -264,6 +264,7 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
   ▲▼ eligen, ◀▶ cambian la ranura, A hace, B o Start vuelven al juego. La ranura elegida pasa a ser la «actual» de las
   teclas rápidas (hasta apagar; empieza en la 1). «Volver al menú del OS» hace lo mismo que el RESET largo (la partida de
   la PRG-RAM se guarda al llegar al menú), sin tocar el botón.
+- (Desde el 26-12 los de «Guardado» y «Cargada» se pueden quitar en Opciones > Save states: `N8OP +25`, `sin_msj` en `ss_res.s`; ver `os/LEEME.md`.)
 - **Mensajes en vez de colores**: tras guardar o cargar con las teclas, la pantalla negra enseña una línea ~0,7 s
   («Guardado en la ranura 2», «Ranura 3 vacía», «Error de la SD», «Guardado solo en memoria: sin archivo») y vuelve el
   juego. Los colores de la fase 1 desaparecen.

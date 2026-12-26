@@ -139,6 +139,15 @@ instalar:
         iny
         cpy     #4
         bne     @tm
+        ldx     #0                      ; ¿sin los mensajes de guardar y cargar? (opciones.s)
+        lda     OPC_SS_MSJ
+        cmp     #1
+        bne     :+
+        lda     OPC_SS_MSJ + 1
+        cmp     #1 + $A5
+        bne     :+
+        inx
+:       stx     sin_msj
         ; la copia de la zona B no vale (es de otro lanzamiento): desde el residente (el overlay corre en el banco 8)
         jsr     r_invalidar
         ; el overlay 4 en el banco 8: ahí se quedan durante el juego los programas de reposición (ss_prog.s). Si no se
@@ -917,7 +926,15 @@ mensaje_a:
         lda     #B_A
         sta     area_rest
 mensaje_x:
-        jsr     pantalla_limpia
+        lda     sin_msj                 ; sin mensajes (Opciones): «Guardado» y «Cargado» no salen; los errores y avisos, sí
+        beq     @sale
+        lda     msg
+        cmp     #ST_GUARDADO
+        beq     @nada
+        cmp     #ST_CARGADO
+        bne     @sale
+@nada:  jmp     restaurar
+@sale:  jsr     pantalla_limpia
         lda     #>F_MENSAJE
         ldx     #<F_MENSAJE
         jsr     ppu_en
@@ -1610,6 +1627,7 @@ bufer:      .res 256            ; copiar
 textos:     .res SS_TXT_MAX     ; los del idioma del menú (instalar)
 msg:        .res 1              ; el mensaje (ST_*) y su ranura (0-3; $FF = sin cifra)
 msg_n:      .res 1
+sin_msj:    .res 1              ; 1 = sin los mensajes de guardar y cargar (instalar)
 area:       .res 1              ; la zona de sector_ptr (B_A o B_B)
 area_rest:  .res 1              ; la que se restaura
 pon_mapa:   .res 1              ; 1 = es una ranura cargada: con las escrituras del mapper (0: el estado de ahora)

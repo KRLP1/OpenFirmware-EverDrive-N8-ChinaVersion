@@ -674,9 +674,9 @@ En la lista, **Select+Start** abre la pantalla de opciones (filas 3-27; al salir
 con el cursor en su sitio). Tiene once opciones; **▲ ▼** eligen una (dan la vuelta) y **◀ ▶** la cambian. La elegida va
 en rojo en su etiqueta **y** en su valor (flechas incluidas); las demás, en blanco. Las cinco primeras tienen valor:
 etiquetas en las filas 6, 9, 12, 15 y 18 y valores (desde la columna 3) en la fila de debajo (7, 10, 13, 16 y 19), con una
-fila en blanco entre opciones; **Trucos Game Genie**, **RESET reinicia el juego** y **Save states** llevan la etiqueta (columna 1)
-y el valor «◀ No ▶» (columna 23) en la misma fila (19, 20 y 21); las tres últimas son **páginas** (sin valor), una por fila, en las
-filas 22, 23 y 24 (pegadas a la descripción, en la 25). El valor va como «◀ valor ▶» (las
+fila en blanco entre opciones; **Trucos Game Genie** y **RESET reinicia el juego** llevan la etiqueta (columna 1)
+y el valor «◀ No ▶» (columna 23) en la misma fila (19 y 20); las cuatro últimas son **páginas** (sin valor), una por fila, en las
+filas 21-24 (pegadas a la descripción, en la 25). El valor va como «◀ valor ▶» (las
 flechas pegadas al valor, un espacio a cada lado) y el resto de la fila, en blanco hasta la columna 30. Las filas 24-25
 son la **descripción de la opción elegida** (cambia al moverse): Volumen, sus dos líneas («Un volumen por chip» y «Pulsa A
 para ver»); Diagnóstico y los dos Último juego, una; Controles y Acerca de, «Pulsa A para ver»; Idioma y Colores,
@@ -698,11 +698,14 @@ ninguna. Las filas 26-27 son la ayuda:
 - **«Game Genie cheats» / «Trucos Game Genie» / «Truques Game Genie»:** **Sí** o **No** (de fábrica, **No**: bit 7 de `N8OP` +6 a 0). Con Sí,
   Start sobre un juego con archivo en `EDFC/GG` abre su pantalla de trucos y los trucos activados se aplican al lanzar (ver «Trucos Game Genie»). Su nota
   (fila 25): «Start en un juego los abre».
-- **«Save states»** (igual en todos los idiomas; fila 21, el valor en la misma fila, columna 23): **Sí** o **No** (de
-  fábrica, **No**). Se guarda en `N8OP` `+17` (0 o 1) con `+18` = `+17` + `$A5`. Con Sí, al lanzar un juego de los mappers
-  0, 2, 3 o 7, `gg.s` encadena el overlay 4 (`ss.s`): **Abajo+Start** guarda el estado del juego en
-  `EDFC/STATES/<juego>.sst` y **Arriba+Start** lo carga (ver [docs/save-states-diseno.md](../docs/save-states-diseno.md)).
-  Su nota: «Abj+St guarda, Arr+St carga».
+- **«Save states»** (igual en todos los idiomas; fila 21): una **página**, sin valor en Opciones (**A** o **▶** la abren, **B** o **Start** vuelven;
+  hasta la beta 5 el Sí/No estaba en Opciones y la gente no llegaba a la página). Sus cinco filas (5, 7, 9, 11 y 13; ▲ ▼ dan la vuelta):
+  - **Save states: Activado / Desactivado** (de fábrica, **desactivado**; ▶ activa, ◀ desactiva). `N8OP` `+17` (0 o 1) y `+18` = `+17` + `$A5`.
+    Activado, al lanzar un juego de un mapper admitido `gg.s` encadena `ss.s` (ver [docs/save-states-diseno.md](../docs/save-states-diseno.md)).
+  - **Guardar**, **Cargar** y **Menú**: su combinación de botones (`+19..+21`, `+22` = suma + `$A5`).
+  - **Mensaje: Activado / Desactivado** (de fábrica, activado): el aviso «Guardado en la ranura N» o «Cargada la ranura N» en el juego (~0,7 s).
+    Desactivado, no sale ni con las teclas ni desde el menú; los errores, «Nada en la ranura N» y los de «solo en memoria» salen siempre. `+25` = 1
+    sin mensajes y `+26` = `+25` + `$A5` (si no cuadra, con mensajes).
 - **«RESET restarts game» / «RESET reinicia juego» / «RESET reinicia jogo»** (v1.2.1; fila 20, el valor en la misma fila,
   columna 23): **Sí** o **No** (de fábrica, **No**). Se guarda en `N8OP` `+15` (0 o 1) con `+16` = `+15` + `$A5` (un
   `N8OP` de antes, sin la suma, deja No) y va en `opc_rst`. El lanzador escribe en el **reg 136** (CART_CFG) ese valor
