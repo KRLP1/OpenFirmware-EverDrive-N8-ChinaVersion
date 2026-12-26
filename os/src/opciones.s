@@ -627,8 +627,9 @@ opc_aviso:
 
         .segment "OPCOVL"
 
-; ◀ (bit 1 de nuevos) o ▶ (bit 0) sobre la opción elegida (no el idioma: opc_idioma): el diagnóstico (bit 0, ▶ = Sí), los
-; colores (bits 2-3) y el último juego (bit 1 al encender, bit 6 tras RESET: a 1 = No).
+; ◀ o ▶ sobre la opción elegida (no el idioma: opc_idioma). Las de dos valores cambian al otro con cualquiera de las dos, solo con una
+; pulsación nueva (mantenida no va y viene): dos_bit dice su bit de opc_bits; RESET reinicia el juego va en opc_rst. Los colores (bits 2-3), al
+; siguiente (▶) o al anterior (◀).
 opc_cambia:
         lda     opc_sel
         cmp     #SSP0
@@ -637,50 +638,19 @@ opc_cambia:
 :       cmp     #CHIP0
         bcs     @vol
         cmp     #2
-        bne     :+
-        jmp     @col
-:       bcc     @diag
-        cmp     #5
-        beq     @gg
-        cmp     #O_RST
+        beq     @col
+        tax
+        jsr     dos_valores
+        beq     @fin
+        cpx     #O_RST
         beq     @rst
         bcs     @fin
-        ldx     #%0010                  ; 3: al encender (bit 1); 4: tras RESET (bit 6)
-        cmp     #3
-        beq     @u
-        ldx     #%1000000
-@u:     stx     opc_tmp
-        lda     nuevos                  ; ▶ = Sí (el bit a 0), ◀ = No (el bit a 1)
-        lsr
-        lda     opc_tmp
-        bcc     @un
-        eor     #$FF
-        and     opc_bits
-        jmp     @st
-@un:    ora     opc_bits
-        bne     @st
-@diag:  lda     nuevos                  ; ▶ = Sí (bit 0 a 1), ◀ = No
-        lsr
-        lda     opc_bits
-        bcc     @dn
-        ora     #%0001
-        bne     @st
-@dn:    and     #%11111110
+        lda     dos_bit,x
+        eor     opc_bits
 @st:    sta     opc_bits
 @fin:   rts
-@gg:    lda     nuevos                  ; los trucos Game Genie (bit 7): ▶ = Sí (1), ◀ = No (0)
-        lsr
-        lda     opc_bits
-        bcc     @gn
-        ora     #%10000000
-        bne     @st
-@gn:    and     #%01111111
-        sta     opc_bits
-        rts
-@rst:   lda     nuevos                  ; RESET reinicia el juego (opc_rst): ▶ = Sí (1), ◀ = No (0)
-        lsr
-        lda     #0
-        rol
+@rst:   lda     opc_rst
+        eor     #1
         sta     opc_rst
         rts
 @vol:   tax                             ; página de volumen: el paso del chip (10-15), 0-8
@@ -902,25 +872,32 @@ vol_fila:
         jmp     rellena
 
 ; ------------------------------------------------------------------------------------------------ página de save states
-; ◀ ▶ sobre una fila de la página (opc_sel 17-21). La primera: ▶ activa los save states y ◀ los desactiva; la última, igual con los mensajes. Las otras: la combinación siguiente (▶) o la anterior (◀) de las SS_COMBOS, dando la
+; ◀ ▶ sobre una fila de la página (opc_sel 17-21). La primera activa o desactiva los save states y la última los
+; mensajes, con cualquiera de las dos. Las otras: la combinación siguiente (▶) o la anterior (◀) de las SS_COMBOS, dando la
 ; vuelta y saltándose las que ya usan las otras dos filas. «Desactivada» (la última) solo en guardar y cargar.
+; Z = 0 si se acaba de pulsar ◀ o ▶ (las repeticiones no cuentan). No toca X.
+dos_valores:
+        lda     opc_fresco
+        and     #%00000011
+        rts
+dos_bit:    .byte   0, %00000001, 0, %00000010, %01000000, %10000000   ; diagnóstico, (colores), último juego al encender y tras RESET, trucos
+
 ssp_cambia:
         sec
         sbc     #SSP0
         beq     @act
         cmp     #4
         bcc     @combo
-        lda     nuevos                  ; los mensajes: ▶ activados (0), ◀ desactivados (1)
-        lsr
-        lda     #0
-        rol
+        jsr     dos_valores             ; los mensajes
+        beq     @nada
+        lda     opc_sm
         eor     #1
         sta     opc_sm
-        rts
-@act:   lda     nuevos
-        lsr
-        lda     #0
-        rol
+@nada:  rts
+@act:   jsr     dos_valores
+        beq     @nada
+        lda     opc_ss
+        eor     #1
         sta     opc_ss
         rts
 @combo: sbc     #0                      ; (acarreo = 0: uno menos)

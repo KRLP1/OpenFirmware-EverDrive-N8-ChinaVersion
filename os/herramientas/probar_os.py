@@ -1779,8 +1779,18 @@ baja(m)
 baja(m, 1, 0x02)
 comprobar(m.rojas() == ROJO_OPC['ultimo'] and fila_texto(m.pantalla(), VALOR_OPC['ultimo']) == sino(0), 'Último juego ◀: No (el valor sigue en rojo)')
 baja(m, 1, 0x02)
-comprobar(fila_texto(m.pantalla(), VALOR_OPC['ultimo']) == sino(0), 'Último juego ◀ otra vez: se queda en No')
+comprobar(fila_texto(m.pantalla(), VALOR_OPC['ultimo']) == sino(1), 'Último juego ◀ otra vez: Sí (cualquiera de las dos flechas cambia al otro valor)')
 baja(m, 1, 0x01)
+comprobar(fila_texto(m.pantalla(), VALOR_OPC['ultimo']) == sino(0), 'Último juego ▶: No')
+m.pad = 0x01                                         # ▶ mantenido: cambia una sola vez (las repeticiones no cuentan)
+vals_ = [sino(0)]
+for _ in range(40):
+    m.correr(50_000, nmi_cada=9000)
+    if (v_ := fila_texto(m.pantalla(), VALOR_OPC['ultimo'])) != vals_[-1]:
+        vals_.append(v_)
+m.pad = 0
+m.correr(60_000, nmi_cada=9000)
+comprobar(vals_ == [sino(0), sino(1)], f'Último juego con ▶ mantenido: cambia una vez y se queda ({vals_})')
 comprobar(fila_texto(m.pantalla(), VALOR_OPC['ultimo']) == sino(1) and fila_texto(m.pantalla(), VALOR_OPC['ultimo_reset']) == sino(1), 'Último juego ▶: Sí (y el de tras RESET no cambia)')
 baja(m, 1, 0x02)
 baja(m)
@@ -3493,7 +3503,9 @@ comprobar(m.rojas() == ROJO_OPC['gg'] and fila_texto(pan, 19) == gg_fila(0) and 
 baja(m, 1, 0x01)
 comprobar(fila_texto(m.pantalla(), 19) == gg_fila(1) and m.rojas() == ROJO_OPC['gg'], 'opciones: ▶ en Trucos Game Genie: Sí')
 baja(m, 1, 0x01)
-comprobar(fila_texto(m.pantalla(), 19) == gg_fila(1), 'opciones: ▶ otra vez: se queda en Sí')
+comprobar(fila_texto(m.pantalla(), 19) == gg_fila(0), 'opciones: ▶ otra vez: No')
+baja(m, 1, 0x02)
+comprobar(fila_texto(m.pantalla(), 19) == gg_fila(1), 'opciones: ◀ también cambia: Sí')
 baja(m, 4, 0x08)
 baja(m, 1, 0x01)                                      # el diagnóstico: Sí (no debe tocar el bit 7)
 baja(m, 4)
@@ -3619,10 +3631,10 @@ pan = m.pantalla()
 comprobar(ssp_ok(pan, SS_FABRICA, activo=0) and m.rojas() == {FILA_SSE} and 'Opciones' not in pan and m.ppu_mask & 0x08,
           f'A sobre Save states: la página con «{fila_texto(pan, FILA_SSE)}» (de fábrica), Guardar «{fila_texto(pan, 7)}», Cargar «{fila_texto(pan, 9)}» y Menú «{fila_texto(pan, 11)}» de fábrica, nota y ayudas; la primera en rojo')
 est_ = []
-for tecla in (0x02, 0x01, 0x01, 0x02, 0x01):                # ◀ desactiva y ▶ activa, sin dar la vuelta ni tocar las combinaciones
+for n_, tecla in enumerate((0x02, 0x01, 0x01, 0x02, 0x01)):  # ◀ y ▶ cambian al otro valor, sin tocar las combinaciones
     baja(m, 1, tecla)
-    est_.append(ssp_ok(m.pantalla(), SS_FABRICA, activo=int(tecla == 0x01)))
-comprobar(all(est_), f'save states: ▶ «{ss_estado_fila(1)}», ◀ «{ss_estado_fila(0)}», y las combinaciones no cambian ({est_})')
+    est_.append(ssp_ok(m.pantalla(), SS_FABRICA, activo=(n_ + 1) % 2))
+comprobar(all(est_), f'save states: ◀ y ▶ cambian entre «{ss_estado_fila(1)}» y «{ss_estado_fila(0)}», y las combinaciones no cambian ({est_})')
 activo = msj = 1
 sk = list(SS_FABRICA)
 fila = -1                                                   # -1 = la de activado; 0-2, las combinaciones; 3 = los mensajes
@@ -3639,9 +3651,9 @@ for n, (tecla, _) in enumerate(secuencia):
     elif tecla == 0x08:
         fila = fila % 5 - 1
     elif fila < 0:
-        activo = int(tecla == 0x01)
+        activo ^= 1
     elif fila == 3:
-        msj = int(tecla == 0x01)
+        msj ^= 1
     else:
         sk[fila] = ssp_siguiente(sk, fila, 1 if tecla == 0x01 else -1)
     pan = m.pantalla()
@@ -3667,9 +3679,11 @@ for _ in range(80):                                         # de ▶ en ▶ hast
 while fila != -1:                                           # y se deja activado y sin mensajes (▲ desde la primera: la última)
     baja(m, 1, 0x04)
     fila = (fila + 2) % 5 - 1
-baja(m, 1, 0x01)
+if not activo:
+    baja(m, 1, 0x01)
 baja(m, 1, 0x08)
-baja(m, 1, 0x02)
+if msj:
+    baja(m, 1, 0x02)
 comprobar(sk == OBJETIVO, f'save states: se llega a Select+B, Derecha+Start e Izquierda+Select (guardar, cargar, menú): {sk}')
 pan = m.pantalla()
 comprobar(ssp_ok(pan, sk, activo=1, msj=0), f'save states: activado, sin mensajes y con las combinaciones elegidas {sk}')

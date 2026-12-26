@@ -676,7 +676,8 @@ final, que encender con la marca la borra sin escribir.
 ## Opciones (`src/opciones.s`)
 
 En la lista, **Select+Start** abre la pantalla de opciones (filas 3-27; al salir, la lista vuelve igual que estaba,
-con el cursor en su sitio). Tiene once opciones; **▲ ▼** eligen una (dan la vuelta) y **◀ ▶** la cambian. La elegida va
+con el cursor en su sitio). Tiene once opciones; **▲ ▼** eligen una (dan la vuelta) y **◀ ▶** la cambian (en las de dos valores, cualquiera de las dos pasa al otro;
+mantenida no va y viene). La elegida va
 en rojo en su etiqueta **y** en su valor (flechas incluidas); las demás, en blanco. Las cinco primeras tienen valor:
 etiquetas en las filas 6, 9, 12, 15 y 18 y valores (desde la columna 3) en la fila de debajo (7, 10, 13, 16 y 19), con una
 fila en blanco entre opciones; **Trucos Game Genie** y **RESET reinicia el juego** llevan la etiqueta (columna 1)
@@ -689,7 +690,7 @@ ninguna. Las filas 26-27 son la ayuda:
 
 - **«Language / Idioma»** (igual en todos los idiomas): **English**, **Español**, **Português**, **Deutsch**, **Français**, **Polski** o **Русский** (dan la vuelta; de
   fábrica, English). Ver «Idiomas».
-- **«Diagnostics» / «Diagnóstico»:** **Sí** o **No** (de fábrica, No; ▶ = Sí, ◀ = No). Con Sí, el menú enseña el
+- **«Diagnostics» / «Diagnóstico»:** **Sí** o **No** (de fábrica, No). Con Sí, el menú enseña el
   arranque, los contadores, la tarjeta y el mando en vivo (tabla de «La pantalla»).
 - **«Colors» / «Colores» / «Cores»:** **Classic**, **Blue**, **Green** o **Amber** (y sus nombres en español y portugués;
   dan la vuelta). Se ve al momento (vista previa): al cambiarlo se escriben en la paleta de la PPU sus tres colores
@@ -705,7 +706,7 @@ ninguna. Las filas 26-27 son la ayuda:
   (fila 25): «Start en un juego los abre».
 - **«Save states»** (igual en todos los idiomas; fila 21): una **página**, sin valor en Opciones (**A** o **▶** la abren, **B** o **Start** vuelven;
   hasta la beta 5 el Sí/No estaba en Opciones y la gente no llegaba a la página). Sus cinco filas (5, 7, 9, 11 y 13; ▲ ▼ dan la vuelta):
-  - **Save states: Activado / Desactivado** (de fábrica, **desactivado**; ▶ activa, ◀ desactiva). `N8OP` `+17` (0 o 1) y `+18` = `+17` + `$A5`.
+  - **Save states: Activado / Desactivado** (de fábrica, **desactivado**). `N8OP` `+17` (0 o 1) y `+18` = `+17` + `$A5`.
     Activado, al lanzar un juego de un mapper admitido `gg.s` encadena `ss.s` (ver [docs/save-states-diseno.md](../docs/save-states-diseno.md)).
   - **Guardar**, **Cargar** y **Menú**: su combinación de botones (`+19..+21`, `+22` = suma + `$A5`).
   - **Mensaje: Activado / Desactivado** (de fábrica, activado): el aviso «Guardado en la ranura N» o «Cargada la ranura N» en el juego (~0,7 s).
