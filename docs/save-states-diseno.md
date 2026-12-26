@@ -1508,6 +1508,11 @@ De los 83 archivos locales con 512 KiB de CHR:
   con el primer intento, ninguno, como en la consola.
 - En la partida, Start es la pausa: Abajo+Start y Arriba+Start también la ponen o la quitan.
 - El motor va en todos los RBF de juegos: recompilados los 12.
+- **En la Famicom (26-12-2026, OS 1.3.0.7 y los RBF de `7549c8e`), bien.** Egger Land, en la partida: guardar, dos cargas que devuelven al personaje a
+  su sitio y el menú. También Metroid (FDS), Super Mario Bros. 3 (en el mapa) y Akumajou Densetsu, con dos cargas cada uno; nada se disparó solo al jugar. En la NES, pendiente.
+- En la partida, Select es rendirse: abrir el menú con Arriba+Select y volver al juego cuesta una vida. Se evita cargando un estado o eligiendo otra
+  combinación para el menú en las opciones.
+- La portada pide la cara B: el cambio llega solo, pero tarda; B+Select durante 1 s también lo hace.
 
 ### Pruebas en consola
 **Famicom (26-12-2026, OS 1.3.0.5).** Guardar y cargar dos veces, bien: Fighting Hero III (112), Street Fighter Zero 2 '97 (121), Janggun-ui
