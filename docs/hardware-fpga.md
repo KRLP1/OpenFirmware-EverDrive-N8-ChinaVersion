@@ -163,7 +163,9 @@ testbenches vigilan esas reglas en todos los ciclos (tb_bus.vh) y hay mutaciones
   243) no funcionarán en el N8 de NES si esperan un valor. Los que lo hacen se arreglan en el OS, que cambia un byte de la
   comprobación al cargar la PRG (`os/src/gg.s`, `ctab`; si los bytes no son los esperados, no toca nada): Creatom (132), F-15 City War de Idea-Tek
   (173), Venice Beach Volleyball de Super Mega (172) y Strike Wolf (36). Buscados el 26-12-2026 en la colección completa; quedan sin arreglar
-  Mahjong Block (132 y 172) y 1991 Du Ma Racing (172). El arreglo vale igual en la Famicom. `$5xxx` (MMC5, 115) y `$6000-$7FFF` (EEPROM Bandai) sí. Falta medir el N8 de
+  Mahjong Block (132 y 172) y 1991 Du Ma Racing (172). El arreglo vale igual en la Famicom. F-15 (173) tiene dos comprobaciones: la segunda está en la
+  CHR (`$5E70`), pasa a la RAM (`$0300`) y corre al pulsar Start, así que buscar `LDA $4100` en la PRG no basta. Para comprobar un juego así, Mesen2 con
+  una función de lectura en `$4100-$41FF` que devuelva `$41`: reproduce el cuelgue de la NES. `$5xxx` (MMC5, 115) y `$6000-$7FFF` (EEPROM Bandai) sí. Falta medir el N8 de
   Famicom (sin transceptores).
 
 **Registros que usa el OS v13 en `$4400`:** 9, 10, 128–130, 132–134, 136, 138–140, más el 131

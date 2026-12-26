@@ -982,6 +982,9 @@ ctab:   ; Creatom (TXC, 132): LDA $4100 / AND #7 / CMP $04D1 / BEQ +3 / JMP $A35
         parche  132, $8026, $F0, $03, $4C, $53, $2C
         ; F-15 City War (Idea-Tek, 173): ... CMP $F7 / BEQ +1 / RTI / JSR $FDD5: el RTI (sin interrupción: se cuelga) -> NOP
         parche  173, $08BB, $F0, $01, $40, $20, $EA
+        ; y su segunda copia, escondida en la CHR ($5E70), que el juego pasa a la RAM ($0300) y llama al pulsar Start: en la tabla de
+        ; saltos de $D6B2, $0300 -> $034A (justo tras la comparación)
+        parche  173, $56B8, $94, $FB, $00, $03, $4A
         ; Venice Beach Volleyball (Super Mega, 172): dos comprobaciones, ... CMP $06A5 / BEQ +3 / JMP $8001 (o $8002): JMP -> BIT
         parche  172, $01DD, $F0, $03, $4C, $01, $2C
         parche  172, $036B, $F0, $03, $4C, $02, $2C

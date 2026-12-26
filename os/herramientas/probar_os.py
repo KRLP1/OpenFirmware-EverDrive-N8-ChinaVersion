@@ -3487,7 +3487,7 @@ prg_ok(m, ROM_SMB[1], 'GG opción en No: A lanza el juego sin parches')
 # no llega a la CPU; el JMP de su comprobación (PRG 0x8028) pasa a BIT. Otra ROM 132 sin la misma firma no se toca.
 ROM_CR = rom_gg(4, 2, 132, 31, [(0x8026, 0xF0), (0x8027, 0x03), (0x8028, 0x4C), (0x8029, 0x53)])
 ROM_CR2 = rom_gg(4, 2, 132, 32, [(0x8026, 0xF0), (0x8027, 0x03), (0x8028, 0x4C), (0x8029, 0x54)])
-ROM_F15 = rom_gg(2, 4, 173, 35, list(zip(range(0x8BB, 0x8BF), (0xF0, 0x01, 0x40, 0x20))))
+ROM_F15 = rom_gg(2, 4, 173, 35, list(zip(range(0x8BB, 0x8BF), (0xF0, 0x01, 0x40, 0x20))) + list(zip(range(0x56B8, 0x56BC), (0x94, 0xFB, 0, 3))))
 ROM_VBV = rom_gg(2, 4, 172, 36, list(zip(range(0x1DD, 0x1E1), (0xF0, 3, 0x4C, 1))) + list(zip(range(0x36B, 0x36F), (0xF0, 3, 0x4C, 2))))
 SW_ = [b * 0x8000 + o for b in range(4) for o in (0x3703, 0x43AD)]
 ROM_SW = rom_gg(8, 16, 36, 37, [(o + i, v) for o in SW_ for i, v in enumerate((0x95, 0xFF, 0xD0, 0xF4))])
@@ -3505,7 +3505,7 @@ prg_ok(m, con(ROM_CR[1], (0x8028, 0x2C)), 'compat: Creatom (132) con los trucos 
 comprobar(bytes(m.prgram[0x10280:0x10284]) != b'N8GG' and solo_lectura(m), 'compat: sin registro N8GG y la SD solo se lee')
 m, ok = lanzar_gg(imgc, 'OTRO132.NES')
 prg_ok(m, ROM_CR2[1], 'compat: otra ROM 132 sin la firma completa no se toca')
-for nom_, rom_, cam_, txt_ in (('F15.NES', ROM_F15, [(0x8BD, 0xEA)], 'F-15 City War (173): el RTI pasa a NOP'),
+for nom_, rom_, cam_, txt_ in (('F15.NES', ROM_F15, [(0x8BD, 0xEA), (0x56BA, 0x4A)], 'F-15 City War (173): el RTI pasa a NOP y $0300 a $034A'),
                               ('VBV.NES', ROM_VBV, [(0x1DF, 0x2C), (0x36D, 0x2C)], 'Venice Beach Volleyball (172): los dos JMP pasan a BIT'),
                               ('STRIKE.NES', ROM_SW, [(o + 2, 0x24) for o in SW_], 'Strike Wolf (36): los ocho BNE pasan a BIT')):
     m, ok = lanzar_gg(imgc, nom_)
