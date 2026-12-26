@@ -973,10 +973,23 @@ compat:
         bne     @e
 @fin:   rts
 
-ctab:   ; Creatom (TXC, 132): LDA $4100 / AND #7 / CMP $04D1 / BEQ +3 / JMP $A353 en $8026 de la PRG (0x8026): JMP -> BIT
-        .byte   132, $8026 >> 11
-        .word   VENTANA + ($8026 & $7FF)
-        .byte   $F0, $03, $4C, $53, $2C
+        .macro  parche mp, en_prg, b0, b1, b2, b3, nuevo        ; en_prg = posición en la PRG del primero de los cuatro bytes
+        .byte   mp, <((en_prg) >> 11)
+        .word   VENTANA + ((en_prg) & $7FF)
+        .byte   b0, b1, b2, b3, nuevo
+        .endmacro
+ctab:   ; Creatom (TXC, 132): LDA $4100 / AND #7 / CMP $04D1 / BEQ +3 / JMP $A353: JMP -> BIT
+        parche  132, $8026, $F0, $03, $4C, $53, $2C
+        ; F-15 City War (Idea-Tek, 173): ... CMP $F7 / BEQ +1 / RTI / JSR $FDD5: el RTI (sin interrupción: se cuelga) -> NOP
+        parche  173, $08BB, $F0, $01, $40, $20, $EA
+        ; Venice Beach Volleyball (Super Mega, 172): dos comprobaciones, ... CMP $06A5 / BEQ +3 / JMP $8001 (o $8002): JMP -> BIT
+        parche  172, $01DD, $F0, $03, $4C, $01, $2C
+        parche  172, $036B, $F0, $03, $4C, $02, $2C
+        ; Strike Wolf (TXC, 36): ... CMP $FF95,X / BNE -12 (espera para siempre), dos en cada banco de 32 KiB: BNE -> BIT zp
+        .repeat 4, B
+        parche  36, B * $8000 + $3703, $95, $FF, $D0, $F4, $24
+        parche  36, B * $8000 + $43AD, $95, $FF, $D0, $F4, $24
+        .endrepeat
         .byte   0
 
 ; ---------------------------------------------------------------------------------------------- clave y tabla N8GT

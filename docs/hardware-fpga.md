@@ -160,7 +160,10 @@ testbenches vigilan esas reglas en todos los ciclos (tb_bus.vh) y hay mutaciones
   la CPU lee el bus abierto (`$40` en `$40xx`, `$41` en `$4100`), aunque se active el `/CE` de la SRAM PRG o de la
   PRG-RAM. Probado con `$A5` en 19 direcciones de `$4020` a `$7FFF`. Las lecturas de la fase 3d no se habían
   comprobado nunca en la consola: los mappers que leen en `$41xx` (Sachen 133/136/143/147/150, TXC 36/132/172/173,
-  243) no funcionarán en el N8 de NES. `$5xxx` (MMC5, 115) y `$6000-$7FFF` (EEPROM Bandai) sí. Falta medir el N8 de
+  243) no funcionarán en el N8 de NES si esperan un valor. Los que lo hacen se arreglan en el OS, que cambia un byte de la
+  comprobación al cargar la PRG (`os/src/gg.s`, `ctab`; si los bytes no son los esperados, no toca nada): Creatom (132), F-15 City War de Idea-Tek
+  (173), Venice Beach Volleyball de Super Mega (172) y Strike Wolf (36). Buscados el 26-12-2026 en la colección completa; quedan sin arreglar
+  Mahjong Block (132 y 172) y 1991 Du Ma Racing (172). El arreglo vale igual en la Famicom. `$5xxx` (MMC5, 115) y `$6000-$7FFF` (EEPROM Bandai) sí. Falta medir el N8 de
   Famicom (sin transceptores).
 
 **Registros que usa el OS v13 en `$4400`:** 9, 10, 128–130, 132–134, 136, 138–140, más el 131
