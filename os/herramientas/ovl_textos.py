@@ -36,23 +36,30 @@ GG = {
 GG_TAM = 256
 # 0 y 1 etiqueta y descripción de «RESET reinicia el juego», 2 y 3 las de «Save states»; la página de save states: 4-7 Abajo,
 # Arriba, Izquierda, Derecha, 8-10 guardar, cargar y menú, 11 y 12 la nota, 13 desactivada (una combinación), 14 y 15 activado o desactivado, 16 y 17 los
-# mensajes de guardar y cargar (etiqueta y nota)
-OPC_MAX = (20, 28, 20, 28, 9, 9, 9, 9, 8, 8, 8, 28, 28, 14, 11, 11, 12, 28)
+# mensajes de guardar y cargar (etiqueta y nota), 18 y 19 etiqueta y descripción de «Ocultar carpeta EDFC»
+OPC_MAX = (20, 28, 20, 28, 9, 9, 9, 9, 8, 8, 8, 28, 28, 14, 11, 11, 12, 28, 20, 28)
 OPC = {
     'en': ('RESET restarts game', 'Hold RESET 3 s: to the menu', 'Save states', 'Press A: turn on, buttons',
-           'Down', 'Up', 'Left', 'Right', 'Save', 'Load', 'Menu', 'Menu: in-game menu', '(slots 1-4)', 'Off', 'On', 'Off', 'Messages', 'Messages: on save and load'),
+           'Down', 'Up', 'Left', 'Right', 'Save', 'Load', 'Menu', 'Menu: in-game menu', '(slots 1-4)', 'Off', 'On', 'Off', 'Messages', 'Messages: on save and load', 'Hide EDFC folder',
+           'Only in this menu'),
     'es': ('RESET reinicia juego', 'Mantén RESET 3 s: al menú', 'Save states', 'Pulsa A: activar y botones',
-           'Abajo', 'Arriba', 'Izquierda', 'Derecha', 'Guardar', 'Cargar', 'Menú', 'Menú: menú en el juego', '(ranuras 1-4)', 'Desactivada', 'Activado', 'Desactivado', 'Mensaje', 'Mensaje: al guardar y cargar'),
+           'Abajo', 'Arriba', 'Izquierda', 'Derecha', 'Guardar', 'Cargar', 'Menú', 'Menú: menú en el juego', '(ranuras 1-4)', 'Desactivada', 'Activado', 'Desactivado', 'Mensaje', 'Mensaje: al guardar y cargar', 'Ocultar carpeta EDFC',
+           'Solo en este menú'),
     'pt': ('RESET reinicia jogo', 'Segure RESET 3 s: ao menu', 'Save states', 'Aperte A: ativar e teclas',
-           'Baixo', 'Cima', 'Esquerda', 'Direita', 'Salvar', 'Carregar', 'Menu', 'Menu: menu no jogo', '(slots 1-4)', 'Desativada', 'Ativado', 'Desativado', 'Aviso', 'Aviso: ao salvar e carregar'),
+           'Baixo', 'Cima', 'Esquerda', 'Direita', 'Salvar', 'Carregar', 'Menu', 'Menu: menu no jogo', '(slots 1-4)', 'Desativada', 'Ativado', 'Desativado', 'Aviso', 'Aviso: ao salvar e carregar', 'Ocultar pasta EDFC',
+           'Só neste menu'),
     'de': ('RESET startet neu', 'RESET 3 s halten: zum Menü', 'Save states', 'A: einschalten und Tasten',
-           'Runter', 'Hoch', 'Links', 'Rechts', 'Sichern', 'Laden', 'Menü', 'Menü: Menü im Spiel', '(Slots 1-4)', 'Aus', 'An', 'Aus', 'Meldung', 'Meldung: beim Sichern, Laden'),
+           'Runter', 'Hoch', 'Links', 'Rechts', 'Sichern', 'Laden', 'Menü', 'Menü: Menü im Spiel', '(Slots 1-4)', 'Aus', 'An', 'Aus', 'Meldung', 'Meldung: beim Sichern, Laden', 'EDFC ausblenden',
+           'Nur in diesem Menü'),
     'fr': ('RESET relance le jeu', 'Tenir RESET 3 s : au menu', 'Save states', 'A : activer et boutons',
-           'Bas', 'Haut', 'Gauche', 'Droite', 'Sauver', 'Charger', 'Menu', 'Menu : menu en jeu', '(slots 1-4)', 'Désactivé', 'Activé', 'Désactivé', 'Message', 'Message : sauver et charger'),
+           'Bas', 'Haut', 'Gauche', 'Droite', 'Sauver', 'Charger', 'Menu', 'Menu : menu en jeu', '(slots 1-4)', 'Désactivé', 'Activé', 'Désactivé', 'Message', 'Message : sauver et charger', 'Masquer dossier EDFC',
+           'Seulement dans ce menu'),
     'pl': ('RESET restartuje grę', 'Trzymaj RESET 3 s: do menu', 'Save states', 'A: włącz i wybierz klawisze',
-           'Dół', 'Góra', 'Lewo', 'Prawo', 'Zapisz', 'Wczytaj', 'Menu', 'Menu: menu w grze', '(sloty 1-4)', 'Wyłączone', 'Włączone', 'Wyłączone', 'Komunikaty', 'Komunikaty: zapis, wczytanie'),
+           'Dół', 'Góra', 'Lewo', 'Prawo', 'Zapisz', 'Wczytaj', 'Menu', 'Menu: menu w grze', '(sloty 1-4)', 'Wyłączone', 'Włączone', 'Wyłączone', 'Komunikaty', 'Komunikaty: zapis, wczytanie', 'Ukryj folder EDFC',
+           'Tylko w tym menu'),
     'ru': ('RESET: игра заново', 'Держать RESET 3 с: в меню', 'Save states', 'A: включить и кнопки',
-           'Вниз', 'Вверх', 'Влево', 'Вправо', 'Запись', 'Загрузка', 'Меню', 'Меню: меню в игре', '(слоты 1-4)', 'Выключено', 'Включено', 'Выключено', 'Сообщения', 'Сообщения: запись, загрузка'),
+           'Вниз', 'Вверх', 'Влево', 'Вправо', 'Запись', 'Загрузка', 'Меню', 'Меню: меню в игре', '(слоты 1-4)', 'Выключено', 'Включено', 'Выключено', 'Сообщения', 'Сообщения: запись, загрузка', 'Скрыть папку EDFC',
+           'Только в этом меню'),
 }
 OPC_TAM = 512
 

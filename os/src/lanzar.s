@@ -22,7 +22,7 @@
         .include "os.inc"
 
         .export l_sin_partida, r_ini, l_ent
-        .export lanzar, l_error, l_rbf, nombre_rbf, leer_cabecera, l_prg16, l_chr8, l_cram, l_cfg, abrir_edfc
+        .export lanzar, l_error, l_rbf, nombre_rbf, leer_cabecera, l_prg16, l_chr8, l_cram, l_cfg, abrir_edfc, buscar_edfc, n_edfc
         .exportzp l_mapper, l_n20, l_vista
         .import dir_abrir_raiz, dir_abrir, dir_buscar
         .import fds_reconocer, banco_marca, dir_lba, dir_idx
@@ -506,8 +506,9 @@ lanzar:
         lda     l_n20
         jsr     fpga_reg
         ldx     #REG_CART_CFG               ; bit 0: 0 = cualquier RESET vuelve al OS; 1 = un RESET corto reinicia el juego y se
-        lda     opc_rst                     ; vuelve con RESET mantenido 3 s o tres seguidos (opción; con NSF, siempre 0: su
-        ldy     l_nsf                       ; pantalla dice «RESET: al menú»)
+        lda     opc_rst                     ; (bit 0) vuelve con RESET mantenido 3 s o tres seguidos (opción; con NSF, siempre 0: su
+        and     #1                          ; pantalla dice «RESET: al menú»)
+        ldy     l_nsf
         beq     :+
         lda     #0
 :       jsr     fpga_reg
@@ -698,16 +699,19 @@ leer_cabecera:
 
 ; Abre EDFC desde la raíz. Acarreo = 1 si no está.
 abrir_edfc:
+        jsr     buscar_edfc
+        bcs     @no
+        jsr     dir_abrir
+        clc
+@no:    rts
+; La entrada de EDFC en la raíz (dir_ent). Acarreo = 1 si no está.
+buscar_edfc:
         jsr     dir_abrir_raiz
         lda     #<n_edfc
         sta     nombre
         lda     #>n_edfc
         sta     nombre+1
-        jsr     dir_buscar
-        bcs     @no
-        jsr     dir_abrir
-        clc
-@no:    rts
+        jmp     dir_buscar
 
 ; Un bloque de 512 bytes de la lectura múltiple en curso (ráfaga: cada lectura de $4401 saca un byte). Se reparte
 ; en tres trozos: 16, 256 y 240 bytes. La cabecera iNES mide 16 bytes (y el «trainer», 512), así que los cambios de

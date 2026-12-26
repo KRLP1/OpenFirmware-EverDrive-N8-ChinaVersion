@@ -676,12 +676,12 @@ final, que encender con la marca la borra sin escribir.
 ## Opciones (`src/opciones.s`)
 
 En la lista, **Select+Start** abre la pantalla de opciones (filas 3-27; al salir, la lista vuelve igual que estaba,
-con el cursor en su sitio). Tiene once opciones; **▲ ▼** eligen una (dan la vuelta) y **◀ ▶** la cambian (en las de dos valores, cualquiera de las dos pasa al otro;
+con el cursor en su sitio). Tiene doce opciones; **▲ ▼** eligen una (dan la vuelta) y **◀ ▶** la cambian (en las de dos valores, cualquiera de las dos pasa al otro;
 mantenida no va y viene). La elegida va
 en rojo en su etiqueta **y** en su valor (flechas incluidas); las demás, en blanco. Las cinco primeras tienen valor:
-etiquetas en las filas 6, 9, 12, 15 y 18 y valores (desde la columna 3) en la fila de debajo (7, 10, 13, 16 y 19), con una
-fila en blanco entre opciones; **Trucos Game Genie** y **RESET reinicia el juego** llevan la etiqueta (columna 1)
-y el valor «◀ No ▶» (columna 23) en la misma fila (19 y 20); las cuatro últimas son **páginas** (sin valor), una por fila, en las
+etiquetas en las filas 5, 8, 11, 14 y 16 y valores (desde la columna 3) en la fila de debajo (6, 9, 12, 15 y 17), con una
+fila en blanco entre las cuatro primeras; **Ocultar carpeta EDFC**, **Trucos Game Genie** y **RESET reinicia el juego** llevan la etiqueta (columna 1)
+y el valor «◀ No ▶» (columna 23) en la misma fila (18, 19 y 20); las cuatro últimas son **páginas** (sin valor), una por fila, en las
 filas 21-24 (pegadas a la descripción, en la 25). El valor va como «◀ valor ▶» (las
 flechas pegadas al valor, un espacio a cada lado) y el resto de la fila, en blanco hasta la columna 30. Las filas 24-25
 son la **descripción de la opción elegida** (cambia al moverse): Volumen, sus dos líneas («Un volumen por chip» y «Pulsa A
@@ -712,8 +712,12 @@ ninguna. Las filas 26-27 son la ayuda:
   - **Mensaje: Activado / Desactivado** (de fábrica, activado): el aviso «Guardado en la ranura N» o «Cargada la ranura N» en el juego (~0,7 s).
     Desactivado, no sale ni con las teclas ni desde el menú; los errores, «Nada en la ranura N» y los de «solo en memoria» salen siempre. `+25` = 1
     sin mensajes y `+26` = `+25` + `$A5` (si no cuadra, con mensajes).
+- **«Hide EDFC folder» / «Ocultar carpeta EDFC» / «Ocultar pasta EDFC»** (issue 39; fila 18, el valor en la misma fila, columna 23):
+  **Sí** o **No** (de fábrica, **No**). Con Sí, la carpeta `EDFC` de la raíz no sale en la lista del menú (`ent_sig`, `principal.s`); una
+  `EDFC` dentro de otra carpeta sí. No toca la tarjeta: en el PC se ve igual, y el OS la sigue usando. Va en el bit 1 de `+15`. Al
+  cambiarla se vuelve a recorrer la carpeta y, si es la raíz, el cursor queda en la primera entrada.
 - **«RESET restarts game» / «RESET reinicia juego» / «RESET reinicia jogo»** (v1.2.1; fila 20, el valor en la misma fila,
-  columna 23): **Sí** o **No** (de fábrica, **No**). Se guarda en `N8OP` `+15` (0 o 1) con `+16` = `+15` + `$A5` (un
+  columna 23): **Sí** o **No** (de fábrica, **No**). Se guarda en el bit 0 de `N8OP` `+15` con `+16` = `+15` + `$A5` (un
   `N8OP` de antes, sin la suma, deja No) y va en `opc_rst`. El lanzador escribe en el **reg 136** (CART_CFG) ese valor
   (con un NSF, siempre 0: su pantalla dice «RESET: al menú»). Con 1, la FPGA (`n8_os_iface.v`) solo vuelve al menú con
   RESET mantenido **3 s** o con el tercero de **tres resets seguidos** (menos de 2 s entre ellos: la ráfaga del kit Lava
@@ -747,7 +751,7 @@ de etiqueta y valor (`vol_fila`).
   (bit 0 = diagnóstico, bit 1 = 1 para no abrir el último juego al encender, bits 2-3 = tema de colores, **bits 4-5 =
   idioma** para un OS de antes: 0 inglés, 1 español, 2 portugués; el que vale es `+23`, ver «Idiomas»; **bit 6 = 1 para no volver al juego tras
   RESET**, **bit 7 = 1 con los trucos Game Genie activados**, de fábrica 0) y `+7` suma de las opciones + `$A5`; **`+8..+13` los pasos (0-8) de FDS, VRC6, VRC7, 5B, N163 y MMC5** y
-  `+14` = `$5A` + su suma; **`+15` RESET reinicia el juego** (0 o 1) y `+16` = `+15` + `$A5`). `+4`/`+5` se siguen escribiendo (con el paso del FDS) para que un OS de la v1.0.0 los lea.
+  `+14` = `$5A` + su suma; **`+15` RESET reinicia el juego (bit 0) y ocultar EDFC (bit 1)** y `+16` = `+15` + `$A5`). `+4`/`+5` se siguen escribiendo (con el paso del FDS) para que un OS de la v1.0.0 los lea.
   `opc_cargar` (`principal.s`) lo lee en cada arranque, antes del modo banco: sin firma o con la suma de `+4` mal, el
   calibrado (4) en los seis y las opciones de fábrica (diagnóstico oculto, último juego sí en los dos, colores clásicos,
   **inglés**); con la suma de `+14` mal (un `N8OP` de la v1.0.0, un solo paso) o algún paso mayor que 8, los seis

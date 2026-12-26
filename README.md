@@ -366,6 +366,7 @@ ones; 8-letter codes patch every 8 KiB page where the compare byte matches. Deta
 | **Colors** | Classic, Blue, Green, Amber | Menu colours |
 | **Last game at power-on** | Yes / No | At power-on the menu opens the last game's folder with the cursor on it. With No, it opens the root |
 | **Last game after RESET** | Yes / No | When a game goes back to the menu with RESET, the menu opens its folder with the cursor on it. With No, it opens the root (the battery save is written anyway) |
+| **Hide EDFC folder** | Yes / No | **No by default.** With Yes, the `EDFC` folder is not shown in the menu list. The card is not changed: on a PC it looks the same |
 | **Game Genie cheats** | Yes / No | **No by default.** With Yes, Start on a game with a file in `EDFC/GG` opens its cheats screen and the active cheats are applied when launching (see [Game Genie cheats](#game-genie-cheats)) |
 | **RESET restarts game** | Yes / No | **No by default** (any RESET goes back to the menu). With Yes, a short RESET restarts the game like the original cartridge; **hold RESET 3 s**, or press it three times in a row, to go back to the menu (the Lava RGB kit's controller reset does the latter). NSF files always go back to the menu |
 | **Save states** | page: On / Off, buttons for save, load and menu, messages On / Off | **Off by default.** Press A to open the page and turn them on. With messages off, the game goes on without the "Saved" / "Loaded" notice; errors are always shown |
@@ -863,6 +864,7 @@ o en `$C000-$FFFF` si es mayor; los de 8 letras parchean cada página de 8 KiB d
 | **Colores** | Clásico, Azul, Verde, Ámbar | Colores del menú |
 | **Último juego al encender** | Sí / No | Al encender, el menú abre la carpeta del último juego con el cursor sobre él. Con No, abre la raíz |
 | **Último juego tras RESET** | Sí / No | Al volver de un juego con RESET, el menú abre su carpeta con el cursor sobre él. Con No, abre la raíz (la partida se guarda igual) |
+| **Ocultar carpeta EDFC** | Sí / No | **De fábrica, No.** Con Sí, la carpeta `EDFC` no sale en la lista del menú. La tarjeta no cambia: en el PC se ve igual |
 | **Trucos Game Genie** | Sí / No | **De fábrica, No.** Con Sí, Start sobre un juego con archivo en `EDFC/GG` abre su pantalla de trucos y los trucos activados se aplican al lanzar (ver [Trucos Game Genie](#trucos-game-genie)) |
 | **RESET reinicia el juego** | Sí / No | **De fábrica, No** (cualquier RESET vuelve al menú). Con Sí, un RESET corto reinicia el juego como el cartucho original; para volver al menú, **mantén RESET 3 s** o púlsalo tres veces seguidas (es lo que hace el reset por mando del kit Lava RGB). Los NSF siempre vuelven al menú |
 | **Save states** | página: Activado / Desactivado, botones de guardar, cargar y menú, mensaje Activado / Desactivado | **De fábrica, desactivado.** Pulsa A para abrir la página y activarlos. Con el mensaje desactivado, el juego sigue sin el aviso de «Guardado» o «Cargada»; los errores salen siempre |

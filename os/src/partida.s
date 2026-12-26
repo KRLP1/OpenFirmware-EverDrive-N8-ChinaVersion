@@ -31,10 +31,11 @@
         .export partida_hay_marca, banco_marca, pt_nom, pt_len, igual_largo, igual_corto, pt_lfn, pt_corto, pt_eep_tam
         ; para los save states (ss.s: el archivo EDFC/STATES/<juego>.sst, con el mismo nombre y la misma creación)
         .export pt_fin, pt_hash, corto_hash, pt_hallada, pt_col, pt_dclus, pt_eclus, pt_clus, pt_tam, pt_ent, pt_sect, pt_eep
+        .export n_punto
         .export crear, ent_carpeta, inc_lba, inc_clus4, ent_ptr
         .exportzp pp
         .import eep_volcar
-        .import dir_abrir_raiz, dir_abrir, dir_abrir_c, dir_buscar, dir_siguiente, ent_clus
+        .import buscar_edfc, dir_abrir_raiz, dir_abrir, dir_abrir_c, dir_buscar, dir_siguiente, ent_clus
         .import arch_abrir, arch_avanzar, arch_lba
         .import fat_error, fat_spc, fat_desp, sector, lfn_val, lfn_crudo, lfn_crudo_n
         .import fat_libres, fat_poner, fat_grabar, fat_info_pista, fat_fin_cadena, dir_huecos
@@ -337,12 +338,7 @@ buscar:
         lda     #0
         sta     pt_hallada
         sta     pt_col
-        jsr     dir_abrir_raiz
-        lda     #<n_edfc
-        sta     nombre
-        lda     #>n_edfc
-        sta     nombre+1
-        jsr     dir_buscar
+        jsr     buscar_edfc
         bcc     :+
         jmp     @sin_save
 :       jsr     ent_clus
@@ -1377,7 +1373,6 @@ borrar_marca:
 FECHA = ((2026 - 1980) << 9) | (1 << 5) | 1    ; 1-1-2026: no hay reloj
 firma_marca: .byte "N8SV", 1
 ext_srm:    .byte ".srm"
-n_edfc:     .byte "EDFC       "
 n_save:     .byte "SAVE       "
 n_punto:    .byte ".          "
 n_puntos:   .byte "..         "

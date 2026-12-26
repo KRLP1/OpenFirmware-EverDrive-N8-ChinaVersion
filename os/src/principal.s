@@ -29,8 +29,8 @@
 
         .export principal, nmi, ppu_dir, cadena, info_de_ent, dec16, fila_blanca, copia_src, fuente
         .export vol_reg, textos_fijos, espacio, sin_scroll, repetir, subir_filas, releer_lista
-        .export sf_tiles, reg_chr
-        .exportzp tmp2
+        .export sf_tiles, reg_chr, ruta_n
+        .exportzp tmp2, pagina, fila_c
         .export fila_roja, fila_info, reencender, firma_opc, opc_bits, opc_idi, opc_rst, pintar_fijos, compon_ayuda, temas
         .exportzp antes, nuevos, fila_sub, filas_pend, sel_ant
         .import txt_src, txt_ptr, idioma_arranque, ovl_localizar, ovl_cargar, fuente_alta
@@ -38,8 +38,9 @@
         .import banco
         .import tipo_arranque, arranques, resets, vueltas
         .import sd_iniciar, sd_error, sd_r1, sd_sdhc
-        .import fat_montar, dir_abrir_raiz, dir_abrir_c, dir_siguiente, dir_guardar, dir_restaurar, ent_clus
+        .import fat_montar, dir_abrir_raiz, dir_abrir_c, dir_siguiente, dir_guardar, dir_restaurar, ent_clus, n_edfc
         .import fat_error, fat_tipo, fat_spc, lfn_buf, lfn_val
+        .import n_punto
         .import lanzar, l_error, nombre_rbf, ultimo_juego, ult_pagina, ult_fila
         .import partida_pendiente, pt_err, banco_marca, fds_pend, partida_nombre, gg_pantalla, gg_aviso
         .import orden_ini, orden_clave, orden_fin, orden_k, orden_letra, ord_ok, orden_pos_ptr, orden_pos_traer
@@ -118,7 +119,7 @@ mando_lo:   .res 1              ; byte bajo de la dirección de la PPU donde van
         .segment "BSS"
 vol_reg:    .res 6              ; volumen del sonido de expansión de cada chip: FDS, VRC6, VRC7, 5B, N163, MMC5; 0-8 (4 = calibrado),
                                 ; el valor del reg 137 al lanzar un juego con ese chip (lanzar.s)
-opc_rst:    .res 1              ; RESET reinicia el juego (1; de fábrica 0): N8OP +15 (y +16 = su suma + $A5); lanzar.s, reg 136
+opc_rst:    .res 1              ; bit 0 = RESET reinicia el juego, bit 1 = ocultar la carpeta EDFC (de fábrica 0): N8OP +15 (y +16 = su suma + $A5); lanzar.s, reg 136
 opc_idi:    .res 1              ; idioma elegido (0-6: os.inc, IDIOMAS): N8OP +23 (y +24 = su suma con +7)
 opc_bits:   .res 1              ; opciones: bit 0 = diagnóstico a la vista (de fábrica, 0); bit 1 = 1: no abrir el último juego al
                                 ; encender (de fábrica, 0 = sí); bits 2-3 = tema de colores (0 = clásico); bits 4-5 = idioma
@@ -1116,7 +1117,7 @@ abrir_actual:
         bne     @c
         jmp     dir_abrir_c
 
-; Siguiente entrada que se lista (salta «.», «..», lo oculto y lo que empieza por punto). Acarreo = 1 al final.
+; Siguiente entrada que se lista (salta «.», «..», lo oculto, lo que empieza por punto y, si se pide en las opciones, EDFC en la raíz: issue 39). Acarreo = 1 al final.
 ent_sig:
 @otra:  jsr     dir_siguiente
         bcs     @fin
@@ -1133,7 +1134,19 @@ ent_sig:
         lda     lfn_buf
         cmp     #'.'
         beq     @otra
-@ok:    clc
+@ok:    lda     opc_rst                 ; (bit 1: «Ocultar carpeta EDFC»)
+        and     #2
+        beq     @si
+        lda     ruta_n
+        bne     @si
+        ldy     #10
+@edfc:  lda     (dir_ent),y
+        cmp     n_edfc,y
+        bne     @si
+        dey
+        bpl     @edfc
+        bmi     @otra
+@si:    clc
 @fin:   rts
 
 ; Recorre la carpeta actual: cuenta las entradas y guarda dónde empieza cada bloque de 16. Acarreo = 1 si falla.
@@ -2106,7 +2119,7 @@ cargar_ultimo:
 ; ------------------------------------------------------------------------------------------------ opciones
 ; Select+Start: la pantalla de opciones (opciones.s, el overlay 1) corre en el banco 8: ovl_cargar lo lee de la tarjeta y deja
 ; el banco 8 en la ventana. Si no se puede (OS.BIN no encontrado o de otra compilación...), el mensaje L_SD con su código.
-OPC = $6120                     ; banco 8: "N8OP", +4 paso del FDS (0-8), +5 suma, +6 opciones, +7 suma + $A5, +8..+13 pasos de FDS, VRC6, VRC7, 5B, N163 y MMC5, +14 $5A + su suma, +15 RESET reinicia el juego (0/1), +16 suma + $A5, +23 idioma, +24 su suma con +7
+OPC = $6120                     ; banco 8: "N8OP", +4 paso del FDS (0-8), +5 suma, +6 opciones, +7 suma + $A5, +8..+13 pasos de FDS, VRC6, VRC7, 5B, N163 y MMC5, +14 $5A + su suma, +15 RESET reinicia el juego (bit 0) y ocultar EDFC (bit 1), +16 suma + $A5, +23 idioma, +24 su suma con +7
 opciones:
         lda     #0
         sta     esc_act
@@ -2169,8 +2182,8 @@ opc_cargar:
         sta     vol_reg,x
         dex
         bpl     @v
-@op:    lda     OPC+15                  ; RESET reinicia el juego: 0 o 1 con su suma (un N8OP de antes: 0)
-        cmp     #2
+@op:    lda     OPC+15                  ; RESET reinicia el juego (bit 0) y ocultar EDFC (bit 1), con su suma (un N8OP de antes: 0)
+        cmp     #4
         bcs     @o6
         tax
         adc     #$A5                    ; (acarreo = 0)
@@ -2635,7 +2648,6 @@ nom_desp:
         .endrepeat
 pot10:  .byte   1, 10, 100, 1000 & $FF
 pot10_hi: .byte 0, 0, 0, 1000 >> 8
-n_punto: .byte  ".          "
 
 ; mensajes del lanzador (L_* de lanzar.s): sus textos y ayudas están en el bloque de idioma (textos.json: m1-m27, a1-a27)
 M_PROF = 9
