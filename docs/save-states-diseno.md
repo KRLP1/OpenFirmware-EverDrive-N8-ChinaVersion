@@ -1444,7 +1444,7 @@ Decisión del usuario: solo los que no han dado ningún error. Se toma como crit
   colgarse. Siguen bien Super Mario Bros., Mega Man 2, Contra, Gradius, SMB3, Battletoads-Double Dragon, Castlevania III, Just Breed, Megami
   Tensei II, Akumajou Densetsu, Gimmick!, Lagrange Point y SMB2 de FDS; el NSF suena con 107, 108 y 109. En la NES aún no ha corrido.
 
-## Motor v7: juegos con 512 KiB de CHR-ROM (26-12-2026, bien en el PC y en la Famicom; falta la NES)
+## Motor v7: juegos con 512 KiB de CHR-ROM (26-12-2026, bien en el PC, en la Famicom y, los probados, en la NES)
 Ocupan toda la SRAM CHR, también el banco 127, donde el OS deja la fuente del menú y de los mensajes. Hasta ahora se lanzaban sin save states.
 La solución es prestar a la fuente los primeros 8 KiB de su CHR y reponerlos al salir. El motor pasa a la **versión 7**: el OS y los RBF 100-106 y
 254 van juntos (con unos RBF anteriores, este OS lanza los juegos sin save states).
@@ -1509,7 +1509,8 @@ De los 83 archivos locales con 512 KiB de CHR:
 - En la partida, Start es la pausa: Abajo+Start y Arriba+Start también la ponen o la quitan.
 - El motor va en todos los RBF de juegos: recompilados los 12.
 - **En la Famicom (26-12-2026, OS 1.3.0.7 y los RBF de `7549c8e`), bien.** Egger Land, en la partida: guardar, dos cargas que devuelven al personaje a
-  su sitio y el menú. También Metroid (FDS), Super Mario Bros. 3 (en el mapa) y Akumajou Densetsu, con dos cargas cada uno; nada se disparó solo al jugar. En la NES, pendiente.
+  su sitio y el menú. También Metroid (FDS), Super Mario Bros. 3 (en el mapa) y Akumajou Densetsu, con dos cargas cada uno; nada se disparó solo al jugar.
+- **En la NES (26-12-2026, los mismos archivos).** Egger Land, Super Mario Bros. 2 (FDS) y Metroid, bien.
 - En la partida, Select es rendirse: abrir el menú con Arriba+Select y volver al juego cuesta una vida. Se evita cargando un estado o eligiendo otra
   combinación para el menú en las opciones.
 - La portada pide la cara B: el cambio llega solo, pero tarda; B+Select durante 1 s también lo hace.
@@ -1520,7 +1521,8 @@ Adeul (156), The King of Fighters '96 (187) y los dos del 215. El RESET corto co
 Con el 1.3.0.7, bien también SMB3, Super Mario Bros. 2 de FDS y los cuatro NSF de prueba (VRC7, VRC6, FDS y 5B; el reproductor, en inglés, polaco y ruso). Con el
 1.3.0.5, un juego de los mappers 0, 1, 2, 3, 24, 26 y 85.
 
-**NES.** Pendiente. Lo que el PC no enseña: que la PPU escriba bien la CHR de estos juegos en el modo SS (es el mismo camino que la CHR-RAM, ya
+**NES (26-12-2026, OS 1.3.0.7).** Bien Metal Slader Glory, Street Fighter II Nostalgic (en combate; en el K.O. y en la presentación las teclas no
+responden), 112, 156 y los cuatro NSF. Lo que el PC no enseña: que la PPU escriba bien la CHR de estos juegos en el modo SS (es el mismo camino que la CHR-RAM, ya
 probado) y el RESET corto con el menú abierto. Si la
 FPGA no llegara a ver un RESET muy corto (en la NES M2 llega a pararse menos de 0,16 ms), el modo SS seguiría puesto y la CPU arrancaría en el mapa
 del OS, no en el del juego: tampoco ahí correría con los gráficos cambiados.
