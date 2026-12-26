@@ -1492,6 +1492,17 @@ De los 83 archivos locales con 512 KiB de CHR:
 - **En la Famicom (26-12-2026, OS 1.3.0.7), bien.** Guardar y cargar dos veces en el título y en una escena ilustrada; el menú dentro del juego se
   lee y la imagen vuelve limpia; el estado se carga también después de volver al OS y lanzarlo otra vez. Street Fighter II Nostalgic, sin probar.
 
+### Egger Land (FDS): las teclas no hacían nada (issue 43)
+- **Causa.** Jugando (rutina en `$DECA`, dentro del NMI) el juego lee A, B, Select y Start y después las direcciones solo hasta la primera
+  pulsada: 6 lecturas de `$4016` con Abajo+Start y 5 con Arriba+Start o Arriba+Select. El motor solo comparaba la combinación con la octava lectura, así
+  que ninguna con dirección (salvo Derecha, la octava) llegaba a disparar. La portada lee las 8.
+  Medido en Mesen2 en la primera habitación, con los accesos reales a `$4016`: 6, 5, 5 y, sin pulsar nada, 8.
+- **Arreglo** (`ss_motor.v`). Si al llegar el strobe siguiente la lectura se quedó en 5-7 y la última dio 1, las que faltan cuentan como sin
+  pulsar y se compara igual: hace falta la misma dos veces seguidas y mantenerla no repite. Las lecturas que se quedan en la cuarta (Metroid) o
+  que acaban en 0 siguen sin contar: no se sabe qué hay detrás. El OS no cambia y la versión del motor tampoco (7).
+- **Prueba.** `tb_ss_motor` imita la lectura del juego con las cinco combinaciones posibles (con el motor anterior, 4 en rojo). En la consola, pendiente.
+- El motor va en todos los RBF de juegos: recompilados los 12 (holgura mínima 0,215 ns en los ocho que lo llevan); `make -C hdl sim` entera, sin fallos.
+
 ### Pruebas en consola
 **Famicom (26-12-2026, OS 1.3.0.5).** Guardar y cargar dos veces, bien: Fighting Hero III (112), Street Fighter Zero 2 '97 (121), Janggun-ui
 Adeul (156), The King of Fighters '96 (187) y los dos del 215. El RESET corto con el menú abierto, sin comprobar en estos juegos.

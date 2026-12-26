@@ -11,6 +11,8 @@
 //    252.RBF del clon con el OS v13). El byte se compara con las tres combinaciones (las escribe el OS al lanzar en
 //    $43F9-$43FB; de fábrica Abajo+Start = guardar, Arriba+Start = cargar, Arriba+Select = menú): solo dispara la segunda
 //    lectura seguida con la combinación (un fallo de lectura no dispara; mantenerla pulsada tampoco repite).
+//    Lecturas cortadas (issue 43): Egger Land (FDS) lee las direcciones solo hasta la primera pulsada (5-8 lecturas). Si al
+//    llegar el strobe siguiente la lectura se quedó en 5-7 y la última dio 1, las que faltan cuentan como sin pulsar.
 // 2. Gancho del NMI solo con una acción pendiente: la lectura del vector ($FFFA/$FFFB) devuelve $4200 y la CPU salta a
 //    la M4K de este módulo, que la FPGA sirve en $4200-$43FF solo mientras dura el gancho (est = SONDEO). El programa del
 //    gancho (lo escribe el OS al lanzar, os/src/ss.s) lee la acción en $43F8 y entra en el modo SS; sin acción (no
@@ -143,6 +145,10 @@ module ss_motor (
     wire armado = ss_cfg[0] && !os_mode && !ss_os && mando_ok && accion != 8'd0;
     wire bit_mando = cpu_d[0] | cpu_d[1];
     wire [7:0] pad_juego = {sh[6:0], bit_mando};
+    // la lectura cortada en una dirección pulsada: las 5-7 leídas, a la izquierda, y el resto a 0
+    wire       corta     = pend && n16[2] && n16[1:0] != 2'd0 && sh[0];
+    wire [7:0] pad_corto = n16[1:0] == 2'd1 ? {sh[4:0], 3'd0} : n16[1:0] == 2'd2 ? {sh[5:0], 2'd0} : {sh[6:0], 1'b0};
+    wire [7:0] pad_nuevo = a_4016 && wr ? pad_corto : pad_juego;    // el strobe cierra la cortada; si no, la octava
     // el byte del mando de 8 lecturas: la acción (dispara el segundo seguido igual; mantenerlo no repite)
     function [7:0] accion_de(input [7:0] p, input [7:0] ant, input ig);
         accion_de = (p != ant || ig) ? 8'd0 : p == c_guardar ? 8'd1 : p == c_cargar ? 8'd2 : p == c_menu ? 8'd3 : 8'd0;
@@ -188,15 +194,15 @@ module ss_motor (
                 end else if (a_4016 && cpu_rw && n16 != 4'd8) begin
                     n16 <= n16 + 4'd1;
                     sh  <= pad_juego;
-                    if (n16 == 4'd7) begin
-                        pend    <= 1'b0;
-                        pad_ant <= pad_juego;
-                        igual   <= pad_juego == pad_ant;
-                        if (accion == 8'd0) accion <= accion_de(pad_juego, pad_ant, igual);
-                    end
+                    if (n16 == 4'd7) pend <= 1'b0;
                 end else if (a_4017 && cpu_rw && n17 != 4'd8) begin
                     n17 <= n17 + 4'd1;
                     if (n17 == 4'd7) pend <= 1'b0;
+                end
+                if (a_4016 && (wr ? corta : n16 == 4'd7)) begin
+                    pad_ant <= pad_nuevo;
+                    igual   <= pad_nuevo == pad_ant;
+                    if (accion == 8'd0) accion <= accion_de(pad_nuevo, pad_ant, igual);
                 end
             end
             // ---- el programa del gancho y el OS

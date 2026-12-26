@@ -141,6 +141,37 @@ module tb_ss_motor;
             ext_on = 1'b0;
         end
     endtask
+    task juego_n(input [7:0] pad, input integer n);    // strobe y n lecturas
+        integer k;
+        begin
+            cpu_write(16'h4016, 8'h01); cpu_write(16'h4016, 8'h00);
+            ext_on = 1'b1;
+            for (k = 7; k > 7 - n; k = k - 1) begin mando_d = 8'h40 | pad[k]; cpu_read(16'h4016); end
+            ext_on = 1'b0;
+        end
+    endtask
+    task juego_corta(input [7:0] pad);                 // como Egger Land: 4 y las direcciones hasta la primera pulsada
+        juego_n(pad, pad[3] ? 5 : pad[2] ? 6 : pad[1] ? 7 : 8);
+    endtask
+    // Fotogramas de Egger Land con la combinación: dispara una vez, con su acción, y mantenerla no repite.
+    task corta_accion(input [7:0] pad, input [7:0] esperada);
+        integer f, n;
+        begin
+            n = 0;
+            for (f = 0; f < 8; f = f + 1) begin
+                juego_corta(pad); calma(256); nmi_vector;
+                if (vec_lo === 8'h00) begin
+                    n = n + 1;
+                    check(f == 1 || f == 2, "lectura cortada: dispara con la segunda o al strobe siguiente");
+                    leer_esperar(16'h4200, 8'h8D, "lectura cortada: el programa del gancho");
+                    leer(16'h43F8);
+                    check(v == esperada, "lectura cortada: la acción");
+                    fuera;
+                end
+            end
+            check(n == 1, "lectura cortada: un solo disparo");
+        end
+    endtask
     reg [7:0] r133 = 8'd0;                     // reg 133 al arrancar ($80 = CHR-RAM)
     task arrancar(input [7:0] mapper, input [7:0] cfg_v, input [7:0] ss);
         begin
@@ -633,6 +664,37 @@ module tb_ss_motor;
         check(v == 8'h02, "v5: cargar");
         fuera;
         back_to_menu;
+        // ---- issue 43, Egger Land (FDS): lee las direcciones solo hasta la primera pulsada (5-8 lecturas)
+        cpu_write(16'h43F9, 8'h14); cpu_write(16'h43FA, 8'h18); cpu_write(16'h43FB, 8'h28);
+        arrancar(8'd0, 8'h00, 8'h01);
+        for (i = 0; i < 3; i = i + 1) begin
+            juego_corta(8'h00); calma(256);
+            corta_accion(i == 0 ? 8'h14 : i == 1 ? 8'h18 : 8'h28, i + 1);
+        end
+        // las cuatro direcciones, y una combinación de la que sí lee las 8 (Derecha es la octava)
+        cpu_write(16'h43F9, 8'h12); cpu_write(16'h43FA, 8'h11);           // (con el juego en marcha no se escriben)
+        back_to_menu;
+        cpu_write(16'h43F9, 8'h12); cpu_write(16'h43FA, 8'h11);
+        arrancar(8'd0, 8'h00, 8'h01);
+        juego_corta(8'h00); calma(256);
+        corta_accion(8'h12, 1);
+        juego_corta(8'h00); calma(256);
+        corta_accion(8'h11, 2);
+        // solo la dirección, o solo Start: nada
+        for (i = 0; i < 6; i = i + 1) begin
+            juego_corta(i < 3 ? 8'h08 : 8'h10); calma(256); nmi_vector;
+            check(vec_lo === 8'hzz, "lectura cortada sin combinación: sin gancho");
+        end
+        // cinco lecturas que acaban en 0, o cuatro que acaban en Start: no se sabe qué hay detrás, nada
+        back_to_menu;
+        cpu_write(16'h43F9, 8'h10); cpu_write(16'h43FA, 8'h20);
+        arrancar(8'd0, 8'h00, 8'h01);
+        for (i = 0; i < 6; i = i + 1) begin
+            juego_n(i < 3 ? 8'h10 : 8'h20, i < 3 ? 4 : 5); calma(256); nmi_vector;
+            check(vec_lo === 8'hzz, "lectura a medias que no acaba en una dirección: sin gancho");
+        end
+        back_to_menu;
+        cpu_write(16'h43F9, 8'h60); cpu_write(16'h43FA, 8'h12); cpu_write(16'h43FB, 8'h28);
 
         // ---- fase 4a: el espía de los registros de sonido (VRC6, VRC7) en $4240 y la exportación
         for (i = 0; i < 64; i = i + 1) cpu_write(16'h4240 + i, 8'h00);     // el OS la pone a cero al lanzar
