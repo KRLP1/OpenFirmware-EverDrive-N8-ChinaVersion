@@ -960,7 +960,7 @@ for n in [x for x in (23, 45, 187, 268, 176, 5) if x in EN_OS][k_::n_]:
     g = m.ram[0x12]
     fotogramas(m, 9)
     fotogramas(m, 3, 0x28)
-    comprobar(espera(m, 'Volver al menú del OS') and 'Ranura 1: ocupada' in m.pantalla() and '◀▶' in m.pantalla(), f'{nom}.NES: el menú se lee, con sus acentos y flechas')
+    comprobar(espera(m, 'Volver al menú del OS') and 'Ranura 1: ocupada' in m.pantalla() and '◀▶' in m.pantalla() and 'la ranura ◀1▶' in m.pantalla(), f'{nom}.NES: el menú se lee, con sus acentos y flechas')
     tecla_menu(m, 0x01)                         # la ranura 2, y guardar
     m.pad = 0x80
     m.correr(3000)
@@ -1175,14 +1175,14 @@ comprobar(m.nt[0] == 0x33 and m.chr[0] == 0x22 and m.pal[1] == 0x16 and m.ss_ctl
 c = m.ram[0x12]
 fotogramas(m, 3, 0x28)
 p_ = pantalla_ss(m)
-comprobar('SAVE STATES' in p_ and 'Guardar en la ranura 1' in p_ and 'Cargar la ranura 1' in p_ and 'Volver al juego' in p_
+comprobar('SAVE STATES' in p_ and 'Guardar en la ranura ◀1▶' in p_ and 'Cargar la ranura ◀1▶' in p_ and 'Volver al juego' in p_
           and 'Volver al menú del OS' in p_, 'menú: título y las cuatro opciones')
 comprobar(list(m.pal[0:12:4]) == [0x0F, 0x0F, 0x0F] and m.pal[1] == 0x30 and m.pal[5] == 0x16 and m.pal[9] == 0x28,
           f'menú: los colores del tema del OS (clásico: fondo, texto, fila elegida, línea de información) ({bytes(m.pal[:12]).hex()})')
 comprobar('Ranura 1: ocupada' in p_ and 'Ranura 2: vacía' in p_ and 'Ranura 4: vacía' in p_, 'menú: el estado de las ranuras')
 tecla_menu(m, 0x01); tecla_menu(m, 0x01)         # derecha dos veces: la ranura 3
 p_ = m.pantalla()
-comprobar('Guardar en la ranura 3' in p_ and 'Cargar la ranura 3' in p_, 'menú: ▶ cambia la ranura (3)')
+comprobar('Guardar en la ranura ◀3▶' in p_ and 'Cargar la ranura ◀3▶' in p_, 'menú: ▶ cambia la ranura (3), entre flechas')
 comprobar(any(l.lstrip().startswith('▶ Guardar') or '▶ Guardar' in l for l in p_.split('\n')), 'menú: el cursor en «Guardar»')
 m.pad = 0x80                                       # A: guardar en la 3
 m.correr(3000)
@@ -1212,6 +1212,16 @@ p_ = pantalla_ss(m, lambda m: 'Nada en la ranura 2' in m.pantalla(), 200)
 comprobar('Nada en la ranura 2' in p_, 'menú: cargar la ranura 2 (vacía): «Nada en la ranura 2»')
 acabar(m)
 comprobar(m.ram[0x12] in ((c + 2) & 0xFF, (c + 3) & 0xFF) and m.nt[0] == 0x33, f'... y el juego sigue como estaba ({m.ram[0x12]:02X} {c:02X})')
+# con una sola ranura (sin archivo, o con clústeres grandes) no hay nada que cambiar: el número sin flechas
+fotogramas(m, 2)
+n17, n16 = m.prgram[0x10171], m.prgram[0x10170]
+m.prgram[0x10171], m.prgram[0x10170] = 1, 0
+fotogramas(m, 3, 0x28)
+p_ = pantalla_ss(m)
+comprobar('Guardar en la ranura 1' in p_ and 'Cargar la ranura 1' in p_ and '1▶' not in p_, 'menú: con una sola ranura, sin flechas')
+tecla_menu(m, 0x40)
+acabar(m)
+m.prgram[0x10171], m.prgram[0x10170] = n17, n16
 # volver al juego (B). (Antes, dos fotogramas sin nada: el motor no repite si no ve soltar la combinación)
 fotogramas(m, 2)
 c = m.ram[0x12]
@@ -1321,7 +1331,7 @@ def menu_en(m, i):
     tt = {k[0]: k[1 + i] for k in sst.TEXTOS}
     fotogramas(m, 3, 0x28)                            # Arriba+Select, la de fábrica
     p = pantalla_ss(m)
-    esp = ['SAVE STATES', tt['GUARDAR'] + '1', tt['CARGAR'] + '1', tt['JUEGO'], tt['MENU_OS'], tt['RANURA'] + '1' + tt['VACIA'], tt['AYUDA']]
+    esp = ['SAVE STATES', tt['GUARDAR'] + '◀1▶', tt['CARGAR'] + '◀1▶', tt['JUEGO'], tt['MENU_OS'], tt['RANURA'] + '1' + tt['VACIA'], tt['AYUDA']]
     return all(e in p for e in esp), p
 img_idi = imagen('idiomas_ss.img', {'JUEGO.NES': rom_juego()})
 for i_, idi_ in enumerate(IDIS):

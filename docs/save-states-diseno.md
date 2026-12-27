@@ -385,7 +385,7 @@ colores, y los mappers **1 (MMC1)** y **4 (MMC3)** además de 0/2/3/7. En la NES
   al restaurar B (MMC1: 1 + 20 + los bits del serie; MMC3: 22; 2/3/7: 1).
 - Mensajes (~0,7 s, pantalla negra): «Guardado en la ranura N», «Cargada la ranura N», «Nada en la ranura N», «Error de la
   SD», «Guardado solo en memoria», «Cargado de memoria», «Nada guardado».
-- Menú (Arriba+Select): título, «Guardar en la ranura N», «Cargar la ranura N», «Volver al juego», «Volver al menú del OS»,
+- Menú (Arriba+Select): título, «Guardar en la ranura ◀N▶», «Cargar la ranura ◀N▶» (sin flechas si solo hay una ranura), «Volver al juego», «Volver al menú del OS»,
   el estado de cada ranura (lee su sector 0) y la ayuda; ▲▼ eligen, ◀▶ cambian la ranura, A hace, B o Start vuelven.
 - Bloque versión 2 (un `.sst` de la versión 1 se ve vacío).
 - **Silencio** mientras dura el modo SS (`$4015 = 0` al entrar; al salir, el `$4015` espiado en la Famicom o `$0F` en la NES):
@@ -1367,7 +1367,13 @@ Save states en los 60 mappers de la tanda 6a. Con ellos son 141 de los 199 que c
   no tienen ROM local y los que solo tienen juegos sin save states (46, 234 y 246).
 - Metroid (FDS), lanzado lo primero con la consola fría: bien (1 fallo en 6 arranques en total).
 
-**NES.** Pendiente.
+**NES (26-12-2026, OS 1.3.0.16 y 1.3.0.17).** Guardar, cambiar de pantalla y cargar, dos veces. Donde había estado de la Famicom, se cargó primero.
+- Bien, los 36 de la Famicom. Los multijuegos, dentro de un juego y no en la lista: Adventure Island (58), Lunar Ball (57 y 212), The Legend of
+  Kage (59), Battle City (60), Super Mario Bros. (229), Super Fight I (286) y, en el texto de la misión, Cosmos Cop (41). También en partida, F-15 City War
+  (173), Venice Beach Volleyball (172), Strike Wolf (36), Magic Jewelry II (216) y Shenghuo Liezhuan (240).
+- Solo en menús, títulos o textos, no en partida: 132, 150, 227, 242 y 244. El 31 es una colección de música.
+- F-15, Venice Beach y Strike Wolf necesitan el arreglo de la protección en `$4100` (`gg.s`, `ctab`; ver `docs/hardware-fpga.md`).
+- Con el mando emulado, pulsar 200 ms: con 80 ms algunos menús (58 y 212) no se enteraban y parecía un fallo del mapper.
 
 ## Fase 6b: lo implementado (25-12-2026)
 Save states en los 33 mappers de la tanda 6b. Con ellos son 174 de los 199 que carga el firmware para jugar. Faltan los 25 de la 6c.
@@ -1417,7 +1423,10 @@ Save states en los 33 mappers de la tanda 6b. Con ellos son 174 de los 199 que c
   Mesen2 sí arrancan; para el 199 no hay ROM local que arranque.
 - Los otros 11 no tienen ROM local (44, 49, 52, 182, 205, 220 y 248) o solo juegos sin save states (12, 134, 197 y 198).
 
-**NES.** Pendiente.
+**NES (26-12-2026, OS 1.3.0.17).** Cargar el estado de la Famicom, guardar, cambiar de pantalla y cargar, dos veces.
+- Bien, los 20 mappers de la Famicom (23 juegos con las dos variantes del 116, 176 y 268). En partida: 116 (Kart Fighter y Somari), 121, 196, 215 y 250;
+  los demás, en menús, títulos o textos. El 45 (7-in-1), además, dentro de Tennis. También SMB3 (4), dentro del nivel 1-1.
+- Con los estados de la Famicom del 121, 196 y 250 la primera foto sale negra o en el rótulo del nivel: se guardaron en una transición, y siguen hasta la partida.
 
 ## v1.3.0-beta5: qué mappers llevan save states (25-12-2026)
 Decisión del usuario: solo los que no han dado ningún error. Se toma como criterio la prueba en consola: 136 de los 174 programados.

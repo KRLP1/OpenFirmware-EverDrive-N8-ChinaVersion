@@ -60,6 +60,7 @@ def bloque(idioma):
     cadenas = [bytes(fuente.codigo(c, idioma) for c in t[i]) + b'\0' for t in TEXTOS]
     for t, c in zip(TEXTOS, cadenas):
         assert len(c) - 1 + (1 if t[i].endswith(' ') else 0) <= MAX_COL, (t[0], t[i])
+        assert t[0] not in ('GUARDAR', 'CARGAR') or len(c) - 1 + 3 <= MAX_COL - 3, (t[0], t[i])     # en la columna 5, con ◀N▶ detrás
     tabla = 2 * len(TEXTOS)
     desp, salida = [], bytearray()
     for c in cadenas:

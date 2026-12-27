@@ -1155,7 +1155,7 @@ cursores:
         bne     @c
         rts
 
-; La cifra de la ranura actual al final de «Guardar en la ranura N» y «Cargar la ranura N».
+; La ranura actual al final de «Guardar en la ranura ◀N▶» y «Cargar la ranura ◀N▶»; sin flechas si solo hay una.
 cifras:
         ldx     #0
 @c:     stx     m_i
@@ -1183,11 +1183,20 @@ cifras:
         adc     #0
         sta     PPUADDR
         sty     PPUADDR
-        lda     r_reg+16
+        ldx     r_reg+17
+        dex                             ; X = 0: una sola ranura
+        beq     :+
+        lda     #C_IZQ
+        sta     PPUDATA
+:       lda     r_reg+16
         clc
         adc     #'1'
         sta     PPUDATA
-        ldx     m_i
+        txa
+        beq     :+
+        lda     #CURSOR
+        sta     PPUDATA
+:       ldx     m_i
         inx
         cpx     #2
         bne     @c
