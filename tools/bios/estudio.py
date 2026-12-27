@@ -78,6 +78,8 @@ def pruebas(a):
     base = trabajo / 'base'
     base.mkdir()
     shutil.copy(a.os, base / 'OS.BIN')
+    if (pathlib.Path(a.os).parent / 'OSX.BIN').exists():   # las ranuras $80 y $81 (1.3.0.59)
+        shutil.copy(pathlib.Path(a.os).parent / 'OSX.BIN', base / 'OSX.BIN')
     shutil.copy(a.rbf, base / '255.RBF')
     fallos = 0
 

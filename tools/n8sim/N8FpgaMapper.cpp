@@ -287,7 +287,7 @@ void N8FpgaMapper::InitMapper(RomData& romData)
 	const char* fill = getenv("N8_PRGRAM_FILL");
 	_prgRam.assign(0x20000, fill ? (uint8_t)strtol(fill, nullptr, 0) : 0x00);
 	// N8_SS_PRGRAM: la PRG-RAM entera (128 KiB) tal como la deja el OS al lanzar un juego con los save states (la imagen del OS
-	// con el código residente en $D580 y el registro SS_REG del banco 8; os/herramientas/probar_ss.py --volcar la saca).
+	// con el código residente en $D5C0 y el registro SS_REG del banco 8; os/herramientas/probar_ss.py --volcar la saca).
 	if(const char* img = getenv("N8_SS_PRGRAM")) {
 		FILE* f = fopen(img, "rb");
 		if(f) {

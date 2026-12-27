@@ -3,6 +3,7 @@
 BIOS del cartucho lee de la tarjeta sale de este repositorio (nada de Krikzz).
 
   SD/EDFC/OS.BIN              el OS propio (os/build/OS.BIN)
+  SD/EDFC/OSX.BIN             sus overlays de más: multijuego y COOLBOY (os/build/OSX.BIN, 1.3.0.59)
   SD/EDFC/NSFPLAY.BIN         el reproductor NSF (os/build/NSFPLAY.BIN): el OS lo copia a la SRAM al abrir un .nsf
   SD/EDFC/LANG.BIN            los idiomas del OS (os/build/LANG.BIN): inglés, español, portugués de Brasil, alemán, francés, polaco y ruso. Sin él el OS
                               va en inglés (el inglés está dentro de OS.BIN) y avisa si el idioma guardado es otro
@@ -11,6 +12,8 @@ BIOS del cartucho lee de la tarjeta sale de este repositorio (nada de Krikzz).
   SD/EDFC/MAPS/107.RBF        el reproductor NSF (hdl/out): mapper 31 con los chips de sonido y los niveles de canal
   SD/EDFC/MAPS/108.RBF        el reproductor NSF con el VRC7 (hdl/out), para los NSF que solo declaran ese chip
   SD/EDFC/MAPS/109.RBF        el reproductor NSF con el FDS (hdl/out), para los NSF que declaran ese chip
+  SD/EDFC/MAPS/111-122.RBF    multijuegos y ROM grandes (hdl/out): multijuegos (111 COOLBOY, 112 Action 52, 114 mapper 45) y cachés de bancos
+                              (117 MMC5, 113 mapper 63, 115 mapper 176, 116 mapper 162, 118 mapper 256, 119 mapper 90, 121 varios), 122 Jim Power
   SD/EDFC/MAPS/254.RBF        el Famicom Disk System (hdl/out; la BIOS FDS la pone el usuario: EDFC/DISKSYS.ROM)
   SD/EDFC/MAPROUT.BIN         mapper -> RBF, generado desde n8_top.v (con el 254 -> 254.RBF)
   SD/EDFC/SAVE/               carpeta vacía para las partidas (el OS la crea si falta)
@@ -32,7 +35,7 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-RBFS = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 254, 255]
+RBFS = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 111, 112, 113, 114, 115, 116, 117, 118, 119, 121, 122, 254, 255]
 
 
 def git(*a):
@@ -91,6 +94,10 @@ def main():
     if os_bin.stat().st_size != 0xE000:
         sys.exit(f"{os_bin} mide {os_bin.stat().st_size} bytes y tendría que medir 57344 (24 KiB de overlays y 32 KiB de imagen)")
     (stage / "SD/EDFC/OS.BIN").write_bytes(os_bin.read_bytes())
+    osx_bin = ROOT / "os/build/OSX.BIN"                                 # las ranuras $80-$83 (multijuego, COOLBOY, Jim Power, UNIF)
+    if not osx_bin.exists() or osx_bin.stat().st_mtime < os_bin.stat().st_mtime - 5 or osx_bin.stat().st_size != 0x4000:
+        sys.exit(f"{osx_bin} falta, es de otra compilación o no mide 16384 bytes: make -C os")
+    (stage / "SD/EDFC/OSX.BIN").write_bytes(osx_bin.read_bytes())
     (stage / "SD/EDFC/LANG.BIN").write_bytes(lang_bin.read_bytes())    # EDFC/LANG.BIN: los siete idiomas
     nsf_bin = ROOT / "os/build/NSFPLAY.BIN"                             # el reproductor NSF (os/nsf)
     ultima_nsf = max(p.stat().st_mtime for p in list((ROOT / "os/nsf").iterdir()) + [ROOT / "os/herramientas/fuente.py"])

@@ -1,0 +1,24 @@
+{
+  "nombre": "Mortal Kombat 4 (hack de música sobre UMK3)",
+  "rom": "/tmp/mk4/in/mk4.nes",
+  "arranque": [["esperar", 400], ["START"], ["esperar", 120], ["START"], ["esperar", 120]],
+  "seleccion": {
+    "indice": 5, "inicio": 1, "confirmar": "START",
+    "transiciones": "seleccion_mk4.json",
+    "luchadores": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,21,22,23,24,25,26],
+    "ocultos": [20, 27]
+  },
+  "combate": {
+    "vida_propia": 184, "vida_rival": 185, "temporizador": 178,
+    "barra": { "y": 27, "x0": 9, "x1": 110, "color": 17, "minimo": 20 },
+    "nombre_propio": [8, 32, 72, 40], "nombre_rival": [144, 32, 248, 40],
+    "ronda_max": 900, "matar_rival": 200
+  },
+  "movimientos": [
+    ["A"], ["B"], ["RIGHT+A"], ["RIGHT+B"], ["DOWN+A"], ["DOWN+B"], ["LEFT"], ["RIGHT"], ["UP"], ["UP+RIGHT"], ["UP+LEFT"],
+    ["DOWN","DOWN+RIGHT","RIGHT+A"], ["DOWN","DOWN+RIGHT","RIGHT+B"], ["DOWN","DOWN+LEFT","LEFT+A"], ["DOWN","DOWN+LEFT","LEFT+B"],
+    ["RIGHT","DOWN","DOWN+RIGHT+A"], ["RIGHT","DOWN","DOWN+RIGHT+B"], ["LEFT","DOWN","DOWN+LEFT+A"], ["LEFT","DOWN","DOWN+LEFT+B"],
+    ["LEFT:30","RIGHT+A"], ["LEFT:30","RIGHT+B"], ["DOWN:30","UP+A"], ["DOWN:30","UP+B"], ["RIGHT","RIGHT","A"], ["LEFT","LEFT","B"],
+    ["A","A","B"], ["B","B","A"], ["RIGHT+A","B","DOWN+A"], ["SELECT"], ["SELECT+DOWN"]
+  ]
+}
