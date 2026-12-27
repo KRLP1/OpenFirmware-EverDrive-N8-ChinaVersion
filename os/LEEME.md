@@ -506,8 +506,8 @@ que se mueve el cursor; un aviso («Partida guardada», «Disco FDS guardado») 
 en el banco 8 (PRG-RAM con pila, en `$6040`, con firma `N8UL` y suma). Al encender, el menú abre esa carpeta con el
 cursor sobre el juego, si su primera entrada sigue siendo «.» (si no, la raíz). Al volver de un juego, el cursor se
 pone por el número de la entrada en la FAT, no por la página y la fila, así que cae sobre el juego aunque cambie el
-orden. Son dos ajustes independientes de las opciones: «Último juego al encender» (bit 1 de `N8OP` +6) y «Último juego
-tras RESET» (bit 6): con el segundo en No, la vuelta de un juego abre la raíz con el cursor arriba (como el encendido
+orden. Son dos ajustes independientes de las opciones: «Último juego: encender» (bit 1 de `N8OP` +6) y «Último juego:
+RESET» (bit 6): con el segundo en No, la vuelta de un juego abre la raíz con el cursor arriba (como el encendido
 con el primero en No); la partida se guarda igual. Un reset estando en el menú no cambia.
 
 **Pruebas** (`herramientas/probar_os.py`, 184 casos en total; el modelo lee los tiles rojos como texto y
@@ -678,17 +678,15 @@ final, que encender con la marca la borra sin escribir.
 En la lista, **Select+Start** abre la pantalla de opciones (filas 3-27; al salir, la lista vuelve igual que estaba,
 con el cursor en su sitio). Tiene doce opciones; **▲ ▼** eligen una (dan la vuelta) y **◀ ▶** la cambian (en las de dos valores, cualquiera de las dos pasa al otro;
 mantenida no va y viene). La elegida va
-en rojo en su etiqueta **y** en su valor (flechas incluidas); las demás, en blanco. Las cinco primeras tienen valor:
-etiquetas en las filas 5, 8, 11, 14 y 16 y valores (desde la columna 3) en la fila de debajo (6, 9, 12, 15 y 17), con una
-fila en blanco entre las cuatro primeras; **Ocultar carpeta EDFC**, **Trucos Game Genie** y **RESET reinicia el juego** llevan la etiqueta (columna 1)
-y el valor «◀ No ▶» (columna 23) en la misma fila (18, 19 y 20); las cuatro últimas son **páginas** (sin valor), una por fila, en las
-filas 21-24 (pegadas a la descripción, en la 25). El valor va como «◀ valor ▶» (las
-flechas pegadas al valor, un espacio a cada lado) y el resto de la fila, en blanco hasta la columna 30. Las filas 24-25
-son la **descripción de la opción elegida** (cambia al moverse): Volumen, sus dos líneas («Un volumen por chip» y «Pulsa A
-para ver»); Diagnóstico y los dos Último juego, una; Controles y Acerca de, «Pulsa A para ver»; Idioma y Colores,
-ninguna. Las filas 26-27 son la ayuda:
+en rojo en toda su fila (etiqueta, valor y flechas); las demás, en blanco. Cada opción ocupa una fila: la etiqueta desde la columna 1 y
+el valor, «◀ valor ▶», pegado al borde derecho (▶ siempre en la columna 30). Van en cuatro grupos separados por una fila en
+blanco: idioma, diagnóstico y colores (5-7); los dos «Último juego» (9 y 10); **Ocultar carpeta EDFC**, **Trucos Game Genie** y
+**RESET reinicia el juego** (12-14); y las cuatro **páginas**, sin valor (16-19). El campo del valor mide 14 columnas en el idioma y los
+colores (su etiqueta, 15 letras como mucho) y 8 en las de Sí / No (etiqueta de 22): `valor`, en `opciones.s`, rellena por delante y así
+borra un valor anterior más largo. La fila 25 es la **descripción de la opción elegida** (cambia al moverse; Idioma y Colores no
+tienen) y las filas 26-27, la ayuda:
 
-- **«Language / Idioma»** (igual en todos los idiomas): **English**, **Español**, **Português**, **Deutsch**, **Français**, **Polski** o **Русский** (dan la vuelta; de
+- **«Language/Idioma»** (igual en todos los idiomas): **English**, **Español**, **Português**, **Deutsch**, **Français**, **Polski** o **Русский** (dan la vuelta; de
   fábrica, English). Ver «Idiomas».
 - **«Diagnostics» / «Diagnóstico»:** **Sí** o **No** (de fábrica, No). Con Sí, el menú enseña el
   arranque, los contadores, la tarjeta y el mando en vivo (tabla de «La pantalla»).
@@ -696,15 +694,15 @@ ninguna. Las filas 26-27 son la ayuda:
   dan la vuelta). Se ve al momento (vista previa): al cambiarlo se escriben en la paleta de la PPU sus tres colores
   (fondo, texto, elegido) justo tras la NMI; al arrancar `paleta` sube el tema guardado. Tabla `temas` en
   `principal.s`: clásico `$0F $30 $16`, azul `$01 $30 $28`, verde `$0F $2A $30`, ámbar `$0F $27 $30`.
-- **«Last game at power-on» / «Último juego al encender»:** **Sí** (de fábrica) o **No**. Con No, el arranque en frío
+- **«Last game at power-on» / «Último juego: encender»:** **Sí** (de fábrica) o **No**. Con No, el arranque en frío
   abre la raíz con el cursor arriba; el último juego se sigue guardando. (Antes, «Recordar último juego»; el mismo bit.)
-- **«Last game after RESET» / «Último juego tras RESET»:** **Sí** (de fábrica) o **No**. Con No, al volver de un juego
+- **«Last game after RESET» / «Último juego: RESET»:** **Sí** (de fábrica) o **No**. Con No, al volver de un juego
   con RESET el menú abre la **raíz** con el cursor arriba en vez de la carpeta del juego; la partida se guarda igual.
   Es independiente del anterior (los cuatro casos valen). Un reset estando en el menú no cambia.
 - **«Game Genie cheats» / «Trucos Game Genie» / «Truques Game Genie»:** **Sí** o **No** (de fábrica, **No**: bit 7 de `N8OP` +6 a 0). Con Sí,
   Start sobre un juego con archivo en `EDFC/GG` abre su pantalla de trucos y los trucos activados se aplican al lanzar (ver «Trucos Game Genie»). Su nota
   (fila 25): «Start en un juego los abre».
-- **«Save states»** (igual en todos los idiomas; fila 21): una **página**, sin valor en Opciones (**A** o **▶** la abren, **B** o **Start** vuelven;
+- **«Save states»** (igual en todos los idiomas; fila 16): una **página**, sin valor en Opciones (**A** o **▶** la abren, **B** o **Start** vuelven;
   hasta la beta 5 el Sí/No estaba en Opciones y la gente no llegaba a la página). Sus cinco filas (5, 7, 9, 11 y 13; ▲ ▼ dan la vuelta):
   - **Save states: Activado / Desactivado** (de fábrica, **desactivado**). `N8OP` `+17` (0 o 1) y `+18` = `+17` + `$A5`.
     Activado, al lanzar un juego de un mapper admitido `gg.s` encadena `ss.s` (ver [docs/save-states-diseno.md](../docs/save-states-diseno.md)).
@@ -712,12 +710,11 @@ ninguna. Las filas 26-27 son la ayuda:
   - **Mensaje: Activado / Desactivado** (de fábrica, activado): el aviso «Guardado en la ranura N» o «Cargada la ranura N» en el juego (~0,7 s).
     Desactivado, no sale ni con las teclas ni desde el menú; los errores, «Nada en la ranura N» y los de «solo en memoria» salen siempre. `+25` = 1
     sin mensajes y `+26` = `+25` + `$A5` (si no cuadra, con mensajes).
-- **«Hide EDFC folder» / «Ocultar carpeta EDFC» / «Ocultar pasta EDFC»** (issue 39; fila 18, el valor en la misma fila, columna 23):
+- **«Hide EDFC folder» / «Ocultar carpeta EDFC» / «Ocultar pasta EDFC»** (issue 39; fila 12):
   **Sí** o **No** (de fábrica, **No**). Con Sí, la carpeta `EDFC` de la raíz no sale en la lista del menú (`ent_sig`, `principal.s`); una
   `EDFC` dentro de otra carpeta sí. No toca la tarjeta: en el PC se ve igual, y el OS la sigue usando. Va en el bit 1 de `+15`. Al
   cambiarla se vuelve a recorrer la carpeta y, si es la raíz, el cursor queda en la primera entrada.
-- **«RESET restarts game» / «RESET reinicia juego» / «RESET reinicia jogo»** (v1.2.1; fila 20, el valor en la misma fila,
-  columna 23): **Sí** o **No** (de fábrica, **No**). Se guarda en el bit 0 de `N8OP` `+15` con `+16` = `+15` + `$A5` (un
+- **«RESET restarts game» / «RESET reinicia juego» / «RESET reinicia jogo»** (v1.2.1; fila 14): **Sí** o **No** (de fábrica, **No**). Se guarda en el bit 0 de `N8OP` `+15` con `+16` = `+15` + `$A5` (un
   `N8OP` de antes, sin la suma, deja No) y va en `opc_rst`. El lanzador escribe en el **reg 136** (CART_CFG) ese valor
   (con un NSF, siempre 0: su pantalla dice «RESET: al menú»). Con 1, la FPGA (`n8_os_iface.v`) solo vuelve al menú con
   RESET mantenido **3 s** o con el tercero de **tres resets seguidos** (menos de 2 s entre ellos: la ráfaga del kit Lava
@@ -779,7 +776,7 @@ de etiqueta y valor (`vol_fila`).
 - Un RESET **en el menú** (TIPO_RESET, por ejemplo los resets seguidos del kit Lava) conserva la carpeta, la página y la fila del
   cursor: `principal.s` las guarda cada fotograma en `ult_pagina` / `ult_fila` (ESTADO) y `leer_pagina` las deja dentro de la
   carpeta si ya no caben (otra tarjeta). La vuelta de un juego (TIPO_VUELTA) sigue poniendo el cursor sobre el juego, o en la raíz arriba con
-  «Último juego tras RESET: No»; los resets que lleguen después en el menú conservan ese sitio.
+  «Último juego: RESET» en No; los resets que lleguen después en el menú conservan ese sitio.
 - Mantener una dirección repite a los 20 fotogramas y luego cada 4. `repetir` cuenta llamadas, y el OS no llama mientras lee la SD (cambio de
   página, información del juego): para que soltar y volver a pulsar en ese tiempo cuente como pulsación nueva, la NMI hace `dir_min = dir_min AND botones`
   en cada lectura del mando y `repetir` lo mira (y lo pone a `$FF`): si la dirección que se repetía se soltó, es una pulsación nueva.

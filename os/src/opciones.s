@@ -1,7 +1,7 @@
 ; opciones.s — pantalla de opciones del menú (Select+Start). GPL-3.0-or-later, código propio.
 ;
 ; Doce opciones; ▲ o ▼ eligen una (la elegida, en rojo —la FPGA sirve la fuente roja en sus filas: REG_ROJA—; da la vuelta) y ◀ ▶ la cambian:
-;  - Idioma («Language / Idioma», igual en los tres): inglés, español, portugués de Brasil, alemán, francés, polaco o ruso (de fábrica, inglés). Cargar
+;  - Idioma («Language/Idioma», igual en todos): inglés, español, portugués de Brasil, alemán, francés, polaco o ruso (de fábrica, inglés). Cargar
 ;    un idioma lee su bloque de EDFC/LANG.BIN (idioma.s); si no se puede, se queda el de antes, la pantalla avisa
 ;    (L_SINLANG) y el valor no cambia. Tras cambiarlo, la pantalla se repinta entera con la pantalla apagada y, al salir de
 ;    las opciones, principal.s vuelve a recorrer la carpeta (releer_lista: la lectura de LANG.BIN usó la zona de trabajo).
@@ -24,10 +24,10 @@
 ; idioma para un OS de antes (0 inglés, 1 español, 2 portugués; el que vale es +23, 0-5, con +24 = +23 + +7), bit 6 = 1 si NO se vuelve al juego tras RESET, bit 7 = 1 con los trucos Game Genie
 ; activados (de fábrica 0 = No: con No, gg.s no se carga ni al lanzar ni con Start).
 ;  - Ocultar carpeta EDFC: Sí o No (de fábrica, No; opc_rst bit 1, guardado en N8OP +15 con RESET reinicia el juego). Con Sí, la carpeta
-;    EDFC no sale en la raíz del menú (principal.s: ent_sig; issue 39). No toca la tarjeta. El valor, en la misma fila (18).
-;  - Trucos Game Genie: Sí o No (de fábrica, No); el valor va en la misma fila que la etiqueta (columna 23).
-;  - RESET reinicia el juego: Sí o No (de fábrica, No; opc_rst bit 0, N8OP +15 y +16 = suma + $A5); igual que los trucos, en la fila 20.
-;  - Save states (fila 21, sin valor: A o ▶ abren su página, como la de Volumen: ▲ ▼ eligen la fila, ◀ ▶ cambian, B o Start vuelven).
+;    EDFC no sale en la raíz del menú (principal.s: ent_sig; issue 39). No toca la tarjeta.
+;  - Trucos Game Genie: Sí o No (de fábrica, No).
+;  - RESET reinicia el juego: Sí o No (de fábrica, No; opc_rst bit 0, N8OP +15 y +16 = suma + $A5).
+;  - Save states (sin valor: A o ▶ abren su página, como la de Volumen: ▲ ▼ eligen la fila, ◀ ▶ cambian, B o Start vuelven).
 ;    La primera fila es «Activado» o «Desactivado» (de fábrica, desactivado; opc_ss, N8OP +17 y +18 = suma + $A5): activado, al
 ;    lanzar un juego de un mapper admitido (tools/bios/ss_mapas.py) gg.s encadena ss.s (docs/save-states-diseno.md). La última, los
 ;    mensajes de «Guardado» y «Cargado» en el juego (opc_sm, N8OP +25 = 1 sin ellos y +26 = suma + $A5; los errores salen siempre). Las otras tres,
@@ -38,8 +38,8 @@
 ;    guarda, Arriba+Start carga y Arriba+Select abre el menú. Se guardan en N8OP +19 guardar, +20 cargar, +21 menú y +22 = su
 ;    suma + $A5 (si no cuadra, algún índice es >= 10, el menú está desactivado o hay dos iguales: de fábrica).
 ;    Con Sí, el lanzador escribe 1 en el reg 136: un RESET corto reinicia el juego; RESET 3 s o tres seguidos, al menú.
-;    Las cinco primeras ocupan las filas 5-18 (etiqueta y valor, y una en blanco entre ellas); los trucos en la 19, RESET en la
-;    20, save states en la 21 y Volumen, Controles y Acerca de en la 22-24. El título de las cinco páginas va en la fila 3.
+;    Una fila por opción (tabla roja_reg), con el valor a la derecha, en cuatro grupos: 5-7, 9-10, 12-14 y las páginas, 16-19. El
+;    título de las páginas va en la fila 3.
 ; opc_cargar (principal.s) lo lee al arrancar; si las opciones no cuadran (un N8OP de antes de que existieran), todo
 ; vuelve a fábrica (inglés) y el volumen sigue valiendo (un N8OP de la v1.0.0 vale para los seis chips).
 ;
@@ -86,14 +86,18 @@ T_PROPIO = $E0                  ; textos que no están en el bloque de idioma (l
                                 ; +1 descripción de «RESET reinicia el juego»; +2 y +3, los de «Save states»; +18 y +19, los de
                                 ; «Ocultar carpeta EDFC» (los números de ovl_textos.py)
 FILA_ENC = NT + 3 * 32 + 1      ; el título (la cabecera de la lista)
-FILA_IDI = NT + 6 * 32 + 3      ; el idioma
-FILA_DV  = NT + 9 * 32 + 3     ; el diagnóstico: Sí / No
-FILA_COL = NT + 12 * 32 + 3     ; el tema de colores
-FILA_UL  = NT + 15 * 32 + 3     ; el último juego al encender: Sí / No
-FILA_UR  = NT + 17 * 32 + 3     ; el último juego tras RESET: Sí / No
-FILA_EDF = NT + 18 * 32 + 23    ; ocultar la carpeta EDFC: Sí / No (a la derecha de su etiqueta)
-FILA_GG  = NT + 19 * 32 + 23    ; los trucos Game Genie: Sí / No (a la derecha de su etiqueta)
-FILA_RST = NT + 20 * 32 + 23    ; RESET reinicia el juego: Sí / No (igual)
+; Los valores, en la fila de su etiqueta y pegados al borde derecho (▶ siempre en la columna 30): el campo del idioma y el de los
+; colores empiezan en la 17 (14 columnas: etiqueta de 15 letras como mucho) y los de Sí / No, en la 23 (8: etiqueta de 22)
+VAL_NOM  = 14
+VAL_SN   = 8
+FILA_IDI = NT + 5 * 32 + 17     ; el idioma
+FILA_DV  = NT + 6 * 32 + 23     ; el diagnóstico
+FILA_COL = NT + 7 * 32 + 17     ; el tema de colores
+FILA_UL  = NT + 9 * 32 + 23     ; el último juego al encender
+FILA_UR  = NT + 10 * 32 + 23    ; el último juego tras RESET
+FILA_EDF = NT + 12 * 32 + 23    ; ocultar la carpeta EDFC
+FILA_GG  = NT + 13 * 32 + 23    ; los trucos Game Genie
+FILA_RST = NT + 14 * 32 + 23    ; RESET reinicia el juego
 FILA_SSE = NT + 5 * 32 + 2      ; en la página de save states: activado o desactivado
 FILA_SSM = NT + 13 * 32 + 2     ; y los mensajes al guardar y cargar: igual
 OPC_SS   = OPC + 17             ; N8OP +17: save states (0/1) y +18 su suma + $A5
@@ -426,8 +430,7 @@ opc_mueve:
         jsr     opc_desc
         jmp     fin_paso                ; (lo pulsado entretanto se lee en el siguiente fotograma)
 
-; REG_ROJA según la opción elegida: las cinco primeras tienen etiqueta y valor en dos filas seguidas (bit 6); Volumen, Controles y
-; Acerca de, y cada chip de la página de volumen, una sola fila.
+; REG_ROJA según la opción elegida: siempre una sola fila.
 opc_roja:
         ldx     opc_sel
         lda     roja_reg,x
@@ -559,9 +562,8 @@ cadm:   ldy     #0
         bne     @c
 @f:     rts
 
-; Tras «◀ » y el valor (Y = las letras del valor): « ▶» pegada al valor y el resto de la fila en blanco hasta 28 columnas
-; (borra un valor anterior más largo).
-cola:   ldx     #28
+; Tras «◀ » y el valor (Y = las letras del valor): « ▶» pegada al valor y el resto en blanco hasta X columnas (borra un valor
+; anterior más largo).
 cola_w: iny
         iny                             ; («◀ »)
         jsr     espm
@@ -723,19 +725,35 @@ opc_val:
         pha
 @n:     rts                             ; (con valor: salta a su rutina con este rts; sus -1 están en las tablas)
 
-; El idioma: «◀ English ▶» (la flecha pegada al nombre).
+; El idioma: «◀ English ▶».
 opc_idiv:
         en      FILA_IDI
+        ldx     #PROP_NOM
+        jsr     txt_p
+        lda     #VAL_NOM
+; El valor de ptr como «◀ valor ▶» al final de un campo de A columnas (la dirección de la PPU, ya puesta): delante, espacios,
+; que borran un valor anterior más largo.
+valor:  pha
+        ldy     #$FF
+:       iny
+        lda     (ptr),y
+        bne     :-
+        iny                             ; («◀ » y « ▶»)
+        iny
+        iny
+        iny
+        pla
+        jsr     rellena
         lda     #C_IZQ
         jsr     pon
         jsr     espm
-        ldx     #PROP_NOM
-        jsr     txt_p
         jsr     cadm
-        jsr     cola
-        rts
+        jsr     espm
+        lda     #C_CURSOR
+        jmp     pon
 
-; El diagnóstico y el último juego (al encender y tras RESET), «◀ No ▶» o «◀ Sí ▶».
+; Las de «◀ No ▶» o «◀ Sí ▶»: el diagnóstico, el último juego (al encender y tras RESET), los trucos Game Genie, RESET reinicia el
+; juego y ocultar la carpeta EDFC.
 opc_diag:
         en      FILA_DV
         lda     opc_bits
@@ -753,56 +771,33 @@ opc_ulr:
         and     #$40                    ; (bit 6 a 1 = No)
         eor     #$40
         jmp     si_no
-
-; Los trucos Game Genie y RESET reinicia el juego: «◀ No ▶» a la derecha de su etiqueta (la misma fila), en 8 columnas.
 opc_gg:
         en      FILA_GG
         lda     opc_bits
         and     #$80
-        jmp     sino8
+        jmp     si_no
 opc_rstv:
         en      FILA_RST
         lda     opc_rst
         and     #1
-        jmp     sino8
+        jmp     si_no
 opc_edv:
         en      FILA_EDF
         lda     opc_rst
         and     #2
-sino8:  sta     opc_tmp
-        lda     #C_IZQ
-        jsr     pon
-        jsr     espm
-        ldx     #T_O_NO
-        lda     opc_tmp
-        beq     :+
-        ldx     #T_O_SI
-:       jsr     txt_ptr
-        jsr     cadm
-        ldx     #8
-        jmp     cola_w
-si_no:  pha
-        lda     #C_IZQ
-        jsr     pon
-        jsr     espm
-        pla
-        ldx     #T_O_NO
+si_no:  ldx     #T_O_NO
         cmp     #0
         beq     :+
         ldx     #T_O_SI
 :       jsr     txt_ptr
-        jsr     cadm
-        jsr     cola
-        rts
+        lda     #VAL_SN
+        jmp     valor
 
         .segment "OPCOVL"
 
 ; El tema: «◀ Clásico ▶» y sus tres colores en la paleta de la PPU (la vista previa).
 opc_color:
         en      FILA_COL
-        lda     #C_IZQ
-        jsr     pon
-        jsr     espm
         lda     opc_bits
         and     #%1100
         lsr                             ; 2 x tema: el nombre está en T_O_T0 + 2 x tema
@@ -810,8 +805,8 @@ opc_color:
         adc     #T_O_T0
         tax
         jsr     txt_ptr
-        jsr     cadm
-        jsr     cola
+        lda     #VAL_NOM
+        jsr     valor
         en      $3F00
         lda     opc_bits
         and     #%1100
@@ -1158,15 +1153,12 @@ opc_guardar:
 
 ; Etiquetas de las opciones: texto y dirección de la PPU (columna 1)
 etq_id:     .byte   T_O_IDI, T_O_DIA, T_O_COL, T_O_ULE, T_O_ULR, T_PROPIO + 18, T_O_GG, T_PROPIO, T_PROPIO + 2, T_O_VOL, T_O_CTL, T_O_ACD
-etq_hi:     .byte   >(NT + 5 * 32 + 1), >(NT + 8 * 32 + 1), >(NT + 11 * 32 + 1), >(NT + 14 * 32 + 1), >(NT + 16 * 32 + 1), >(NT + 18 * 32 + 1)
-            .byte   >(NT + 19 * 32 + 1), >(NT + 20 * 32 + 1), >(NT + 21 * 32 + 1), >(NT + 22 * 32 + 1), >(NT + 23 * 32 + 1)
-            .byte   >(NT + 24 * 32 + 1)
-etq_lo:     .byte   <(NT + 5 * 32 + 1), <(NT + 8 * 32 + 1), <(NT + 11 * 32 + 1), <(NT + 14 * 32 + 1), <(NT + 16 * 32 + 1), <(NT + 18 * 32 + 1)
-            .byte   <(NT + 19 * 32 + 1), <(NT + 20 * 32 + 1), <(NT + 21 * 32 + 1), <(NT + 22 * 32 + 1), <(NT + 23 * 32 + 1)
-            .byte   <(NT + 24 * 32 + 1)
-; REG_ROJA de cada opción elegida (18: las doce y los seis chips): la fila de tiles de su etiqueta (más la siguiente: el valor) o
-; la fila del chip (los trucos Game Genie y RESET reinicia el juego llevan el valor en la misma fila que la etiqueta)
-roja_reg:   .byte   5 | $40, 8 | $40, 11 | $40, 14 | $40, 16 | $40, 18, 19, 20, 21, 22, 23, 24
+etq_hi:     .byte   >(NT + 5 * 32 + 1), >(NT + 6 * 32 + 1), >(NT + 7 * 32 + 1), >(NT + 9 * 32 + 1), >(NT + 10 * 32 + 1), >(NT + 12 * 32 + 1)
+            .byte   >(NT + 13 * 32 + 1), >(NT + 14 * 32 + 1), >(NT + 16 * 32 + 1), >(NT + 17 * 32 + 1), >(NT + 18 * 32 + 1), >(NT + 19 * 32 + 1)
+etq_lo:     .byte   <(NT + 5 * 32 + 1), <(NT + 6 * 32 + 1), <(NT + 7 * 32 + 1), <(NT + 9 * 32 + 1), <(NT + 10 * 32 + 1), <(NT + 12 * 32 + 1)
+            .byte   <(NT + 13 * 32 + 1), <(NT + 14 * 32 + 1), <(NT + 16 * 32 + 1), <(NT + 17 * 32 + 1), <(NT + 18 * 32 + 1), <(NT + 19 * 32 + 1)
+; REG_ROJA de cada opción elegida (23: las doce, los seis chips y las cinco de save states): su fila de tiles
+roja_reg:   .byte   5, 6, 7, 9, 10, 12, 13, 14, 16, 17, 18, 19
             .byte   7, 9, 11, 13, 15, 17
             .byte   5, 7, 9, 11, 13                           ; las cinco filas de la página de save states
 ; Rutinas que pintan el valor de las ocho primeras (menos 1: opc_val salta a ellas con un RTS)

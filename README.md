@@ -215,7 +215,7 @@ unlicensed games that the factory firmware did not.
 5. If you are going to play Famicom Disk System disks, copy your FDS BIOS as `EDFC/DISKSYS.ROM` (see
    [below](#fds-bios)).
 6. Eject the card, put it in the cartridge and switch on. The **"OpenFirmware N8"** menu appears, in English: change
-   the language with **Select+Start** → "Language / Idioma".
+   the language with **Select+Start** → "Language/Idioma".
 
 **Do not copy anything from the backup** over it (not the factory `OS.BIN` or `.RBF` files). Emulator `.sav` saves
 work: rename them to `.srm` and put them in `EDFC/SAVE/`.
@@ -361,7 +361,7 @@ ones; 8-letter codes patch every 8 KiB page where the compare byte matches. Deta
 
 | Option | Values | What for |
 |---|---|---|
-| **Language / Idioma** | English, Español, Português, Deutsch, Français, Polski, Русский | Menu language. English by default. The others are in `EDFC/LANG.BIN`; if it is missing the menu stays in English and says so |
+| **Language/Idioma** | English, Español, Português, Deutsch, Français, Polski, Русский | Menu language. English by default. The others are in `EDFC/LANG.BIN`; if it is missing the menu stays in English and says so |
 | **Diagnostics** | Yes / No | Shows SD card and controller information |
 | **Colors** | Classic, Blue, Green, Amber | Menu colours |
 | **Last game at power-on** | Yes / No | At power-on the menu opens the last game's folder with the cursor on it. With No, it opens the root |
@@ -431,7 +431,7 @@ Fast loading: SMB3 (384 KiB) loads in about 3.8 s (it used to take 9.5 s).
   and, at power-on, it goes back to the last game.
 
 - **Languages** (English, Spanish, Brazilian Portuguese, German, French, Polish and Russian): the menu is **in English by default** and the first
-  Select+Start option ("Language / Idioma") changes the language, which is saved. English is inside `OS.BIN`;
+  Select+Start option ("Language/Idioma") changes the language, which is saved. English is inside `OS.BIN`;
   the others are in `EDFC/LANG.BIN` (`make -C os` leaves it in `os/build/LANG.BIN`; the release zip
   already includes it). If `EDFC/LANG.BIN` is missing the OS stays in English and says so. All texts come from
   `os/textos.json`.
@@ -713,7 +713,7 @@ Foto de [protoman](https://github.com/protoman), que lo probó en el
 5. Si vas a usar discos de Famicom Disk System, copia tu BIOS FDS como `EDFC/DISKSYS.ROM` (ver
    [más abajo](#bios-del-famicom-disk-system)).
 6. Expulsa la tarjeta, ponla en el cartucho y enciende. Sale el menú **«OpenFirmware N8»**, en inglés: el idioma se
-   cambia con **Select+Start** → «Language / Idioma».
+   cambia con **Select+Start** → «Language/Idioma».
 
 **No copies nada de la copia de seguridad** encima (ni el `OS.BIN`, ni los `.RBF` de fábrica). Las partidas `.sav`
 de los emuladores sirven: cámbiales la extensión a `.srm` y ponlas en `EDFC/SAVE/`.
@@ -859,11 +859,11 @@ o en `$C000-$FFFF` si es mayor; los de 8 letras parchean cada página de 8 KiB d
 
 | Opción | Valores | Para qué |
 |---|---|---|
-| **Language / Idioma** | English, Español, Português, Deutsch, Français, Polski, Русский | Idioma del menú. De fábrica, inglés. Los demás están en `EDFC/LANG.BIN`; si falta, el menú sigue en inglés y avisa |
+| **Language/Idioma** | English, Español, Português, Deutsch, Français, Polski, Русский | Idioma del menú. De fábrica, inglés. Los demás están en `EDFC/LANG.BIN`; si falta, el menú sigue en inglés y avisa |
 | **Diagnóstico** | Sí / No | Muestra datos de la SD y del mando |
 | **Colores** | Clásico, Azul, Verde, Ámbar | Colores del menú |
-| **Último juego al encender** | Sí / No | Al encender, el menú abre la carpeta del último juego con el cursor sobre él. Con No, abre la raíz |
-| **Último juego tras RESET** | Sí / No | Al volver de un juego con RESET, el menú abre su carpeta con el cursor sobre él. Con No, abre la raíz (la partida se guarda igual) |
+| **Último juego: encender** | Sí / No | Al encender, el menú abre la carpeta del último juego con el cursor sobre él. Con No, abre la raíz |
+| **Último juego: RESET** | Sí / No | Al volver de un juego con RESET, el menú abre su carpeta con el cursor sobre él. Con No, abre la raíz (la partida se guarda igual) |
 | **Ocultar carpeta EDFC** | Sí / No | **De fábrica, No.** Con Sí, la carpeta `EDFC` no sale en la lista del menú. La tarjeta no cambia: en el PC se ve igual |
 | **Trucos Game Genie** | Sí / No | **De fábrica, No.** Con Sí, Start sobre un juego con archivo en `EDFC/GG` abre su pantalla de trucos y los trucos activados se aplican al lanzar (ver [Trucos Game Genie](#trucos-game-genie)) |
 | **RESET reinicia el juego** | Sí / No | **De fábrica, No** (cualquier RESET vuelve al menú). Con Sí, un RESET corto reinicia el juego como el cartucho original; para volver al menú, **mantén RESET 3 s** o púlsalo tres veces seguidas (es lo que hace el reset por mando del kit Lava RGB). Los NSF siempre vuelven al menú |
@@ -929,7 +929,7 @@ Carga rápida: SMB3 (384 KiB) se carga en unos 3,8 s (antes 9,5 s).
   salta de letra en letra y, al encender, vuelve al último juego.
 
 - **Idiomas** (inglés, español, portugués de Brasil, alemán, francés, polaco y ruso): el menú sale **en inglés de fábrica** y la primera opción de
-  Select+Start («Language / Idioma») cambia el idioma, que se guarda. El inglés va dentro de `OS.BIN`; los
+  Select+Start («Language/Idioma») cambia el idioma, que se guarda. El inglés va dentro de `OS.BIN`; los
   demás, en `EDFC/LANG.BIN` (`make -C os` lo deja en `os/build/LANG.BIN`; el zip de la release ya lo incluye). Si
   falta `EDFC/LANG.BIN` el OS sigue en inglés y avisa. Todos los textos salen de `os/textos.json`.
 
