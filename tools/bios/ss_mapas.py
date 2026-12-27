@@ -2650,8 +2650,10 @@ for _f in FAMILIAS:
 EN_ESPERA = {
     96,                                             # Oeka Kids: solo lee la tableta y el menú no se abre
     319,                                            # sus multicarts salen en negro (también en Mesen2 con su propio mapper)
-    15, 38, 46, 51, 61, 101, 149, 151, 171, 175, 200, 201, 202, 203, 213, 214, 221, 228, 231, 234, 241, 243, 246,   # fase 6a
-    12, 44, 49, 52, 134, 182, 195, 197, 198, 199, 205, 220, 248,                                                  # fase 6b
+    12,                                             # Dragon Ball Z 5 se queda en negro en la NES, también sin save states
+    134,                                            # 7-in-1 se congela en la NES (sin averiguar si es por los save states)
+    15, 38, 51, 61, 101, 149, 151, 171, 175, 200, 201, 202, 203, 213, 214, 221, 231, 243,   # fase 6a
+    44, 49, 52, 182, 198, 199, 205, 220, 248,                                             # fase 6b
 }
 assert EN_ESPERA <= set(ADMITIDOS)
 

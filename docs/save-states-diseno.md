@@ -1439,6 +1439,19 @@ Decisión del usuario: solo los que no han dado ningún error. Se toma como crit
   las tablas salen idénticas a las del 1.3.0.51.
 - `probar_ss.py`, apartado 10l nuevo: los 38 se lanzan sin gancho y sin crear archivo de estados.
 
+### Tras la beta 5: 143 mappers (26-12-2026, en la NES, OS 1.3.0.19 compilado con `N8_SS_TODOS=1`)
+Guardar, cambiar algo, cargar, cambiar otra vez y cargar, comparando las fotos.
+- **Los 37 de la fase 3 que ya estaban activos sin prueba registrada, bien:** 9, 10, 11, 18, 21, 22, 25, 33, 34, 37, 47, 64, 66, 70, 76, 79, 86, 87,
+  88, 95, 113, 115, 118, 140, 144, 146, 148, 152, 153, 155, 158, 180, 184, 185, 189, 206 y 210. En menús o títulos, no en partida: 22, 25, 47, 70, 113, 153
+  y 158; el 34, en su pantalla de estado.
+- **Salen de `EN_ESPERA`, siete:** 46 (Free Fall), 195, 197, 228 (Cheetahmen II), 234, 241 y 246. Pasan de 136 a 143. En partida, 46, 228 y 246;
+  el 195, el 197, el 234 y el 241, en menús, títulos o diálogos.
+- **Siguen sin save states, 31**, y se lanzan como siempre:
+  - 12: Dragon Ball Z 5 se queda en negro, también con los save states desactivados: el fallo no es de ellos. Causa sin averiguar.
+  - 134: el 7-in-1 llega a su menú (tarda unos 12 s) y luego se congela. No se ha averiguado si es por los save states.
+  - 96 y 319: como en la beta 5.
+  - 198 (640 KiB de PRG: no cabe), 199 (ninguna ROM arranca) y los demás, sin ROM local o sin un juego que valga para la prueba.
+
 ### Issue #44: juegos que miran la bandera de VBlank en su NMI
 - **Causa.** El NMI de Mahou no Princess Minky Momo (mapper 1) pone un cerrojo (`$5B` = 1), lee `$2002` y, si el bit 7 no está a 1, sale sin
   quitarlo; desde ahí se salta todos los NMI. La salida del residente esperaba el VBlank leyendo `$2002`, que borra ese bit, y saltaba al NMI
