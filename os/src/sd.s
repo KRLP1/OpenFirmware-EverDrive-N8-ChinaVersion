@@ -406,8 +406,7 @@ sd_leer_sector:
 
 ; ---------------------------------------------------------------------------------------------- escritura
 ; Escribe en el sector sd_lba los 512 bytes de (sd_ptr), con CMD24. No cambia sd_lba ni sd_ptr. Acarreo = 1 y
-; sd_error si falla. Los 512 bytes van seguidos por $4401, sin esperar al SPI, igual que en la BIOS (con el bit 0 del
-; reg 2 el SPI va más rápido que la CPU); las órdenes y la respuesta sí esperan (spi).
+; sd_error si falla. Cada byte espera a que el SPI quede libre (spi), como el diagnóstico.
 sd_escribir_sector:
         jsr     arg_lba
         lda     #24
@@ -424,12 +423,12 @@ sd_escribir_sector:
         jsr     spi
         ldy     #0
 @p1:    lda     (sd_ptr),y
-        sta     REG_DAT
-        iny
-        bne     @p1
+        jsr     spi                     ; esperando a que el SPI quede libre en cada byte (1.3.0.54: sin esperar,
+        iny                             ; en el N8 de Famicom de SCano92 no se grababa nada; el diagnóstico, que
+        bne     @p1                     ; espera, sí escribe)
         inc     sd_ptr+1
 @p2:    lda     (sd_ptr),y
-        sta     REG_DAT
+        jsr     spi
         iny
         bne     @p2
         dec     sd_ptr+1

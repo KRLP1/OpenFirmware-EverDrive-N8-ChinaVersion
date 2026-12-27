@@ -32,6 +32,8 @@ t = pathlib.Path(a.trabajo)
 t.mkdir(parents=True, exist_ok=True)
 (t / 'edfc').mkdir(exist_ok=True)
 shutil.copy(a.os, t / 'edfc/OS.BIN')
+if (pathlib.Path(a.os).parent / 'OSX.BIN').exists():   # las ranuras $80 y $81 (1.3.0.59)
+    shutil.copy(pathlib.Path(a.os).parent / 'OSX.BIN', t / 'edfc/OSX.BIN')
 shutil.copy(a.rbf, t / 'edfc/255.RBF')
 shutil.copy(pathlib.Path(a.os).parent / 'LANG.BIN', t / 'edfc/LANG.BIN')
 os.environ.setdefault('MTOOLS_SKIP_CHECK', '1')
@@ -247,7 +249,7 @@ comprobar(not fsck(m), f'fsck.fat sin avisos tras crear la carpeta y el archivo 
 lba = int.from_bytes(r[5:9], 'little')
 comprobar(bytes(m.sd.img[lba * 512:(lba + 192) * 512]) == sst, f'el sector apuntado ({lba}) es el principio del .sst, contiguo')
 res = etiquetas['__SSRES_RUN__'] & 0x7FFF
-comprobar(m.prgram[0x18000 | res] == 0xA9, 'el residente está en la zona de trabajo ($D580)')
+comprobar(m.prgram[0x18000 | res] == 0xA9, 'el residente está en la zona de trabajo ($D600)')
 comprobar(r[16] == 0 and r[17] == 4, f'SS_REG: ranura actual 1, el archivo tiene 4 ranuras ({r[16]}, {r[17]})')
 comprobar(m.ss_combos == [0x14, 0x18, 0x28], f'las combinaciones de fábrica en el motor ({m.ss_combos})')
 if a.volcar:

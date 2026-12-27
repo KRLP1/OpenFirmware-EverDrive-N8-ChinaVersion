@@ -24,6 +24,9 @@
 ;   eep_volcar  (al guardar, con la marca de partida pendiente de EEPROM) ventana -> $6E00. Acarreo = 1 (A = 0) si no está
 ;               la firma: la FPGA se recargó (apagado) y la partida de esta sesión se perdió.
 ;   eep_aviso   (al lanzar) «Pulsa RESET antes de apagar» (la ayuda del mensaje 26, en el idioma activo) en la fila de mensajes, 1,5 s con la pantalla encendida.
+;   ult_guardar (al lanzar; guardar_ultimo de overlay.s) la ruta y el cursor del juego que se lanza, en el banco 8 ($6040).
+;   ult_cargar  (al encender; cargar_ultimo) si el banco 8 tiene un último juego válido y su carpeta sigue ahí, lo pone en
+;               la ruta y el cursor. Las dos estaban en principal.s hasta el 2026-12-12 (se movieron para hacer sitio en la ROM).
 
         .setcpu "6502"
         .include "os.inc"
@@ -169,3 +172,4 @@ cp_normal:
 
         .segment "FUENTEOVL"
         .incbin "fuente_alta.glf"       ; 128 glifos de 8 bytes: los códigos $80-$FF (fuente.py)
+

@@ -24,9 +24,11 @@ IDIOMA = sys.argv[2] if len(sys.argv) > 2 else 'es'       # en, es, pt, de, fr, 
 # (3 casillas como mucho). Las mayúsculas van sin tilde (el espacio de tiles de más es justo).
 TXT = {
     'en': dict(titulo='TITLE:', autor='AUTHOR:', derechos='COPYRIGHT:', pista='TRACK', auto='Auto',
-               a_pista='track', a_avance='advance', a_pausa='pause', a_nuevo='restart', a_menu='back to menu', no='off', reloj_pausa='PAUSE'),
+               a_pista='track', a_avance='advance', a_pausa='pause', a_nuevo='restart', a_menu='back to menu', no='off',
+               reloj_pausa='PAUSE'),
     'es': dict(titulo='TITULO:', autor='AUTOR:', derechos='DERECHOS:', pista='PISTA', auto='Auto',
-               a_pista='pista', a_avance='avance', a_pausa='pausa', a_nuevo='de nuevo', a_menu='volver al menú', no='no', reloj_pausa='PAUSA'),
+               a_pista='pista', a_avance='avance', a_pausa='pausa', a_nuevo='de nuevo', a_menu='volver al menú', no='no',
+               reloj_pausa='PAUSA'),
     'pt': dict(titulo='TITULO:', autor='AUTOR:', derechos='DIREITOS:', pista='FAIXA', auto='Auto',
                a_pista='faixa', a_avance='avanço', a_pausa='pausa', a_nuevo='de novo', a_menu='voltar ao menu', no='não', reloj_pausa='PAUSA'),
     'de': dict(titulo='TITEL:', autor='AUTOR:', derechos='RECHTE:', pista='TRACK', auto='Auto',

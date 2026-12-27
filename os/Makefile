@@ -1,14 +1,16 @@
-# Makefile del OS propio (etapa 1). Salida: build/OS.BIN (56 KiB: 24 de overlays y 32 de imagen) y build/LANG.BIN (los idiomas, para EDFC/).
+# Makefile del OS propio (etapa 1). Salida: build/OS.BIN (56 KiB: 24 de overlays y 32 de imagen), build/OSX.BIN (16 KiB: las ranuras 6 a 9) y build/LANG.BIN (los idiomas, para EDFC/).
 # Necesita cc65 (ca65, ld65) y Python 3.
 B := build
-OBJS := $(B)/arranque.o $(B)/principal.o $(B)/sd.o $(B)/fat.o $(B)/lanzar.o $(B)/partida.o $(B)/orden.o $(B)/nsf.o $(B)/nsf_ovl.o $(B)/banco.o $(B)/fds.o $(B)/fds_ovl.o $(B)/opciones.o $(B)/eeprom.o $(B)/idioma.o $(B)/overlay.o $(B)/gg.o $(B)/ss.o $(B)/ss_res.o
+OBJS := $(B)/arranque.o $(B)/principal.o $(B)/sd.o $(B)/fat.o $(B)/lanzar.o $(B)/partida.o $(B)/orden.o $(B)/nsf.o $(B)/nsf_ovl.o $(B)/banco.o $(B)/fds.o $(B)/fds_ovl.o $(B)/opciones.o $(B)/cb_ovl.o $(B)/eeprom.o $(B)/idioma.o $(B)/overlay.o $(B)/gg.o $(B)/ss.o $(B)/mj_ovl.o $(B)/extra_ovl.o $(B)/unif.o $(B)/ss_res.o $(B)/jp_ovl.o
 
 all: $(B)/OS.BIN $(B)/fds_parche.bin $(B)/LANG.BIN $(B)/NSFPLAY.BIN
 
 # La versión del título (y de «Acerca de») sale de git cada vez: última etiqueta + commits desde ella (version.py). Solo
 # se reescribe si cambia, así que no recompila de más.
+# make BETA=1: «(BETA TEST)» encima del título (versiones privadas de prueba).
+BETA ?= 0
 $(B)/version.inc: FORCE | $(B)
-	python3 -I herramientas/version.py $@
+	N8_BETA=$(BETA) python3 -I herramientas/version.py $@
 
 # La fuente: 224 glifos de $20-$FF (1792 bytes). La ROM del OS lleva los de $20-$7F (fuente_asc.glf, 768 bytes) y la
 # ranura de overlay 2 (EEPROM) los de $80-$FF (fuente_alta.glf, 1024 bytes); nsfplay.s usa el entero.
@@ -40,7 +42,7 @@ $(B)/opciones.o: $(B)/opc_textos.inc
 
 $(B)/idioma_en.bin $(B)/LANG.BIN: $(B)/textos_ids.inc
 
-$(B)/%.o: src/%.s src/os.inc $(B)/version.inc src/fds_tablas.inc $(B)/fuente.glf $(B)/fuente_asc.glf $(B)/fuente_alta.glf $(B)/textos_ids.inc | $(B)
+$(B)/%.o: src/%.s src/os.inc src/unif_placas.inc $(B)/version.inc src/fds_tablas.inc $(B)/fuente.glf $(B)/fuente_asc.glf $(B)/fuente_alta.glf $(B)/textos_ids.inc | $(B)
 	ca65 -I src -I $(B) --bin-include-dir $(B) $(DEF_REG9) -o $@ $<
 
 $(B)/idioma.o: $(B)/idioma_en.bin
@@ -56,6 +58,8 @@ $(B)/ss.o $(B)/ss_res.o: src/ss.inc
 # N8_SS_TODOS=1 mete también los que esperan su prueba en consola (EN_ESPERA).
 $(B)/ss_tablas.inc: herramientas/ss_tablas.py ../tools/bios/ss_mapas.py FORCE | $(B)
 	python3 -I herramientas/ss_tablas.py $@
+$(B)/cb_ovl.o: src/onebus_ovl.inc src/mj_copia.inc
+$(B)/mj_ovl.o $(B)/jp_ovl.o: src/mj_copia.inc
 $(B)/ss.o: $(B)/ss_tablas.inc $(B)/ss_glifos.inc src/ss_prog.s
 $(B)/ss_res.o: $(B)/ss_textos.inc
 
@@ -68,7 +72,7 @@ $(B)/fds_ovl.o: $(B)/fds_parche.bin
 
 $(B)/OS.BIN: $(OBJS) n8os.cfg
 	ld65 -C n8os.cfg -o $@ -m $(B)/os.map -Ln $(B)/os.lbl $(OBJS)
-	python3 -I herramientas/sellar_os.py $@ $(B)/os.lbl
+	python3 -I herramientas/sellar_os.py $@ $(B)/os.lbl $(B)/OSX.BIN
 	python3 -I herramientas/comprobar_os.py $@ $(B)/os.map
 
 # EDFC/NSFPLAY.BIN: el lanzador de NSF que no cabe en la ROM del OS (nsf_ovl.s: ld65 lo deja en build/NSFOVL.BIN al

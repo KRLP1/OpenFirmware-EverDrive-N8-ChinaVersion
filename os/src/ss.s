@@ -649,7 +649,7 @@ crear_states:
 
 ; Al lanzar, aquí se guardan pt_nom..pt_fin (partida.s), que la búsqueda del archivo pisa (la zona de trabajo: el residente
 ; se copia después, en el overlay 5).
-GUARDA = $D580 + $0F80 - $300
+GUARDA = $D600 + $0F00 - $300
 
         .segment "SSOVL"
         .include "ss_prog.s"

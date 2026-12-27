@@ -39,7 +39,7 @@
 
 REG_RAM = 129
 VENT    = $6000
-ORD_MAX = 1984                  ; índice de $F80 bytes (n8os.cfg: TRAB); caben 2048 claves y 2046 posiciones
+ORD_MAX = 1920                  ; índice de $F00 bytes (n8os.cfg: TRAB); caben 2048 claves y 2046 posiciones
 POS_BANCO = 9
 POS_N   = 682                   ; posiciones de 12 bytes por banco de 8 KiB
 CLAVE   = 32

@@ -2,7 +2,7 @@
 ; mitad del juego. GPL-3.0-or-later, código propio.
 ;
 ; Overlay 5 (segmentos SSOVL2 y, para copiar, SSRES): ss.s (overlay 2) lo encadena al acabar de preparar. `instalar`:
-;   1. copia el código residente (SSRES) a la zona de trabajo de la imagen del OS ($D580; la rehace el menú al volver): así
+;   1. copia el código residente (SSRES) a la zona de trabajo de la imagen del OS ($D600; la rehace el menú al volver): así
 ;      puede cambiar el banco de la ventana $6000 mientras corre; y detrás los textos del idioma del menú (ss_textos.py; los que no son en inglés, de EDFC/LANG.BIN);
 ;   2. invalida la copia sin archivo de la zona B (es de otro lanzamiento).
 ; (El programa del gancho, la salida y el reg 144 los pone ss.s antes.)
@@ -182,12 +182,11 @@ otro_idioma:
         sta     fat_error
         rts
 
-; ================================================================================================ residente ($D580)
+; ================================================================================================ residente ($D600)
         .segment "SSRES"
 
 r_invalidar:
         banco   B_B
-        lda     #0
         sta     HDR
         banco   8
         rts
@@ -593,8 +592,7 @@ cargar:
 @vacia: lda     #ST_NADA
         sta     msg
         rts
-@err:   banco   B_B                     ; a medias: B no vale
-        lda     #0
+@err:   banco   B_B                     ; a medias: B no vale (banco deja A = 0)
         sta     HDR
         lda     #$FF
         sta     msg_n

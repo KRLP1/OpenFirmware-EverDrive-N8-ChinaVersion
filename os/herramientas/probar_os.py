@@ -28,6 +28,8 @@ t = pathlib.Path(a.trabajo)
 t.mkdir(parents=True, exist_ok=True)
 (t / 'edfc').mkdir(exist_ok=True)
 shutil.copy(a.os, t / 'edfc/OS.BIN')
+if (pathlib.Path(a.os).parent / 'OSX.BIN').exists():   # las ranuras $80 y $81 (1.3.0.59)
+    shutil.copy(pathlib.Path(a.os).parent / 'OSX.BIN', t / 'edfc/OSX.BIN')
 shutil.copy(a.rbf, t / 'edfc/255.RBF')
 RUTA_LANG = a.lang or str(pathlib.Path(a.os).parent / 'LANG.BIN')
 shutil.copy(RUTA_LANG, t / 'edfc/LANG.BIN')            # las imágenes de SD llevan EDFC/LANG.BIN (como el zip de la release)
@@ -443,7 +445,7 @@ m.correr(PASOS, nmi_cada=9000)
 lanzo = lanzar(m)
 m.correr(1_000_000, nmi_cada=9000)
 pan = m.pantalla()
-comprobar(not lanzo and cabecera(pan) == 'EDFC 1/1' and lista(pan) == ['MAPS/', 'SAVE/', 'LANG.BIN', 'MAPROUT.BIN', 'OS.BIN']
+comprobar(not lanzo and cabecera(pan) == 'EDFC 1/1' and lista(pan) == ['MAPS/', 'SAVE/', 'LANG.BIN', 'MAPROUT.BIN', 'OS.BIN', 'OSX.BIN']
           and cursor_en(pan, 'MAPS/') and m.ppu_mask & 0x08, f'A sobre EDFC: entra en la carpeta ({lista(pan)})')
 pulsa(m, 0x40, 1_000_000)
 pan = m.pantalla()
@@ -2096,8 +2098,8 @@ for diag in (False, True):
     comprobar(80 <= final[1] - final[0] <= 100, f'(diag={diag}) con el final a la vista se queda unos 1,5 s ({final[1] - final[0]} fotogramas) y vuelve al principio')
     comprobar(len(tr) > len(esperado) + 1 and tr[len(esperado) + 1][1] == esperado[1] and 50 <= tr[len(esperado) + 1][0] - tr[len(esperado)][0] <= 70,
               f'(diag={diag}) y repite mientras el cursor siga ahí (segundo ciclo tras {tr[len(esperado) + 1][0] - tr[len(esperado)][0] if len(tr) > len(esperado) + 1 else "-"} fotogramas)')
-    comprobar(fila_texto(m.pantalla(), FILA_INFO) == info and info != '',
-              f'(diag={diag}) la fila de información (26) no cambia mientras el nombre se mueve («{info}»)')
+    comprobar(fila_texto(m.pantalla(), FILA_INFO) == '' and info != '',
+              f'(diag={diag}) la información (fila 26) se borra a los 3 s aunque el nombre se siga moviendo («{info}»)')
     # las lecturas de la SD solo son las del cursor quieto (mostrar_info), ninguna por paso
     l1 = len(m.sd.lecturas)
     fotograma(m, 200)
@@ -2271,7 +2273,7 @@ for i_, idioma in enumerate(IDIOMAS):       # los textos de los save states, un 
               f'LANG.BIN ({idioma}): los {len(sst.TEXTOS)} textos de los save states en su sector')
     sec_ = lang_bin[(ids_inc['LG_OPC'] + i_) * 512:][:512]
     comprobar(decodifica(sec_, 0, idioma) == RST_ETQ[idioma] and (decodifica(sec_, 36, idioma), decodifica(sec_, 38, idioma)) == EDF_TXT[idioma]
-              and decodifica(sec_, 40, idioma) == NOMBRES_IDI[i_], f'LANG.BIN ({idioma}): los textos de Opciones y «{NOMBRES_IDI[i_]}»')
+              and decodifica(sec_, 40, idioma) == SS_ESTADO[idioma][2] and decodifica(sec_, 42, idioma) == NOMBRES_IDI[i_], f'LANG.BIN ({idioma}): los textos de Opciones y «{NOMBRES_IDI[i_]}»')
 for i_, f_ in enumerate(fuentemod.FUENTES):
     comprobar(lang_bin[(ids_inc['LG_FTE'] + 3 * i_) * 512:][:1024 + 137] == fuentemod.glifos(f_)[768:] + fuentemod.tabla_nombres(f_), f'LANG.BIN: la fuente {f_} y su tabla de nombres')
 comprobar(all(decodifica(bloques[1], ids_inc['A0'] + 2 * n) == '' for n in (15, 24)) and decodifica(bloques[0], ids_inc['M0']) == '',
@@ -2767,7 +2769,7 @@ def filas_26_27(pan, info, idioma='en'):
     """Las filas 26 y 27: `info` (la información del juego o nada) y la ayuda de siempre; ni un mensaje ni una ayuda de error."""
     return fila_texto(pan, FILA_INFO) == info and fila_texto(pan, FILA_AYUDA) == tx('ayuda', idioma)
 
-INFO_JUEGO = 'Mapper 0  32K+8K'
+INFO_JUEGO = ''                                          # (la información del juego se borra a los 3 s; correr_pasos espera más)
 for ultimo_reset, nombre_op in ((0, 'Yes'), (0x40, 'No')):          # «Last game after RESET»: bit 6 = 1 es No
     m = con_bits(img3, ultimo_reset)
     comprobar(filas_26_27(m.pantalla(), ''), f'RESET = {nombre_op}: al encender, las filas 26-27 sin mensaje')

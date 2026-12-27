@@ -23,6 +23,8 @@
         .export e_a, e_x, e_y, e_s, e_p, e_regs, e_4403
         .import principal, nmi
 
+MJ_PEND   = $5FF8               ; FPGA (111/112.RBF), modo OS: $4D si hay un trozo pendiente (n8_os_iface.v)
+REG_RAM_BANCO = 129             ; FPGA, modo OS: banco de 8 KiB de la PRG-RAM en $6000-$7FFF
 REG9_OS   = %00000001           ; reg 9 del CPLD en el OS: bits 1:0 = 01 ($8000-$FFFF = PRG-RAM), sin más bits.
                                 ; Es lo que deja la BIOS. Un juego (o el lanzador del v13) puede haber puesto los
                                 ; bits 2-4; los bits 1:0 no cambian (estamos corriendo en esa RAM).
@@ -50,12 +52,16 @@ e_4403:         .res 1
         .segment "ARRANQUE"
 
 ; $8000. El primer byte no puede ser $EA: el 255.RBF de fábrica activaría su cargador (bios-n8-clon.md §4).
+; El 111.RBF (1.3.0.57) y el 117 (1.3.0.63) vuelven aquí por JMP ($6C6C) con el puntero $8000 fijo en la FPGA (n8_os_iface.v).
 reset:
-        sei                             ; $78
+        .assert reset = $8000, lderror, "reset tiene que estar en $8000 (la vuelta del 111.RBF y del 117)"
+        php                             ; P del juego (multijuego: se le devuelve; antes del sei para guardar su bit I)
+        sei
         sta     e_a
+        lda     #0                      ; sin NMI ya (1.3.0.64): en una parada el PPUCTRL es el del juego, y una NMI entre el
+        sta     PPUCTRL                 ; txs de abajo y la copia de su RAM le pisaba el final de la pila ($01FB-$01FF)
         stx     e_x
         sty     e_y
-        php
         pla
         sta     e_p
         tsx
@@ -109,33 +115,69 @@ reset:
 
         ; hardware a un estado conocido (valga para frío, reset y vuelta de un juego)
         lda     #0
-        sta     PPUCTRL                 ; sin NMI
         sta     PPUMASK                 ; sin dibujar
-        sta     APU_DMC                 ; sin IRQ del DMC
-        sta     APU_EST                 ; canales callados
-        lda     #$40
-        sta     APU_CONT                ; sin IRQ de la secuencia de la APU
-        bit     APU_EST                 ; borrar IRQ pendientes
         lda     #9
         sta     REG_SEL
         lda     #REG9_OS
         sta     REG_DAT
 
+        ; La APU. En una parada del multijuego o de la caché (111-117: la FPGA tiene algo pendiente) el juego sigue
+        ; después y solo enciende los canales al empezar: desde la 1.3.0.44 no se tocan ni los canales ni $4010 ni $4017
+        ; (antes se quedaba mudo). Solo se para el DMC ($4015 = $0F: los otros cuatro siguen encendidos), porque su DMA
+        ; repite lecturas de la CPU y el OS lee la SD. En el resto de entradas, todo callado como siempre.
+        ldx     #$0F
+        lda     MJ_PEND
+        cmp     #$4D
+        beq     entra_apu
+        lda     #0
+        sta     APU_DMC                 ; sin IRQ del DMC
+nada    = * + 1                         ; (el $40 de aquí es también un RTI: la NMI y la IRQ que no hacen nada)
+        lda     #$40
+        sta     APU_CONT                ; sin IRQ de la secuencia de la APU
+        bit     APU_EST                 ; borrar IRQ pendientes (en una parada no: la del juego le sigue tocando a él)
+        ldx     #0                      ; canales callados
+entra_apu:
+        stx     APU_EST                 ; (escribir $4015 borra también la IRQ del DMC)
+
         ; vectores propios en la RAM (la BIOS dejó los suyos al copiar su página $FC00)
         lda     #<nada                  ; NMI provisional (está apagada) hasta tener la de verdad
         sta     $FFFA
-        lda     #>nada
-        sta     $FFFB
+        sta     $FFFE
         lda     #<reset
         sta     $FFFC
-        lda     #>reset
-        sta     $FFFD
-        lda     #<nada
-        sta     $FFFE
+        .assert >reset = >nada, lderror, "reset y nada, en la misma página"
         lda     #>nada
+        sta     $FFFB
+        sta     $FFFD
         sta     $FFFF
 
+        ; Multijuego (111/112.RBF, mj_ovl.s): si la FPGA tiene un trozo pendiente, la RAM del juego (2 KiB) se guarda en el
+        ; banco 9 de la PRG-RAM antes de borrarla (el banco del orden alfabético: el menú lo rehace al entrar en la carpeta).
+        ; mj_ovl.s la devuelve justo antes de seguir con el juego. El código se cambia a sí mismo (corre en la PRG-RAM).
+        lda     MJ_PEND
+        cmp     #$4D
+        bne     @borrar
+        lda     #REG_RAM_BANCO
+        sta     REG_SEL
+        lda     #9
+        sta     REG_DAT
+        lda     #$00
+        sta     @g + 2
+        lda     #$60
+        sta     @g + 5
+        ldy     #8
+        ldx     #0
+@g:     lda     a:$0000,x               ; (absoluto: el byte alto se cambia)
+        sta     $6000,x
+        inx
+        bne     @g
+        inc     @g + 2
+        inc     @g + 5
+        dey
+        bne     @g
+
         ; RAM de la CPU a cero (la pila está vacía: no hemos llamado a nada)
+@borrar:
         lda     #0
         tax
 @ram:   sta     $0000,x
@@ -162,8 +204,6 @@ reset:
         lda     #>nmi
         sta     $FFFB
         jmp     principal
-
-nada:   rti
 
         .segment "RODATA"
 texto_firma:

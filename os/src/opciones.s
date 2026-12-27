@@ -62,6 +62,7 @@
         .include "version.inc"
         .include "textos_ids.inc"
 
+        .import mjo_inicial, mjo_recargar, mjo_validar
         .import compon_ayuda, vol_reg, opc_bits, opc_idi, ppu_dir, textos_fijos, espacio, sin_scroll, repetir, subir_filas, reencender
         .import lang_sector, arch_avanzar, arch_leer, sector, cp_tabla, idioma_cargado, sf_tiles, reg_chr
         .import opc_rst, firma_opc, pintar_fijos, temas, cadena, txt_ptr, idioma_cargar, releer_lista, fila_roja, fila_info
@@ -1238,6 +1239,9 @@ regs_acd:
         .byte   $FF
 fijos_acd:
         texto   NT + 6 * 32 + 1,        {"OpenFirmware N8 v", VERSION_OS}
+.if BETA_OS
+        texto   NT + 5 * 32 + 1,        "(BETA TEST)"   ; versión privada de pruebas (make BETA=1)
+.endif
         texto   NT + 11 * 32 + 2,       "Luisk Aycardi"
         texto   NT + 15 * 32 + 2,       "github.com/LuiskAycardi/"
         texto   NT + 16 * 32 + 2,       "OpenFirmware-EverDrive-N8-"

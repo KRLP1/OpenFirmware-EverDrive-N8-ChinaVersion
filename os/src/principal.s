@@ -35,7 +35,9 @@
         .exportzp antes, nuevos, fila_sub, filas_pend, sel_ant
         .import txt_src, txt_ptr, idioma_arranque, ovl_localizar, ovl_cargar, fuente_alta
         .exportzp ptr, dst, src, botones, nmis, mando_on, w16
-        .import banco
+        .import banco, mj_recargar, mj_log, cargar_ultimo, guardar_ultimo
+        .export ruta_n, abrir_actual
+        .exportzp cur_k, cur_k_ok, sel_k, tmp
         .import tipo_arranque, arranques, resets, vueltas
         .import sd_iniciar, sd_error, sd_r1, sd_sdhc
         .import fat_montar, dir_abrir_raiz, dir_abrir_c, dir_siguiente, dir_guardar, dir_restaurar, ent_clus, n_edfc
@@ -60,8 +62,6 @@ FILA_T   = 6                    ; fila de tiles de la pantalla de la primera fil
 FILA_AYU = FILAS + 2            ; fila de filas_txt para la fila 27 de la pantalla
 BLOQ    = 16                    ; entradas por bloque de la caché pag_pos (posición del recorrido al principio de cada uno)
 MAX_PAG = 255                   ; páginas que se recuerdan: 4080 entradas por carpeta como mucho
-PROF    = 8                     ; carpetas de profundidad
-NOM     = 20                    ; caracteres del nombre de cada carpeta de la ruta
 LFN_MAX = 64                    ; tamaño de lfn_buf (fat.s)
 
 ; ------------------------------------------------------------------------------------------------ variables
@@ -98,6 +98,7 @@ info_pag:   .res 1              ; dónde estaba el cursor la última vez (fila 2
 info_fila:  .res 1
 info_cnt:   .res 1              ; fotogramas que faltan para leer la información (0 = ya está o no toca)
 info_borrar: .res 1             ; 1 = vaciar la fila 26 (el cursor se ha movido)
+info_ocul:  .res 1              ; fotogramas que faltan para borrar la información ya mostrada (0 = nada que borrar)
 rep_dir:    .res 1              ; dirección mantenida y fotogramas que lleva (repetición)
 rep_cnt:    .res 1
 pad_ant:    .res 1              ; la lectura anterior del mando, sin filtrar (NMI)
@@ -144,7 +145,7 @@ ruta_clus:  .res 4 * PROF       ; clúster de cada carpeta de la ruta
 ruta_pag:   .res PROF           ; página y fila del cursor en la carpeta de arriba (para volver con B)
 ruta_fila:  .res PROF
 ruta_nom:   .res NOM * PROF     ; nombre de cada carpeta (para la cabecera)
-RUTA_TAM = 1 + 4 * PROF + PROF + PROF + NOM * PROF      ; ruta_n ... ruta_nom, seguidos
+; (RUTA_TAM, en os.inc: ruta_n ... ruta_nom, seguidos)
 
 ; ------------------------------------------------------------------------------------------------ código
         .segment "CODE"
@@ -164,6 +165,16 @@ RUTA_TAM = 1 + 4 * PROF + PROF + PROF + NOM * PROF      ; ruta_n ... ruta_nom, s
 .endmacro
 
 principal:
+        lda     $5FF8                   ; multijuego (112.RBF): ¿vuelta para cargar otro trozo? (si no, bus abierto: $5F)
+        cmp     #$4D
+        bne     @no_mj
+        jsr     sd_iniciar
+        bcs     @no_mj
+        jsr     fat_montar
+        bcs     @no_mj
+        jsr     ovl_localizar
+        jsr     mj_log                  ; 111.RBF: EDFC/MJLOG.TXT (si está) y mj_recargar: carga el trozo y vuelve al juego; solo vuelve aquí si algo falla
+@no_mj:
         lda     #$FF
         sta     dir_min
         jsr     opc_cargar              ; el volumen guardado (también para el modo banco)
@@ -947,6 +958,8 @@ lanzar_vista:                           ; A = PPUMASK durante la carga (lanzar.s
         lda     fat_error               ; (el código de «SD read error: xx»: escanear lo borra)
         pha
         jsr     escanear                ; la partida pudo pisar las claves del orden (PRG-RAM): se rehacen
+        jsr     subir_fuente            ; y la CHR del juego, la fuente (el multijuego falla tras copiarla): sin esto, el
+        jsr     fuente_alta             ; mensaje sale con los gráficos de la ROM (pantalla apagada desde `falla`)
         pla
         sta     fat_error
         pla
@@ -969,6 +982,7 @@ mensaje:
         lda     #0
         sta     info_cnt
         sta     info_borrar
+        sta     info_ocul               ; (el mensaje se queda: no es información que se borre a los 3 s)
         lda     #REG_CHR                ; la fuente: el lanzador puede haber movido el banco de la CHR
         sta     REG_SEL
         lda     #0
@@ -1640,18 +1654,24 @@ info_tick:
         beq     @cuenta
         lda     #0
         sta     info_borrar
-        ldx     #FILA_INFO
+        sta     info_ocul
+@vac:   ldx     #FILA_INFO
         jsr     fila_dst
         jsr     fila_blanca
         jmp     subir_info
 @cuenta:
-        lda     info_cnt
+        lda     info_ocul               ; la información lleva 3 s (180 fotogramas) a la vista: se borra
+        beq     @cnt2
+        dec     info_ocul
+        beq     @vac
+        rts
+@cnt2:  lda     info_cnt
         beq     @fin
         dec     info_cnt
         bne     @fin
         jmp     mostrar_info
 @mov:   lda     #0
-        sta     esc_act                 ; (y el nombre deja de desplazarse)
+        sta     esc_act                 ; (y el nombre deja de desplazarse; info_ocul se pone a 0 al vaciar la fila: info_borrar)
         jsr     quitar_ayuda            ; el error (y su ayuda) se van al mover el cursor
         lda     pagina
         sta     info_pag
@@ -1678,7 +1698,9 @@ mostrar_info:
         lda     filas_dir,x
         bne     @nada                   ; carpeta: nada más
         jsr     info_de_ent
-@nada:  jmp     subir_info
+@nada:  lda     #180
+        sta     info_ocul
+        jmp     subir_info
 
 ; Escribe en (dst), desde la columna 0, la información del archivo de la entrada dir_ent (la fila ya en blanco).
 info_de_ent:
@@ -2030,91 +2052,7 @@ ir_puesto:
         jmp     leer_pagina
 
 ; ------------------------------------------------------------------------------------------------ último juego
-; Guarda en el banco 8 (PRG-RAM con pila, detrás de la marca de partida) la ruta y el cursor del juego que se lanza.
-ULT = $6040
-guardar_ultimo:
-        jsr     banco_marca
-        ldx     #3
-@f:     lda     firma_ult,x
-        sta     ULT,x
-        dex
-        bpl     @f
-        lda     #$5A
-        sta     tmp
-        ldx     #0
-@r:     lda     ruta_n,x
-        sta     ULT+4,x
-        clc
-        adc     tmp
-        sta     tmp
-        inx
-        cpx     #RUTA_TAM
-        bne     @r
-        lda     sel_k                   ; el juego: su k en la carpeta
-        sta     ULT+4+RUTA_TAM
-        clc
-        adc     tmp
-        sta     tmp
-        lda     sel_k+1
-        sta     ULT+5+RUTA_TAM
-        clc
-        adc     tmp
-        sta     ULT+6+RUTA_TAM
-        rts
-
-; Al encender: si el banco 8 tiene un último juego válido y su carpeta sigue ahí, lo pone en la ruta y el cursor.
-cargar_ultimo:
-        jsr     banco_marca
-        ldx     #3
-@f:     lda     ULT,x
-        cmp     firma_ult,x
-        bne     @no
-        dex
-        bpl     @f
-        lda     #$5A
-        ldx     #0
-@s:     clc
-        adc     ULT+4,x
-        inx
-        cpx     #RUTA_TAM + 2
-        bne     @s
-        cmp     ULT+6+RUTA_TAM
-        bne     @no
-        lda     ULT+4                   ; profundidad
-        cmp     #PROF + 1
-        bcs     @no
-        ldx     #0
-@c:     lda     ULT+4,x
-        sta     ruta_n,x
-        inx
-        cpx     #RUTA_TAM
-        bne     @c
-        lda     ULT+4+RUTA_TAM
-        sta     cur_k
-        lda     ULT+5+RUTA_TAM
-        sta     cur_k+1
-        lda     #1
-        sta     cur_k_ok
-        lda     ruta_n                  ; la carpeta tiene que seguir siendo una carpeta: su primera entrada es «.»
-        beq     @si
-        jsr     abrir_actual
-        jsr     dir_siguiente
-        bcs     @raiz
-        ldy     #10
-@p:     lda     (dir_ent),y
-        cmp     n_punto,y
-        bne     @raiz
-        dey
-        bpl     @p
-        ldy     #11
-        lda     (dir_ent),y
-        and     #$10
-        beq     @raiz
-@si:    rts
-@raiz:  lda     #0
-        sta     ruta_n
-        sta     cur_k_ok
-@no:    rts
+; guardar_ultimo y cargar_ultimo están en el overlay 2 (eeprom.s; desde el 2026-12-12, para hacer sitio en la ROM del OS).
 
 ; ------------------------------------------------------------------------------------------------ opciones
 ; Select+Start: la pantalla de opciones (opciones.s, el overlay 1) corre en el banco 8: ovl_cargar lo lee de la tarjeta y deja
@@ -2392,7 +2330,9 @@ cadena:
 ; la ranura 2 de overlays (OVL_FUENTE, eeprom.s) y los sube fuente_alta una vez montada la tarjeta; sin ellos esos tiles
 ; quedan vacíos. Pantalla apagada.
 subir_fuente:
-        lda     #0
+        lda     #0                      ; REG_CHR = 0 (tras copiar una CHR puede quedar en otro banco)
+        jsr     reg_chr
+        lda     #0                      ; (reg_chr deja Z = 0: sf_tabla lo mira)
         jsr     sf_tabla
         lda     #1
         jsr     sf_tabla
@@ -2606,6 +2546,9 @@ FILA_MANDO = NT + 27 * 32 + 1
 
 textos:
         texto   FILA_TIT,           {"OpenFirmware N8 v", VERSION_OS}
+.if BETA_OS
+        texto   FILA_TIT - 32,      "(BETA TEST)"   ; versión privada de pruebas (make BETA=1)
+.endif
         .byte   $FF
 
 t_sd:       .byte "SD: ", 0
@@ -2616,7 +2559,6 @@ t_fat32:    .byte "FAT32 ", 0
 t_r1:       .byte " R1=", 0
 t_mapper:   .byte "Mapper ", 0
 t_ram:      .byte "RAM", 0
-firma_ult:  .byte "N8UL"
 firma_opc:  .byte "N8OP"
 
 ; fila de texto (0 = cabecera) -> dónde va en la pantalla y dónde está en filas_txt

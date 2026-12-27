@@ -30,6 +30,7 @@
         .export partida_nombre, partida_preparar, partida_marcar, partida_pendiente, pt_err, pt_sect_nueva
         .export partida_hay_marca, banco_marca, pt_nom, pt_len, igual_largo, igual_corto, pt_lfn, pt_corto, pt_eep_tam
         ; para los save states (ss.s: el archivo EDFC/STATES/<juego>.sst, con el mismo nombre y la misma creación)
+        .export pt_lba, pt_carp, pt_buscar := buscar   ; (el perfil del MMC5 grande: mj_ovl.s)
         .export pt_fin, pt_hash, corto_hash, pt_hallada, pt_col, pt_dclus, pt_eclus, pt_clus, pt_tam, pt_ent, pt_sect, pt_eep
         .export n_punto
         .export crear, ent_carpeta, inc_lba, inc_clus4, ent_ptr
@@ -65,6 +66,8 @@ pt_lfn:     .res 1              ; 1 = la partida lleva nombre largo
 pt_corto:   .res 11             ; nombre 8.3
 pt_caso:    .res 1              ; byte 12 de la entrada (minúsculas del 8.3)
 pt_hash:    .res 4
+pt_carp:    .res 2              ; nombre 8.3 de la carpeta de EDFC que usan buscar y crear_save (partida_nombre: SAVE;
+                                ; el perfil del MMC5 grande, mj_ovl.s: CACHE, desde la 1.3.0.44)
 pt_dclus:   .res 4              ; clúster de EDFC/SAVE
 pt_eclus:   .res 4              ; clúster de EDFC
 pt_lba:     .res 4              ; sector de la entrada 8.3 de la partida
@@ -88,6 +91,8 @@ pt_eep:     .res 1              ; <> 0: la partida que se carga o se guarda es d
 MARCA_TAM = 19
 pt_marca:   .res MARCA_TAM      ; "N8SV", versión, lba(4), idx, clus(4), tam(4), suma
 
+        .assert pt_sect_nueva - pt_carp = 23, error, "mj_ovl.s guarda pt_carp .. pt_sect_nueva seguidos (PF_GUARDA)"
+
         .segment "CODE"
 
 .macro copia4 destino, origen
@@ -101,6 +106,10 @@ pt_marca:   .res MARCA_TAM      ; "N8SV", versión, lba(4), idx, clus(4), tam(4)
 ; ------------------------------------------------------------------------------------------------ nombre
 ; Con dir_ent en la entrada 8.3 de la ROM y lfn_val/lfn_crudo recién leídos con ella.
 partida_nombre:
+        lda     #<n_save                ; la carpeta: EDFC/SAVE
+        sta     pt_carp
+        lda     #>n_save
+        sta     pt_carp+1
         ldy     #10
 @c:     lda     (dir_ent),y
         sta     pt_corto,y
@@ -344,9 +353,9 @@ buscar:
 :       jsr     ent_clus
         copia4  pt_eclus, clus
         jsr     dir_abrir
-        lda     #<n_save
+        lda     pt_carp                 ; EDFC/SAVE, o la que diga pt_carp
         sta     nombre
-        lda     #>n_save
+        lda     pt_carp+1
         sta     nombre+1
         jsr     dir_buscar
         bcc     @hay_save
@@ -492,8 +501,8 @@ crear_save:
         bcc     :+
         jmp     err_escr
 :       copia4  clus, lib_ini
-        lda     #<n_save
-        ldx     #>n_save
+        lda     pt_carp                 ; la entrada «SAVE» (o la de pt_carp) en EDFC
+        ldx     pt_carp+1
         jsr     ent_carpeta
         lda     hc_idx
         jsr     ent_ptr
