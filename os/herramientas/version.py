@@ -5,6 +5,8 @@ La versión sale de la última etiqueta v<x.y.z>[-algo] y del número de compila
   - justo en la etiqueta y sin cambios:   0.6.6        (lo que lleva una release)
   - 4 commits después:                     0.6.6.4
   - con cambios sin confirmar:             0.6.6.4*
+En una serie de betas la cuenta no vuelve a cero con cada etiqueta (ORIGEN): la beta 5 es la 1.3.0.69, contada desde la beta 4, y 20 commits
+después va la 1.3.0.89. Al publicar la versión final (v1.3.0, sin sufijo) se vuelve a la regla de arriba.
 Sin git (o sin etiquetas) sale «0.0.0». El archivo solo se reescribe si cambia, para que make no recompile de más.
 Con N8_VERSION_OS=x.y.z[.n] se fija a mano (las betas llevan el número de la compilación probada: v1.3.0-beta3 = 1.3.0.9).
 Cabe en el título: «OpenFirmware N8 v» + 13 letras como mucho = 30 columnas.
@@ -16,6 +18,11 @@ import subprocess
 import sys
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
+ORIGEN = {'1.3.0': 'v1.3.0-beta4'}      # serie de betas -> etiqueta desde la que se cuentan sus commits
+
+
+def git(*a):
+    return subprocess.run(['git', '-C', str(RAIZ), *a], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def version():
@@ -25,14 +32,18 @@ def version():
             sys.exit(f'N8_VERSION_OS no vale: {fija}')
         return fija
     try:
-        d = subprocess.run(['git', '-C', str(RAIZ), 'describe', '--tags', '--long', '--match', 'v[0-9]*', '--dirty=*'],
-                           capture_output=True, text=True, check=True).stdout.strip()
+        d = git('describe', '--tags', '--long', '--match', 'v[0-9]*', '--dirty=*')
     except (OSError, subprocess.CalledProcessError):
         return '0.0.0'
-    m = re.match(r'v(\d+\.\d+\.\d+)\S*?-(\d+)-g[0-9a-f]+(\*?)$', d)
+    m = re.match(r'v(\d+\.\d+\.\d+)(\S*?)-(\d+)-g[0-9a-f]+(\*?)$', d)
     if not m:
         return '0.0.0'
-    base, n, sucio = m.group(1), int(m.group(2)), m.group(3)
+    base, sufijo, n, sucio = m.group(1), m.group(2), int(m.group(3)), m.group(4)
+    if sufijo and base in ORIGEN:
+        try:
+            n = int(git('rev-list', '--count', f'{ORIGEN[base]}..HEAD'))
+        except subprocess.CalledProcessError:
+            sys.exit(f'falta la etiqueta {ORIGEN[base]} para contar la compilación: git fetch --tags')
     v = base if n == 0 and not sucio else f'{base}.{n}{sucio}'
     if len(v) > 13:
         sys.exit(f'versión demasiado larga para el título: {v}')
