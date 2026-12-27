@@ -122,6 +122,17 @@ initial begin
     cpu_read(16'h6000);
     check(!last_ram_ce, "268: submapper 1 sin batería: sin PRG-RAM ni con $A001 D7");
     ram_write(16'h6000, 0, "268: submapper 1 sin batería: no se escribe");
+    // submapper 1 (MINDKIDS): los registros exteriores en $5000-$5FFF, no en $6000
+    cpu_write(16'h8000, 8'd6); cpu_write(16'h8001, 8'd3);
+    cpu_write(16'h6000, 8'h41);
+    expect_prg(16'h8000, 19'h06000, "268 sub 1: $6000 ya no es X0");
+    cpu_write(16'h5000, 8'h41);
+    expect_prg(16'h8000, 19'h26000, "268 sub 1: X0 = $41 en $5000");
+    cpu_write(16'h5A03, 8'h10);                        // cualquier dirección de $5000-$5FFF: X3 por A1-A0
+    expect_prg(16'hC000, 19'h60000, "268 sub 1: X3 D4 en $5A03");
+    cpu_write(16'h5003, 8'h80);                        // bloquea
+    cpu_write(16'h5000, 8'h00);
+    expect_prg(16'h8000, 19'h26000, "268 sub 1: X bloqueados");
     back_to_menu;
     start_game12(12'd268, 4'd1, 5'h1F, 8'd31, 8'h02);
     cpu_read(16'h6000);

@@ -9,6 +9,13 @@
 // pull-up débil (QSF): cuando nadie conduce el bus (CHR desactivada en los mappers 93 y 185) la
 // PPU lee $FF.
 
+// N8_C5: el MMC5 con la caché de bancos (117.RBF, mapper_mmc5 CACHE = 2: la PRG en páginas de 8 KiB). Hasta la 1.3.0.62
+// el 117.RBF era la versión anterior (CACHE = 1, páginas de 16 KiB), sin uso desde la 1.3.0.43; desde la 1.3.0.63 el
+// 117.RBF es el multijuego del mapper 228 (Action 52), que antes era el 110 (número que el autor usa en una prueba suya).
+`ifdef N8_RBF_117
+`define N8_C5
+`endif
+
 // N8_RBF_255: el RBF del modo OS (el que la BIOS carga al encender, en lugar del 255.RBF de fábrica). Solo lleva
 // la interfaz del OS (n8_os_iface) y el NROM, que va siempre; ningún otro mapper.
 `ifndef N8_RBF_255
@@ -23,7 +30,18 @@
 `ifndef N8_RBF_107
 `ifndef N8_RBF_108
 `ifndef N8_RBF_109
-`ifndef N8_RBF_110
+`ifndef N8_RBF_112
+`ifndef N8_RBF_111
+`ifndef N8_C5
+`ifndef N8_RBF_113
+`ifndef N8_RBF_114
+`ifndef N8_RBF_115
+`ifndef N8_RBF_116
+`ifndef N8_RBF_118
+`ifndef N8_RBF_119
+`ifndef N8_RBF_121
+`ifndef N8_RBF_122
+`ifndef N8_RBF_120
 `define N8_RBF_100
 `define N8_RBF_101
 `define N8_RBF_102
@@ -45,9 +63,22 @@
 `endif
 `endif
 `endif
+`endif
+`endif
+`endif
+`endif
+`endif
+`endif
+`endif
+`endif
+`endif
+`endif
+`endif
 
 // N8_SS: el motor de los save states (ss_motor.v) va en los RBF de juegos (100-106) y en el del FDS (254); no en los del
-// reproductor NSF (107-109), el de prueba (110) ni el del OS (255). Sin macro de RBF (simulación) va también.
+// reproductor NSF (107-109), los de las ROM grandes (111-119, 121 y 122), el de prueba de los save states (120; el 110 del autor) ni el
+// del OS (255). Sin macro de RBF (simulación) va también. Va antes del bloque de N8_C5, que define N8_RBF_103 (el MMC5
+// con la caché no lleva el motor: no cabría con él).
 `ifdef N8_RBF_100
 `define N8_SS
 `endif
@@ -71,6 +102,10 @@
 `endif
 `ifdef N8_RBF_254
 `define N8_SS
+`endif
+// 117.RBF: el MMC5 del 103 con la caché de bancos (docs/cache-bancos.md)
+`ifdef N8_C5
+`define N8_RBF_103
 `endif
 
 module n8_top (
@@ -145,6 +180,118 @@ module n8_top (
     wire        ss_m4k_w = ss_gancho && cpu_romsel_n && (cpu_a[14:9] == 6'b100001) && mapper_os != 8'd254;
     wire        map_rw = cpu_rw | ss_os | ss_m4k_w;
 
+    // Vuelta suave al OS (112.RBF, prueba F0 del multijuego): ver n8_os_iface.v. Solo con el mapper 766 (NES 2.0,
+    // número sin juegos), el de la ROM de prueba; en los demás RBF queda apagada.
+    wire        vs_doe;
+    wire [7:0]  vs_dout;
+    // Multijuego (112.RBF): ROMs de más de 512 KiB de PRG en trozos de 512 KiB. El mapper da en mj_hi el trozo al que
+    // va cada lectura; si no es el cargado, la FPGA vuelve al OS (como la vuelta suave $A5) y el OS carga el trozo.
+    // 111.RBF: lo mismo para el COOLBOY (NES 2.0 268, hasta 32 MiB de PRG): trozos de 6 bits y la petición desde la
+    // RAM del lanzador (mj_ext, mj_hi8000); los registros del mapper se mantienen en el modo OS (solo los borra RESET).
+    wire        mj_on, mj_rbf, mj_ext;
+`ifdef N8_RBF_111
+    wire        mj_6c = 1'b1;                // la vuelta por JMP ($6C6C) (n8_os_iface.v)
+`else
+    wire        mj_6c = 1'b0;
+`endif
+    wire [5:0]  mj_hi, mj_hi8000;
+`ifdef N8_RBF_112
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b0;
+    wire        vs_on = ({mapper_hi, mapper_os} == 12'd766);
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd228);
+`elsif N8_RBF_111
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b1;
+    wire        vs_on = 1'b0;
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd268);
+`elsif N8_C5
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b0;
+    wire        vs_on = 1'b0;
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd5);
+`elsif N8_RBF_113
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b0;
+    wire        vs_on = 1'b0;
+    wire        es53  = ({mapper_hi, mapper_os} == 12'd256);   // el mapper 53, que el OS lanza como 256 (mapper_sv53.v)
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd63) || es53;
+`elsif N8_RBF_114
+    // 114.RBF: el mapper 45 (GA23C, multijuegos MMC3 como el Mario Party de 2 MiB) de más de 512 KiB, como el 111: la
+    // petición desde la RAM (el menú salta a los juegos por JMP ($FFFC) desde la RAM) y los registros congelados.
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b1;
+    wire        vs_on = 1'b0;
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd45);
+`elsif N8_RBF_115
+    // 115.RBF: el mapper 176 (FK23C) de más de 512 KiB con la caché de bancos, como el 113 (docs/cache-bancos.md).
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b0;
+    wire        vs_on = 1'b0;
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd176);
+`elsif N8_RBF_116
+    // 116.RBF: el mapper 162 (Waixing FS304, el Zelda en chino de 2 MiB) con la caché de bancos, como el 115.
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b0;
+    wire        vs_on = 1'b0;
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd162);
+`elsif N8_RBF_118
+    // 118.RBF: el mapper 256 (OneBus, VT02/VT03, multijuegos de hasta 8 MiB) con dos cachés (docs/multijuego.md).
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b0;
+    wire        vs_on = 1'b0;
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd256);
+`elsif N8_RBF_119
+    // 119.RBF: el mapper 90 (J.Y. Company) de hasta 2 + 2 MiB con dos cachés; el OS lo lanza con el número 256.
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b0;
+    wire        vs_on = 1'b0;
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd256);
+`elsif N8_RBF_121
+    // 121.RBF: multijuegos de hasta 2 + 2 MiB de los mappers 45, 46, 104, 126, 215 y 289 con dos cachés; el OS los lanza con
+    // el número 256 y la placa en el submapper (mapper_varios_cache.v).
+    assign      mj_rbf = 1'b1;
+    assign      mj_ext = 1'b0;
+    wire        vs_on = 1'b0;
+    assign      mj_on = ({mapper_hi, mapper_os} == 12'd256);
+`else
+    assign      mj_ext = 1'b0;
+    wire        vs_on = 1'b0;
+    assign      mj_on = 1'b0;
+    assign      mj_rbf = 1'b0;
+`endif
+    // Caché de bancos (117.RBF, MMC5; 113.RBF, mapper 63): el mapper dice si a un registro de banco en uso le falta su página (c_miss, c_req) y el OS
+    // escribe la tabla (c_wa/c_wd/c_wtog) y lee los bits de uso (c_ref) en el modo OS.
+    wire        mj_cache, c_miss, c_miss_a, c_wtog, c_clrtog;
+    wire [7:0]  c_req, c_ref, c_wa, c_wd;
+    wire        c_lado;
+`ifdef N8_C5
+    assign      mj_cache = 1'b1;
+    assign      c_miss_a = 1'b0;
+`elsif N8_RBF_113
+    assign      mj_cache = 1'b1;
+`elsif N8_RBF_115
+    assign      mj_cache = 1'b1;
+    wire [7:0]  c_info;
+`elsif N8_RBF_116
+    assign      mj_cache = 1'b1;
+`elsif N8_RBF_118
+    assign      mj_cache = 1'b1;
+    wire [7:0]  c_info;
+`elsif N8_RBF_119
+    assign      mj_cache = 1'b1;
+    wire [7:0]  c_info;
+`elsif N8_RBF_121
+    assign      mj_cache = 1'b1;
+    wire [7:0]  c_info;
+`else
+    assign      mj_cache = 1'b0;
+    assign      c_miss_a = 1'b0;
+    assign      c_miss = 1'b0;
+    assign      c_req = 8'd0;
+    assign      c_ref = 8'd0;
+`endif
+
     wire [18:10] os_prg_a, os_chr_a;
     wire        os_prg_rom_en, os_prg_ram_en, os_prg_wr;
     wire        os_chr_en, os_chr_wr, os_ciram_en, os_ciram_a10;
@@ -158,7 +305,44 @@ module n8_top (
         .m2_ok(m2_ok), .mem_off(mem_off), .map_reset(map_reset),
         .prg_a(os_prg_a), .prg_rom_en(os_prg_rom_en), .prg_ram_en(os_prg_ram_en),
         .prg_wr(os_prg_wr), .chr_a(os_chr_a), .chr_en(os_chr_en), .chr_wr(os_chr_wr),
-        .ciram_en(os_ciram_en), .ciram_a10(os_ciram_a10)
+        .ciram_en(os_ciram_en), .ciram_a10(os_ciram_a10),
+        .vs_on(vs_on), .vs_doe(vs_doe), .vs_dout(vs_dout),
+        .mj_rbf(mj_rbf), .mj_on(mj_on), .mj_hi(mj_hi), .mj_ext(mj_ext), .mj_hi8000(mj_hi8000), .mj_6c(mj_6c),
+`ifdef N8_RBF_113
+        .c_ram(1'b1), .c_ram5(1'b0), .c_miss_a(c_miss_a),
+`elsif N8_RBF_115
+        .c_ram(1'b1), .c_ram5(1'b1), .c_miss_a(c_miss_a),
+`elsif N8_RBF_116
+        .c_ram(1'b1), .c_ram5(1'b1), .c_miss_a(c_miss_a),
+`elsif N8_RBF_118
+        .c_ram(1'b1), .c_ram5(1'b0), .c_miss_a(c_miss_a),
+`elsif N8_RBF_119
+        .c_ram(1'b1), .c_ram5(1'b0), .c_miss_a(c_miss_a),
+`elsif N8_RBF_121
+        .c_ram(1'b1), .c_ram5(1'b0), .c_miss_a(c_miss_a),
+`else
+        .c_ram(1'b0), .c_ram5(1'b0), .c_miss_a(1'b0),
+`endif
+`ifdef N8_C5
+        .c_op(1'b1),                                        // 117.RBF: la parada, solo al empezar una instrucción
+`else
+        .c_op(1'b0),
+`endif
+`ifdef N8_RBF_113
+        .c_gan(es53), .c_vj(es53), .c_info(8'd0),            // 113.RBF: solo el 53, como el 118; el 63, como siempre
+`elsif N8_RBF_115
+        .c_gan(1'b1), .c_vj(1'b1), .c_info(c_info),         // 115.RBF: el gancho de $5FF4, el bloque y el modo en $5FFC y (1.3.0.69) los vectores por $5FF8
+`elsif N8_RBF_118
+        .c_gan(1'b1), .c_vj(1'b1), .c_info(c_info),         // 118.RBF: además, los vectores por $5FF8
+`elsif N8_RBF_119
+        .c_gan(1'b1), .c_vj(1'b1), .c_info(c_info),         // 119.RBF: igual
+`elsif N8_RBF_121
+        .c_gan(1'b1), .c_vj(1'b1), .c_info(c_info),         // 121.RBF: igual
+`else
+        .c_gan(1'b0), .c_vj(1'b0), .c_info(8'd0),
+`endif
+        .c_lado(c_lado), .mj_cache(mj_cache), .c_miss(c_miss), .c_req(c_req), .c_ref(c_ref),
+        .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog)
     );
 
     // El número de mapper llega tal cual de la cabecera de la ROM (reg 131). El OS v13 de fábrica cambia el 219
@@ -278,6 +462,18 @@ module n8_top (
         .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
         .ciram_a10(BUS[1]), .irq(BUS[0]), .chr_raw(BUS[26]), .chr_size(chr_size), \
         .pausa(ss_os), .repon(ss_repon), .sst(SST), .snd_we(SWE), .snd_i(SI) );
+
+    // Con la salida prg_hi (112.RBF, multijuego: el trozo de 512 KiB al que va la lectura).
+`define N8_MAPPER_MJ(MOD, INST, BUS, HI) \
+    wire [26:0] BUS; \
+    wire [2:0]  HI; \
+    assign BUS[26] = 1'b0; \
+    MOD INST ( \
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2), \
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode), .clk(clk), .map_id(mapper_id[7:0]), \
+        .prg_a(BUS[25:17]), .chr_a(BUS[16:8]), .prg_rom_en(BUS[7]), .prg_ram_en(BUS[6]), \
+        .prg_wr(BUS[5]), .chr_en(BUS[4]), .chr_wr(BUS[3]), .ciram_en(BUS[2]), \
+        .ciram_a10(BUS[1]), .irq(BUS[0]), .prg_hi(HI) );
 
     // Con el submapper y chr_raw (VRC2/4).
 `define N8_MAPPER_XSM(MOD, INST, BUS) \
@@ -645,7 +841,25 @@ module n8_top (
 `endif
 `ifdef N8_RBF_103
     // MMC5 (RBF propio). PPU-data (fill/ExRAM) y split/audio: iteraciones posteriores.
+`ifdef N8_C5
+    // 117.RBF: los registros solo vuelven a cero con RESET (map_reset) y se congelan en el modo OS; la caché.
+    wire [7:0] ppudo_005, ppudoe_005;
+    wire [26:0] bus_005;
+    wire [7:0]  do_005, doe_005;
+    wire [9:0]  snd_005;
+    mapper_mmc5 #(.CACHE(2)) m005 (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(map_reset), .clk(clk),
+        .map_id(mapper_id[7:0]), .chr_size(chr_size),
+        .prg_a(bus_005[25:17]), .chr_a(bus_005[16:8]), .prg_rom_en(bus_005[7]), .prg_ram_en(bus_005[6]),
+        .prg_wr(bus_005[5]), .chr_en(bus_005[4]), .chr_wr(bus_005[3]), .ciram_en(bus_005[2]),
+        .ciram_a10(bus_005[1]), .irq(bus_005[0]), .chr_raw(bus_005[26]),
+        .cpu_dout(do_005), .cpu_doe(doe_005), .snd(snd_005), .ppu_din(ppu_d), .ppu_dout(ppudo_005), .ppu_doe(ppudoe_005),
+        .pausa(1'b0), .congelar(os_mode), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
+        .c_miss(c_miss), .c_req(c_req), .c_ref(c_ref) );
+`else
     `N8_MAPPER_M5(mapper_mmc5, m005, bus_005, do_005, doe_005, snd_005, ppudo_005, ppudoe_005, sst_005, swe_005, si_005)
+`endif
     // Bandai FCG (16, 153, 157, 159; con las EEPROM serie), desde el 100.RBF (fase 3 de los save states)
     wire [127:0] sst_016;
     // (como N8_MAPPER_D_TP, con el R/W de verdad: en el modo SS el OS lee y escribe las EEPROM por su ventana)
@@ -711,12 +925,170 @@ module n8_top (
     // $5FF6/$5FF7. El OS lo carga para los NSF que declaran el FDS (docs/reproductor-nsf.md).
     `N8_MAPPER_DS(mapper_nsf_fds, m031, bus_031, do_031, doe_031, snd_031)
 `endif
+`ifdef N8_RBF_112
+    // 112.RBF: multijuego (ROMs de más de 512 KiB de PRG por trozos; el 228 = Action 52) y la vuelta suave de la
+    // prueba F0 (mapper 766, con el NROM). El 228 normal (hasta 512 KiB) sigue en el 101.RBF.
+    `N8_MAPPER_MJ(mapper_multi_b, m228mj, bus_228mj, hi_228mj)
+    assign mj_hi = {3'd0, hi_228mj};
+    assign mj_hi8000 = 6'd0;
+`elsif N8_RBF_111
+    // 111.RBF: multijuego COOLBOY (NES 2.0 268 de más de 512 KiB; el 268 normal sigue en el 104.RBF). Los registros
+    // solo vuelven a cero con RESET (map_reset) y se congelan en el modo OS (docs/multijuego.md).
+    wire [26:0] bus_268mj;
+    wire [5:0]  hi_268mj, hi8000_268mj;
+    assign bus_268mj[26] = 1'b0;
+    mapper_coolboy #(.MJ(1)) m268mj (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(map_reset), .clk(clk), .map_id(mapper_id[7:0]),
+        .submapper(submapper),
+        .prg_a(bus_268mj[25:17]), .chr_a(bus_268mj[16:8]), .prg_rom_en(bus_268mj[7]), .prg_ram_en(bus_268mj[6]),
+        .prg_wr(bus_268mj[5]), .chr_en(bus_268mj[4]), .chr_wr(bus_268mj[3]), .ciram_en(bus_268mj[2]),
+        .ciram_a10(bus_268mj[1]), .irq(bus_268mj[0]),
+        .pausa(1'b0), .repon(1'b0), .congelar(os_mode), .prg_hi(hi_268mj), .prg_hi8000(hi8000_268mj) );
+    assign mj_hi = hi_268mj;
+    assign mj_hi8000 = hi8000_268mj;
+`elsif N8_RBF_114
+    // 114.RBF: multijuego del mapper 45 de más de 512 KiB (el 45 normal sigue en el 102.RBF). Los registros solo vuelven
+    // a su valor de encendido con RESET (map_reset) y se congelan en el modo OS (docs/multijuego.md).
+    wire [26:0] bus_045mj;
+    wire [5:0]  hi_045mj, hi8000_045mj;
+    assign bus_045mj[26] = 1'b0;
+    mapper_45mj m045mj (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(map_reset), .clk(clk), .map_id(mapper_id[7:0]),
+        .prg_a(bus_045mj[25:17]), .chr_a(bus_045mj[16:8]), .prg_rom_en(bus_045mj[7]), .prg_ram_en(bus_045mj[6]),
+        .prg_wr(bus_045mj[5]), .chr_en(bus_045mj[4]), .chr_wr(bus_045mj[3]), .ciram_en(bus_045mj[2]),
+        .ciram_a10(bus_045mj[1]), .irq(bus_045mj[0]),
+        .congelar(os_mode), .prg_hi(hi_045mj), .prg_hi8000(hi8000_045mj) );
+    assign mj_hi = hi_045mj;
+    assign mj_hi8000 = hi8000_045mj;
+`else
+    assign mj_hi = 6'd0;
+    assign mj_hi8000 = 6'd0;
+`endif
+`ifdef N8_RBF_113
+    // 113.RBF: el mapper 63 (Powerful 250-in-1, hasta 4 MiB de PRG) con la caché de bancos (docs/cache-bancos.md).
+    // El latch solo vuelve a cero con RESET (map_reset) y se congela en el modo OS.
+    wire       miss63, miss_a63, miss53;
+    wire [7:0] req63, ref63, req53, ref53;
+    wire [26:0] bus_063;
+    assign bus_063[26] = 1'b0;
+    mapper_bmc63 m063 (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(map_reset), .clk(clk), .map_id(mapper_id[7:0]),
+        .prg_a(bus_063[25:17]), .chr_a(bus_063[16:8]), .prg_rom_en(bus_063[7]), .prg_ram_en(bus_063[6]),
+        .prg_wr(bus_063[5]), .chr_en(bus_063[4]), .chr_wr(bus_063[3]), .ciram_en(bus_063[2]),
+        .ciram_a10(bus_063[1]), .irq(bus_063[0]),
+        .congelar(os_mode), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
+        .c_miss(miss63), .c_miss_a(miss_a63), .c_req(req63), .c_ref(ref63) );
+    // Y el mapper 53 (Supervision, los «Super 8-in-1»; 1.3.0.70): el menú fijo en la SRAM y el juego elegido, entero.
+    wire [26:0] bus_053;
+    assign bus_053[26] = 1'b0;
+    assign bus_053[6]  = 1'b0;
+    assign bus_053[5]  = 1'b0;
+    assign bus_053[0]  = 1'b0;
+    mapper_sv53 m053 (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_wr_n(ppu_wr_n), .rst(map_reset), .clk(clk),
+        .prg_a(bus_053[25:17]), .chr_a(bus_053[16:8]), .prg_rom_en(bus_053[7]),
+        .chr_en(bus_053[4]), .chr_wr(bus_053[3]), .ciram_en(bus_053[2]), .ciram_a10(bus_053[1]),
+        .congelar(os_mode), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_miss(miss53), .c_req(req53), .c_ref(ref53) );
+    // en el modo OS el mapper es el $FF: se ve cuál estaba por el que se paró (es53_u)
+    reg es53_u = 1'b0;
+    always @(posedge clk) if (!os_mode) es53_u <= es53;
+    assign c_miss   = es53 ? miss53 : miss63;
+    assign c_miss_a = es53 ? miss53 : miss_a63;
+    assign c_req    = es53 ? req53 : req63;
+    assign c_ref    = es53_u ? ref53 : ref63;
+`endif
+`ifdef N8_RBF_115
+    // 115.RBF: el mapper 176 (FK23C, hasta 16 MiB de PRG; submapper 3 = Super Mario 160-in-1) con la caché de bancos.
+    // Los registros solo vuelven al encendido con RESET (map_reset) y se congelan en el modo OS.
+    wire [26:0] bus_176c;
+    mapper_fk23c_cache m176c (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(map_reset), .clk(clk), .map_id(mapper_id[7:0]),
+        .submapper(submapper), .chr_size(chr_size),
+        .prg_a(bus_176c[25:17]), .chr_a(bus_176c[16:8]), .prg_rom_en(bus_176c[7]), .prg_ram_en(bus_176c[6]),
+        .prg_wr(bus_176c[5]), .chr_en(bus_176c[4]), .chr_wr(bus_176c[3]), .ciram_en(bus_176c[2]),
+        .ciram_a10(bus_176c[1]), .irq(bus_176c[0]), .chr_raw(bus_176c[26]),
+        .congelar(os_mode), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
+        .c_miss(c_miss), .c_miss_a(c_miss_a), .c_req(c_req), .c_info(c_info), .c_ref(c_ref) );
+`endif
+`ifdef N8_RBF_116
+    // 116.RBF: el mapper 162 (FS304, hasta 2 MiB de PRG, CHR-RAM y PRG-RAM con pila) con la caché de bancos.
+    // Los registros solo vuelven a cero con RESET (map_reset) y se congelan en el modo OS.
+    wire [26:0] bus_162c;
+    assign bus_162c[26] = 1'b0;
+    mapper_fs304_cache m162c (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(map_reset), .clk(clk), .map_id(mapper_id[7:0]),
+        .prg_a(bus_162c[25:17]), .chr_a(bus_162c[16:8]), .prg_rom_en(bus_162c[7]), .prg_ram_en(bus_162c[6]),
+        .prg_wr(bus_162c[5]), .chr_en(bus_162c[4]), .chr_wr(bus_162c[3]), .ciram_en(bus_162c[2]),
+        .ciram_a10(bus_162c[1]), .irq(bus_162c[0]),
+        .congelar(os_mode), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
+        .c_miss(c_miss), .c_miss_a(c_miss_a), .c_req(c_req), .c_ref(c_ref) );
+`endif
+`ifdef N8_RBF_118
+    // 118.RBF: el mapper 256 (OneBus) con la caché de la PRG y de la CHR. Los registros solo vuelven al encendido con RESET
+    // (map_reset) y se congelan en el modo OS.
+    wire [26:0] bus_256c;
+    assign bus_256c[26] = 1'b1;
+    assign bus_256c[3]  = 1'b0;
+    mapper_onebus_cache m256c (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .rst(map_reset), .clk(clk),
+        .prg_a(bus_256c[25:17]), .chr_a(bus_256c[16:8]), .prg_rom_en(bus_256c[7]), .prg_ram_en(bus_256c[6]),
+        .prg_wr(bus_256c[5]), .chr_en(bus_256c[4]), .ciram_en(bus_256c[2]), .ciram_a10(bus_256c[1]), .irq(bus_256c[0]),
+        .congelar(os_mode), .c_lado(c_lado), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
+        .c_miss(c_miss), .c_miss_a(c_miss_a), .c_req(c_req), .c_info(c_info), .c_ref(c_ref) );
+`endif
+`ifdef N8_RBF_119
+    // 119.RBF: el mapper 90 (45-in-1 JY-120A). Los registros solo vuelven al encendido con RESET (map_reset).
+    wire [26:0] bus_090c;
+    wire [7:0]  do_090c, doe_090c;
+    assign bus_090c[26] = 1'b1;
+    assign bus_090c[3]  = 1'b0;
+    mapper_jy_cache m090c (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .cfg(cfg), .rst(map_reset), .clk(clk),
+        .prg_a(bus_090c[25:17]), .chr_a(bus_090c[16:8]), .prg_rom_en(bus_090c[7]), .prg_ram_en(bus_090c[6]),
+        .prg_wr(bus_090c[5]), .chr_en(bus_090c[4]), .ciram_en(bus_090c[2]), .ciram_a10(bus_090c[1]), .irq(bus_090c[0]),
+        .cpu_dout(do_090c), .cpu_doe(doe_090c),
+        .congelar(os_mode), .c_lado(c_lado), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog),
+        .c_miss(c_miss), .c_miss_a(c_miss_a), .c_req(c_req), .c_info(c_info), .c_ref(c_ref) );
+`endif
+`ifdef N8_RBF_122
+    // 122.RBF: un MINDKIDS (268, submapper 1) de 2 MiB que cabe entero entre la SRAM PRG y la PRG-RAM (Jim Power). No es
+    // un multijuego: nada de trozos ni paradas; los registros vuelven a cero en el modo OS y con cualquier RESET.
+    wire [26:0] bus_122;
+    assign bus_122[26] = 1'b0;
+    mapper_coolboy #(.MJ(2)) m122 (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(os_mode || map_reset), .clk(clk),
+        .map_id(mapper_id[7:0]), .submapper(submapper),
+        .prg_a(bus_122[25:17]), .chr_a(bus_122[16:8]), .prg_rom_en(bus_122[7]), .prg_ram_en(bus_122[6]),
+        .prg_wr(bus_122[5]), .chr_en(bus_122[4]), .chr_wr(bus_122[3]), .ciram_en(bus_122[2]), .ciram_a10(bus_122[1]), .irq(bus_122[0]),
+        .pausa(1'b0), .repon(1'b0), .congelar(1'b0), .prg_hi(), .prg_hi8000() );
+`endif
+`ifdef N8_RBF_121
+    // 121.RBF: los registros solo vuelven al encendido con RESET (map_reset) y se congelan en el modo OS.
+    wire [26:0] bus_121;
+    assign bus_121[26] = 1'b1;
+    mapper_varios_cache m121 (
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .ppu_a(ppu_a), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .placa(submapper), .rst(map_reset), .clk(clk),
+        .prg_a(bus_121[25:17]), .chr_a(bus_121[16:8]), .prg_rom_en(bus_121[7]), .prg_ram_en(bus_121[6]),
+        .prg_wr(bus_121[5]), .chr_en(bus_121[4]), .chr_wr(bus_121[3]), .ciram_en(bus_121[2]), .ciram_a10(bus_121[1]), .irq(bus_121[0]),
+        .congelar(os_mode), .c_lado(c_lado), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog),
+        .c_miss(c_miss), .c_miss_a(c_miss_a), .c_req(c_req), .c_info(c_info), .c_ref(c_ref) );
+`endif
 `ifdef N8_RBF_254
     // 254.RBF: Famicom Disk System (BIOS del usuario parcheada por el OS; docs/fds-diseno.md)
     `N8_MAPPER_DS_SS(mapper_fds, m254, bus_254, do_254, doe_254, snd_254, sst_254, swe_254, si_254)   // con el sonido del FDS (snd_fds.v)
 `endif
-`ifdef N8_RBF_110
-    // RBF 110 de PRUEBA (fase 0 de los save states): mapper 239 = NROM + espía del mando, gancho del vector NMI y
+`ifdef N8_RBF_120
+    // RBF 120 de PRUEBA (el 110 del autor) (fase 0 de los save states): mapper 239 = NROM + espía del mando, gancho del vector NMI y
     // modo 11 del CPLD a petición (mapper_prueba_ss.v, docs/save-states-diseno.md).
     wire [26:0] bus_239;
     wire [7:0]  do_239, doe_239;
@@ -837,10 +1209,41 @@ module n8_top (
 `ifdef N8_RBF_109
             8'd31:                             g = bus_031;
 `endif
+`ifdef N8_RBF_112
+            8'd228:                            g = bus_228mj;
+`endif
+`ifdef N8_RBF_111
+            12'd268:                           g = bus_268mj;
+`endif
+`ifdef N8_RBF_114
+            12'd45:                            g = bus_045mj;
+`endif
+`ifdef N8_RBF_113
+            8'd63:                             g = bus_063;
+            12'd256:                           g = bus_053;
+`endif
+`ifdef N8_RBF_115
+            12'd176:                           g = bus_176c;
+`endif
+`ifdef N8_RBF_116
+            12'd162:                           g = bus_162c;
+`endif
+`ifdef N8_RBF_118
+            12'd256:                           g = bus_256c;
+`endif
+`ifdef N8_RBF_119
+            12'd256:                           g = bus_090c;
+`endif
+`ifdef N8_RBF_121
+            12'd256:                           g = bus_121;
+`endif
+`ifdef N8_RBF_122
+            12'd268:                           g = bus_122;
+`endif
 `ifdef N8_RBF_254
             8'd254:                            g = bus_254;
 `endif
-`ifdef N8_RBF_110
+`ifdef N8_RBF_120
             8'd239:                            g = bus_239;
 `endif
             default:                          g = bus_000;
@@ -848,6 +1251,13 @@ module n8_top (
     end
 
     // Lecturas de registros (fase 3d): dato y bits que conduce cada mapper. 0 = no conduce.
+`ifdef N8_RBF_111
+    // 111.RBF: registro de los últimos 64 ciclos del juego antes de cada vuelta al OS (diagnóstico, mj_log.v)
+    wire       log_doe;
+    wire [7:0] log_dout;
+    mj_log mjlog (.clk(clk), .m2(m2), .cpu_a(cpu_a), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .os_mode(os_mode),
+                  .on(mj_on), .doe(log_doe), .dout(log_dout));
+`endif
     reg [7:0] g_dout, g_doe;
     always @(*) begin
         g_dout = 8'd0; g_doe = 8'd0;
@@ -891,11 +1301,20 @@ module n8_top (
 `ifdef N8_RBF_254
             8'd254: begin g_dout=do_254; g_doe=doe_254; end
 `endif
-`ifdef N8_RBF_110
+`ifdef N8_RBF_120
             8'd239: begin g_dout=do_239; g_doe=doe_239; end
+`endif
+`ifdef N8_RBF_119
+            12'd256: begin g_dout=do_090c; g_doe=doe_090c; end
 `endif
             default: ;
         endcase
+        // vuelta suave y multijuego (112.RBF): las lecturas del JMP ($FFFC) que la FPGA pone en lugar de la ROM y, en el
+        // modo OS, la ventana $5FF8-$5FFF con lo que necesita el OS para cargar el trozo y seguir (n8_os_iface.v)
+        if (vs_doe) begin g_dout = vs_dout; g_doe = 8'hFF; end
+`ifdef N8_RBF_111
+        if (log_doe) begin g_dout = log_dout; g_doe = 8'hFF; end
+`endif
     end
 
     wire [18:10] g_prg_a = g[25:17];
@@ -1353,7 +1772,7 @@ module n8_top (
         assign ppu_d[gi]=(ppu_drive && g_ppudoe[gi]) ? g_ppudo[gi] : 1'bz;
     end endgenerate
 
-`ifdef N8_RBF_110
+`ifdef N8_RBF_120
     wire os_bus_juego = !os_mode && mapper_id == 8'd239 && os_bus_239;   // prueba: modo 11 en mitad del juego
     // prueba: modo 00 («espía de bus»), fijo o solo en la fase alta de M2 de las lecturas de $4016. Lo segundo es lo que
     // hace el 252.RBF del clon (decompilado el 21-12-2026, docs/save-states-diseno.md): combinacional con la pata de M2,

@@ -9,7 +9,7 @@ a los mappers de 256 en adelante. Aquí:
   - cada mapper del selector de n8_top.v va al RBF en cuyo bloque `ifdef N8_RBF_nnn` aparece
     (el mapper 0 lo tienen todos; va al 100);
   - 254 (FDS) queda apuntando a 254.RBF, el del propio cartucho, si se pide con --fds;
-  - el 107.RBF, el 108.RBF y el 109.RBF (reproductor NSF; el 108, con el VRC7; el 109, con el FDS) no entran: los elige el OS al abrir un .nsf (SOLO_OS);
+  - el 107.RBF, el 108.RBF y el 109.RBF (reproductor NSF; el 108, con el VRC7; el 109, con el FDS) no entran: los elige el OS al abrir un .nsf (SOLO_OS); tampoco los multijuegos 111-119 y 121, ni el 122;
   - la tabla de save state queda vacía: nuestros RBF no implementan save states.
 
   python3 -I hdl/tools/gen_maprout.py SALIDA/MAPROUT.BIN [--fds] [--lista]
@@ -24,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 # RBF que no van en MAPROUT: los elige el OS (107, 108 y 109: el reproductor NSF, con su mapper 31; el 108 con el VRC7
 # y el 109 con el FDS; los juegos del mapper 31 siguen en el RBF de siempre).
-SOLO_OS = {107, 108, 109}
+SOLO_OS = {107, 108, 109, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122}   # 114: el mapper 45 grande (lo elige el OS); 115: el 176 grande (ídem); 118: el 256 y 119: el 90 grande (ídem); 121: 45, 46, 104, 126, 215 y 289; 122: el 268 del Jim Power; 116: el 162 grande (ídem); 120: la prueba de los save states (el 110 del autor)
 
 
 def routing(text):

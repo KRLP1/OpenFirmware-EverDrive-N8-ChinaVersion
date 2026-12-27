@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 // mapper_prueba_ss.v — Mapper 239 de PRUEBA (fase 0 de los save states, docs/save-states-diseno.md). Solo va en el
-// RBF de prueba 110 (macro N8_RBF_110). Implementación propia. GPL-3.0-or-later.
+// RBF de prueba 120 (macro N8_RBF_120). Implementación propia. GPL-3.0-or-later.
 //
 // Mide en la consola lo que los save states necesitan del hardware:
 //   1. que la FPGA vea el mando: espía las lecturas de $4016 (bit 0 | bit 1) tras el strobe y las 8 primeras dan el

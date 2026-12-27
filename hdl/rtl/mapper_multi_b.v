@@ -38,7 +38,8 @@ module mapper_multi_b (
     output wire        ciram_en,
     output wire        ciram_a10,
     output wire        irq,
-    output wire [23:0] sst         // save states (tools/bios/ss_mapas.py)
+    output wire [23:0] sst,        // save states (tools/bios/ss_mapas.py)
+    output wire [2:0]  prg_hi      // trozo de 512 KiB de la lectura (112.RBF, multijuego): 228 = el chip (3 = 2)
 );
 
     wire M41 = (map_id == 8'd41), M46 = (map_id == 8'd46), M228 = (map_id == 8'd228);
@@ -70,6 +71,7 @@ module mapper_multi_b (
     wire [1:0] chip   = (ra[7:6] == 2'd3) ? 2'd2 : ra[7:6];            // 228
     wire [6:0] p228   = {chip, ra[5:1]};
     wire [4:0] b16_228 = ra[0] ? p228[4:0] : {p228[4:1], cpu_a[14]};
+    assign prg_hi = M228 ? {1'b0, chip} : 3'd0;
     wire [4:0] bank16 = M41  ? {1'b0, ra[2:0], cpu_a[14]} :
                         M46  ? {ra[2:0], rb[0], cpu_a[14]} :
                         M228 ? b16_228 :

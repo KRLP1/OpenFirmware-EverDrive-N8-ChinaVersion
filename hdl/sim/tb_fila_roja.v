@@ -16,7 +16,7 @@ module tb_fila_roja;
     wire [18:10] prg_a; wire prg_rom_en, prg_ram_en, prg_wr, chr_en, chr_wr, ciram_en, ciram_a10;
 
     n8_os_iface dut (.clk(clk), .m2(m2), .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(romsel_n), .cpu_rw(cpu_rw),
-        .bios_off(1'b1), .ppu_a(ppu_a), .ppu_wr_n(ppu_wr_n), .ppu_rd_n(ppu_rd_n),
+        .bios_off(1'b1), .vs_on(1'b0), .vs_doe(), .vs_dout(), .mj_rbf(1'b0), .mj_on(1'b0), .mj_hi(6'd0), .mj_ext(1'b0), .mj_hi8000(6'd0), .ppu_a(ppu_a), .ppu_wr_n(ppu_wr_n), .ppu_rd_n(ppu_rd_n),
         .mapper_id(mapper_id), .mapper_hi(mapper_hi), .submapper(submapper), .os_mode(os_mode), .cfg(cfg),
         .prg_size(prg_size), .chr_size(chr_size), .vol_paso(vol_paso), .m2_ok(m2_ok), .mem_off(mem_off),
         .map_reset(map_reset), .prg_a(prg_a), .prg_rom_en(prg_rom_en), .prg_ram_en(prg_ram_en), .prg_wr(prg_wr),

@@ -93,7 +93,9 @@
     // Excepción: el gancho de los save states (ss_motor.v) conduce el vector NMI ($FFFA/$FFFB, /ROMSEL bajo).
     reg ext_on = 1'b0;          // un dispositivo de la consola (el mando de la Famicom) conduce el bus en esta lectura
     always @(cpu_d) if (!cpu_drive && !ext_on && (cpu_d !== 8'hzz) &&
-                        !(m2 === 1'b1 && cpu_rw === 1'b1 && (romsel_n === 1'b1 && !cur_a15 || dut.ss_vec === 1'b1) &&
+                        !(m2 === 1'b1 && cpu_rw === 1'b1 &&
+                          ((romsel_n === 1'b1 && !cur_a15) || dut.ss_vec === 1'b1 ||
+                           (romsel_n === 1'b0 && cur_a15 && dut.vs_doe === 1'b1)) &&   // vuelta suave (112.RBF)
                           prg_oe_n === 1'b1 && ram_oe_n === 1'b1))
         check(1'b0, "BUS: la FPGA conduce fuera de una lectura de registro");
     always @(negedge m2) begin

@@ -4,8 +4,10 @@
 // mapper_mmc3.v (registros de $8000-$FFFF, IRQ por A12 con a12_filter); los registros exteriores y su efecto sobre los
 // bancos salen del comportamiento que Mesen2 da a este mapper (Core/NES/Mappers/Mmc3Variants/MMC3_Coolboy.h, solo leído).
 //
-// Registros exteriores X0-X3: cualquier escritura en $6000-$7FFF, X[A1-A0] = dato, mientras no estén bloqueados
-// (bloqueo = X3 con D7 = 1 y D4 = 0). Valen 0 al encender.
+// Registros exteriores X0-X3: cualquier escritura en $6000-$7FFF (submapper 1, MINDKIDS: en $5000-$5FFF; en el 111.RBF
+// sin $5FF0-$5FFF, que es del OS), X[A1-A0] = dato, mientras no estén bloqueados (bloqueo = X3 con D7 = 1 y D4 = 0).
+// Valen 0 al encender. Con el submapper 1, $6000-$7FFF solo es PRG-RAM (los multijuegos de armar de clusterrr.com
+// escriben ahí sus registros al lanzar un juego).
 //   PRG (8 KB, bancos de 8 bits en el MMC3; solo salen los 6 bajos, 512 KB):
 //     máscara = {~X1D7, ~X0D6, 1111}; base = {X0D1-D0 en A5-A4, ...} (los bits altos de la base caen fuera de 512 KB)
 //     X3 D4 = 0: banco = (base & ~máscara) | (banco MMC3 & máscara)
@@ -21,7 +23,16 @@
 // 1, sin RAM), que prueba la RAM escribiendo $55/$AA en $6000 y leyéndolo, toma otro camino que en Mesen2. Con
 // submapper 0 la RAM se ve siempre que el juego la active. En lo demás Mesen2 trata todos los submapper igual.
 
-module mapper_coolboy (
+// Multijuego (111.RBF, parámetro MJ = 1; docs/multijuego.md): la PRG entera de hasta 32 MiB por trozos de 512 KiB. El
+// banco de 8 KiB se calcula entero (12 bits, la fórmula de Mesen2) y prg_hi da el trozo de cada lectura (bits 11-6);
+// prg_hi8000, el de $8000 con los registros del momento (la petición desde la RAM del lanzador). Los registros solo
+// vuelven a cero con rst (en el 111, el RESET de vuelta al menú, no el modo OS) y mientras `congelar` (modo OS) no se
+// escriben ni cuenta la IRQ: el OS carga un trozo y el juego sigue con los bancos que tenía. Con MJ = 0 todo es como antes.
+//
+// 122.RBF (MJ = 2): un MINDKIDS de 2 MiB casi vacío (Jim Power: usa las páginas de 8 KiB $00-$1F, $3C-$3F y $E0-$FF), entero en
+// las memorias del cartucho, sin trozos ni paradas: $00-$1F y $E0-$FF en la SRAM PRG (sus 6 bits bajos) y $3C-$3F en los
+// bancos 4-7 de la PRG-RAM, solo lectura; las demás páginas, que en la ROM son ceros, leen el banco 5 (la $3D, ceros).
+module mapper_coolboy #(parameter MJ = 0) (
     input  wire [14:0] cpu_a,
     input  wire [7:0]  cpu_d,
     input  wire        romsel_n,
@@ -50,7 +61,10 @@ module mapper_coolboy (
     // 10 espejo; 12-15 X0-X3. Con `repon`, $5000-$500F reponen cada byte ($5009 recarga el contador), también con X3 bloqueado.
     input  wire        pausa,
     input  wire        repon,
-    output wire [127:0] sst
+    output wire [127:0] sst,
+    input  wire        congelar,    // MJ: modo OS (ni escrituras ni IRQ)
+    output wire [5:0]  prg_hi,      // MJ: trozo de 512 KiB de la lectura
+    output wire [5:0]  prg_hi8000   // MJ: trozo de $8000
 );
 
     // ---------------------------------------------------------------- registros (dominio M2)
@@ -69,9 +83,12 @@ module mapper_coolboy (
     end
 
     wire rom_wr = !romsel_n && !cpu_rw;
-    wire w6000  = romsel_n && !cpu_rw && (cpu_a[14:13] == 2'b11);       // $6000-$7FFF
+    wire sub1   = (submapper == 4'd1) || (MJ == 2);                                  // MINDKIDS: registros en $5000-$5FFF
+    wire w6000  = romsel_n && !cpu_rw && (sub1 ? (cpu_a[14:12] == 3'b101 && !repon && !(MJ != 0 && cpu_a[11:4] == 8'hFF))
+                                               : (cpu_a[14:13] == 2'b11));   // los registros exteriores
     wire [2:0] rs = {cpu_a[14:13], cpu_a[0]};
 
+    wire quieto = (MJ != 0) && congelar;
     always @(negedge m2) begin
         if (rst) begin
             sel <= 0; prg_mode <= 0; chr_inv <= 0;
@@ -79,7 +96,7 @@ module mapper_coolboy (
             r0 <= 0; r1 <= 2; r2 <= 4; r3 <= 5; r4 <= 6; r5 <= 7; r6 <= 0; r7 <= 1;
             a001 <= 0; irq_latch <= 0; irq_en <= 0;
             x0 <= 0; x1 <= 0; x2 <= 0; x3 <= 0;
-        end else begin
+        end else if (!quieto) begin
             if (repon && romsel_n && !cpu_rw && cpu_a[14:12] == 3'b101) case (cpu_a[3:0])
                 4'd0: r0 <= cpu_d; 4'd1: r1 <= cpu_d; 4'd2: r2 <= cpu_d; 4'd3: r3 <= cpu_d;
                 4'd4: r4 <= cpu_d; 4'd5: r5 <= cpu_d; 4'd6: r6 <= cpu_d; 4'd7: r7 <= cpu_d;
@@ -135,15 +152,44 @@ module mapper_coolboy (
     wire [1:0] pmask = {~x1[7], ~x0[6]};                   // máscara de A5-A4
     wire [1:0] ppar  = (x0[1:0] & ~pmask) | (praw[5:4] & pmask);   // base (X0 D1-D0) donde la máscara es 0
     wire [3:0] pe    = x1[1] ? {x3[3:2], cpu_a[14], 1'b0} : {x3[3:1], 1'b0};
-    wire [5:0] bank8 = x3[4] ? {ppar, pe | {3'd0, cpu_a[13]}} : {ppar, praw[3:0]};
+    wire [5:0] bank8_512 = x3[4] ? {ppar, pe | {3'd0, cpu_a[13]}} : {ppar, praw[3:0]};
+
+    // Multijuego: el banco entero (Mesen2, MMC3_Coolboy::SelectPrgPage). mask y base de 8 bits; banco de 12.
+    wire [7:0]  mmask = ((8'h3F | (x1 & 8'h40) | {x1[5], 7'd0}) ^ {2'd0, x0[6], 4'd0}) ^ {2'd0, x1[7], 5'd0};
+    wire [7:0]  mbase = {x0[5:4], x1[3:2], x1[4], x0[2:0]};
+    // (todo lo que usa va en los argumentos: una función solo se recalcula cuando cambian ellos)
+    function [11:0] pagina(input [7:0] p, input a14, input a13, input [7:0] bs, input [7:0] mk, input [3:1] e3,
+                           input e3x, input e1);
+        reg [7:0] m;
+        reg [3:0] em;
+        begin
+            if (!e3x)
+                pagina = ({bs, 4'd0} & ~{4'd0, mk}) | {4'd0, p & mk};
+            else begin
+                m  = mk & 8'hF0;
+                em = e1 ? {e3[3:2], a14, 1'b0} : {e3[3:1], 1'b0};
+                pagina = ({bs, 4'd0} & ~{4'd0, m}) | {4'd0, p & m} | {8'd0, em} | {11'd0, a13};
+            end
+        end
+    endfunction
+    // $8000 (ventana 0): el banco MMC3 de esa ventana con las mismas reglas que praw
+    wire [7:0]  praw8000 = prg_mode ? 8'hFE : r6;
+    wire [11:0] pag      = pagina(praw, cpu_a[14], cpu_a[13], mbase, mmask, x3[3:1], x3[4], x1[1]);
+    wire [11:0] pag8000  = pagina(praw8000, 1'b0, 1'b0, mbase, mmask, x3[3:1], x3[4], x1[1]);
+    assign prg_hi     = (MJ != 0) ? pag[11:6] : 6'd0;
+    assign prg_hi8000 = (MJ != 0) ? pag8000[11:6] : 6'd0;
+    wire [5:0] bank8 = (MJ != 0) ? pag[5:0] : bank8_512;
 
     wire win_6000 = romsel_n && (cpu_a[14:13] == 2'b11);
     wire has_ram  = (submapper == 4'd0) || cfg[1];             // cfg[1] = batería de la cabecera
     wire ram_rd   = has_ram && (a001[1] || submapper != 4'd0);
     wire ram_wr   = has_ram && a001[1] && ((submapper != 4'd0) || !a001[0]);
-    assign prg_a      = romsel_n ? {6'd0, cpu_a[12:10]} : {bank8, cpu_a[12:10]};
-    assign prg_rom_en = !romsel_n;
-    assign prg_ram_en = win_6000 && m2 && (cpu_rw ? ram_rd : ram_wr);
+    // 122.RBF: la página que está en la PRG-RAM
+    wire       jp_ram = (MJ == 2) && !romsel_n && (pag[7:5] != 3'b000) && (pag[7:5] != 3'b111);
+    wire [1:0] jp_b   = (pag[7:2] == 6'h0F) ? pag[1:0] : 2'd1;
+    assign prg_a      = romsel_n ? {6'd0, cpu_a[12:10]} : jp_ram ? {4'b0001, jp_b, cpu_a[12:10]} : {bank8, cpu_a[12:10]};
+    assign prg_rom_en = !romsel_n && !jp_ram;
+    assign prg_ram_en = m2 && ((win_6000 && (cpu_rw ? ram_rd : ram_wr)) || (jp_ram && cpu_rw));
     assign prg_wr     = !cpu_rw && prg_ram_en;
 
     // ---------------------------------------------------------------- CHR
@@ -199,7 +245,7 @@ module mapper_coolboy (
             counter <= 8'd0; reload <= 1'b0; pending <= 1'b0;
         end else begin
             if (rel_s[2] != rel_s[1]) begin counter <= 8'd0; reload <= 1'b1; end
-            else if (a12_clk) begin
+            else if (a12_clk && !quieto) begin
                 counter <= next;
                 reload  <= 1'b0;
                 if (next == 8'd0 && en_now) pending <= 1'b1;
