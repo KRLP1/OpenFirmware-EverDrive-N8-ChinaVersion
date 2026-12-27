@@ -13,10 +13,10 @@ here: **our own OS** (menu in English, Spanish, Portuguese, German, French, Poli
 **199 mappers** in Verilog. Clean-room implementation, validated against the Mesen2 emulator with synthetic-ROM
 fuzzing, simulation testbenches and real games on the console.
 
-> 🧪 **Latest version: v1.3.0-beta5 (25 Dec 2026).** **Save states (beta 5) for 136 mappers** (49 in beta 4), now with
-> **MMC5, Famicom Disk System, VRC6, VRC7 and Namco 163**, the licensed boards that were missing and 56 unlicensed ones.
-> Only mappers checked on a real console get save states; another 38 stay without them until they are tested. The OS and
-> the RBF files 100-109 and 254 change: copy the whole `EDFC` folder again. Download it from
+> 🧪 **Latest version: v1.3.0-beta6 (27 Dec 2026).** **Save states for 143 mappers** (136 in beta 5), all checked on a real
+> console, and also in games with **512 KiB of CHR-ROM** such as Metal Slader Glory; the menu now also in **German, French,
+> Polish and Russian**; Options easier to read. The OS, `LANG.BIN`, `NSFPLAY.BIN` and the RBF files 100-106 and 254 change:
+> copy the whole `EDFC` folder again. Download it from
 > [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); details in
 > [CHANGELOG.md](CHANGELOG.md).
 >
@@ -416,7 +416,7 @@ What it does today:
 - It reads the microSD card with its own driver: FAT16 and FAT32, SDHC and SDSC, with or without an MBR. The
   only thing it writes is saved games.
 - It browses the card's folders (21 entries per page; A enters, B goes back; see [Controls](#controls)) and shows long file names with its
-  own font, designed for CRT TVs and with the characters of the six menu languages.
+  own font, designed for CRT TVs and with the characters of the seven menu languages.
 - **It launches games**: it reads the iNES or NES 2.0 header (mapper numbers up to 767 and the submapper reach the FPGA), looks up the RBF in `EDFC/MAPROUT.BIN` (1 KiB; 512 bytes still work below mapper 256), loads the RBF into
   the FPGA, copies the PRG and CHR data and jumps to the game with the header's mapper number, untranslated.
 
@@ -566,10 +566,10 @@ sus dos versiones: **Famicom y NES**. Todo lo que el cartucho lee de la microSD 
 Verilog. Implementación clean room, validada contra el emulador Mesen2 con fuzz de ROMs sintéticas, bancos de
 simulación y juegos reales en la consola.
 
-> 🧪 **Última versión: v1.3.0-beta5 (25-12-2026).** **Save states (beta 5) en 136 mappers** (49 en la beta 4), ahora con
-> **MMC5, Famicom Disk System, VRC6, VRC7 y Namco 163**, las placas con licencia que faltaban y 56 sin licencia. Solo los
-> llevan los mappers comprobados en una consola real; otros 38 siguen sin ellos hasta que se prueben. Cambian el OS y los
-> RBF 100-109 y 254: copia de nuevo la carpeta `EDFC` entera. Descárgala en
+> 🧪 **Última versión: v1.3.0-beta6 (27-12-2026).** **Save states en 143 mappers** (136 en la beta 5), todos comprobados en
+> una consola real, y también en los juegos con **512 KiB de CHR-ROM**, como Metal Slader Glory; el menú, también en **alemán,
+> francés, polaco y ruso**; Opciones más fáciles de leer. Cambian el OS, `LANG.BIN`, `NSFPLAY.BIN` y los RBF 100-106 y 254:
+> copia de nuevo la carpeta `EDFC` entera. Descárgala en
 > [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); el detalle en
 > [CHANGELOG.md](CHANGELOG.md).
 >
