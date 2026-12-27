@@ -679,6 +679,11 @@ se quede el nuevo hay que dejarle la misma fecha que tenía el anterior (`touch 
   **Wulin Waizhuan**: 8-12 fotogramas de 1200 con 6-14 píxeles distintos en una sola línea; la IRQ del MMC3 con el filtro
   de A12 frente a la instantánea de Mesen2, como en los demás MMC3, ver arriba). Submapper 1: Dai-2-ji Chaoji Jiqiren Dazhan,
   Hejin Fengbao y Kira Kira (las tres idénticas); los submapper 3, 6 y 8 de la colección son de más de 512 KB.
+- **Submapper 1 (MINDKIDS, 2026-12-18):** los registros exteriores van en `$5000-$5FFF` y `$6000-$7FFF` solo es PRG-RAM
+  (en el 111.RBF sin `$5FF0-$5FFF`, la ventana del OS). Hasta ahora se atendían en `$6000` con cualquier submapper: los
+  multijuegos de armar de clusterrr.com (3-in-1 Mario, submapper 1, 1 MiB) entraban al menú pero no lanzaban nada (el
+  lanzador escribe `$5000-$5003`). En EmuDrive (el mismo arreglo en `mappers_f4.js`) lanzan sus tres juegos, que no usan
+  la PRG-RAM. Pruebas en `tb_nes20.v` y `tb_coolboy_mj.v`.
 - Banco de pruebas: `tb_nes20.v` (sección 268: MMC3, X0-X3, bloqueo, PRG-RAM por submapper e IRQ).
 
 ### Reset en el banco y en la consola (2026-12-09)
