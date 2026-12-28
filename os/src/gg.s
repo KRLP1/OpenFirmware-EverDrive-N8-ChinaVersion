@@ -60,6 +60,7 @@
         .import abrir_edfc, dir_buscar, dir_siguiente, dir_abrir, arch_abrir, arch_avanzar, arch_lba, arch_tam
         .import lfn_val, igual_largo, igual_corto, pt_lfn, pt_corto, pt_nom, pt_len, l_prg16
         .importzp l_mapper, l_n20
+        .import l_cfg, pt_eep_tam, pt_sect_nueva, tz
         .import sd_leer_sector
         .import opc_bits, ppu_dir, espacio, sin_scroll, repetir, subir_filas, reencender, pintar_fijos, compon_ayuda
         .import fila_roja, fila_info
@@ -132,6 +133,7 @@ g_ce:       .res 1              ; compat: la entrada de ctab
         jmp     gg_lanzar               ; $7010
         jmp     gg_pantalla             ; $7013
         jmp     gg_aviso                ; $7016
+        jmp     eep_tam_partida         ; $7019 (lanzar.s: el tamaño de la partida nueva)
 
 .macro asl4
         asl
@@ -1701,6 +1703,84 @@ rellena:
         iny
         bne     @p
 @f:     rts
+
+; ------------------------------------------------------------------------------------------------ tam_partida
+; (desde lanzar.s, por el trampolín tam_partida de overlay.s). Va en OS.BIN y no en OSX.BIN: lo necesita cualquier .nes.
+; Además repone los trozos de `bloque` (tz, lanzar.s): un RESET a mitad de copiar una ROM UNIF los dejaba cambiados en la
+; imagen del OS y todos los juegos siguientes se copiaban mal (error 09).
+; EEPROM serie del Bandai (eeprom.s): 159 = 24C01 (128 bytes), 16 con pila = 24C02 (256), 157 (Datach) = 24C02 de la
+; base (256) y, con pila, la 24C01 del cartucho detrás (384). La partida es un sector. Sin EEPROM, pt_eep_tam = 0.
+eep_tam_partida:
+        lda     #16
+        sta     tz
+        lda     #240
+        sta     tz+2
+        lda     #0
+        sta     tz+1
+        sta     pt_eep_tam
+        sta     pt_eep_tam+1
+        lda     l_n20                   ; los mappers 256 en adelante (NES 2.0) no son los de 8 bits con el mismo nombre
+        and     #$0F
+        bne     @tam
+        lda     l_mapper
+        cmp     #159
+        bne     @n16
+        lda     #$80
+        sta     pt_eep_tam
+        bne     @eep
+@n16:   cmp     #16
+        bne     @n157
+        lda     l_cfg
+        and     #$02
+        beq     @tam
+@e256:  inc     pt_eep_tam+1
+@eep:   lda     #1
+        sta     pt_sect_nueva
+        clc
+        rts
+@n157:  cmp     #157
+        bne     @tam
+        lda     l_cfg
+        and     #$02
+        beq     @e256
+        lda     #$80
+        sta     pt_eep_tam
+        bne     @e256
+@tam:   lda     #16
+        sta     pt_sect_nueva
+        lda     sector+7
+        and     #$0C
+        cmp     #$08
+        bne     @ines
+        lda     sector+10
+        lsr
+        lsr
+        lsr
+        lsr
+        beq     @ines
+        sec
+        sbc     #7                      ; 64 << 7 = 8 KiB
+        bcc     @ya
+        cmp     #3
+        bcc     :+
+        lda     #3                      ; 64 KiB como mucho
+:       tax
+        lda     #16
+@d:     cpx     #0
+        beq     @fin
+        asl
+        dex
+        jmp     @d
+@ines:  lda     l_n20
+        and     #$0F
+        bne     @ya
+        lda     l_mapper
+        cmp     #5
+        bne     @ya
+        lda     #64
+@fin:   sta     pt_sect_nueva
+@ya:    clc
+        rts
 
 ; ---------------------------------------------------------------------------------------------- datos
         .segment "GGOVL"

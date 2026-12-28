@@ -119,7 +119,7 @@ OVL_SS2   = 5                   ; ss_res.s: tabla = instalar (el residente de lo
 OVL_MJ    = $80                 ; mj_ovl.s (multijuego): tabla = mjo_inicial, mjo_recargar, mjo_validar
 OVL_CB    = $81                 ; cb_ovl.s (COOLBOY y registro del 111.RBF): tabla = cb_parche, mjl_anotar
 OVL_JP    = $82                 ; jp_ovl.s (122.RBF, Jim Power): tabla = su única entrada (sin saltos)
-OVL_EX    = $83                 ; extra_ovl.s y unif.s: tabla = ult_guardar, ult_cargar, unif_ovl, eep_tam_partida
+OVL_EX    = $83                 ; extra_ovl.s y unif.s: tabla = ult_guardar, ult_cargar, unif_ovl
 OVL_FUENTE = $7C00              ; en la ranura 2 (EEPROM), tras su código: los 128 glifos de $80-$FF de la fuente (1024 bytes)
 ; códigos de ovl_cargar (el mensaje L_SD los enseña como «SD read error: xx», en fat_error)
 OVL_E_NOHAY = $F1               ; no está EDFC/OS.BIN, no mide 48 KiB o no está contiguo en la tarjeta
