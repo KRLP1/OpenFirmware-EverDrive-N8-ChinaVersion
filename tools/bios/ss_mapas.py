@@ -27,7 +27,8 @@ Solo en los previos:
                                modulador), 3 MMC5 (la ExRAM) y 4 MMC5 ($2000 sin el NMI: el tamaño de los sprites)
 La copia va en la cabecera del bloque, +112..+255 ($4230-$42BF).
 Codificación para el OS: dir alta, dir baja, origen: $00-$7F byte (bits 3-0) >> n (bits 6-4); $80 c: constante; $81 lo: copia;
-$82 i: byte | dir baja; $83 lo n paso; $84 i0 lo n; $85 i j: el byte j en dir | bytes i, i + 1. Condición: $00, máscara, byte. Especial: $01, código. Fin: $FF.
+$82 i: byte | dir baja; $83 lo n paso; $84 i0 lo n; $85 i j: el byte j en dir | bytes i, i + 1;
+$86 i n: los bytes i, i + 1... (16 o más: de la copia) en dir, dir + 1... (codificar_tabla los junta). Condición: $00, máscara, byte. Especial: $01, código. Fin: $FF.
 `especial`: lo que el residente hace además, después de la tabla: 0 nada, 1 MMC1 (el serie), 2 MMC3 (R0-R7 y lo demás);
 3 MMC2/MMC4: al restaurar (también tras guardar) lee por $2007 $0FD8/$0FE8 y $1FD8/$1FE8 para dejar los latches como
 estaban (los mueven las lecturas de la PPU del modo SS); 4 el 96: igual, con una lectura de $2xD8 desde fuera de las nametables.
@@ -2005,6 +2006,14 @@ class Action52(Direccion):
         if _rom(a):
             self.a, self.d = a & 0x3FEF, v & 3
 
+    cache = 512                     # (el 112.RBF, por trozos)
+
+    def paginas(self):
+        chip, b = self.a >> 11 & 3, self.a >> 6 & 31
+        b |= (2 if chip == 3 else chip) << 5
+        p = [b, b] if self.a & 0x20 else [b & ~1, b | 1]
+        return [p[0] << 1, p[0] << 1 | 1, p[1] << 1, p[1] << 1 | 1]
+
 
 class Dato241(Uno):
     """241. El último dato en $8000-$FFFF."""
@@ -2619,37 +2628,381 @@ class Coolboy(Mapa):
     def bytes(self):
         return self.r
 
+    cache = 512                     # (el 111.RBF, por trozos)
+
+    def paginas(self):
+        r, x0, x1, x3 = self.r, self.r[12], self.r[13], self.r[15]
+        assert not x3 & 0x50                                # (sin los modos GNROM y el de $C000 a 0)
+        m = 0x3F ^ (x0 & 0x40) >> 2 ^ (x1 & 0x80) >> 2 | x1 & 0x40 | (x1 & 0x20) << 2
+        base = (x0 >> 4 & 3) << 6 | (x1 >> 2 & 3) << 4 | (x1 >> 4 & 1) << 3 | x0 & 7
+        p = [r[6], r[7], 0xFE, 0xFF]
+        if r[8] & 0x40:
+            p[0], p[2] = p[2], p[0]
+        return [base << 4 & ~m | x & m for x in p]
+
     @staticmethod
     def tabla(mapper):
         return [('w', 0x5000 + i, ('b', i)) for i in range(16) if i != 11]
 
 
-class FS304(Mapa):
-    """162 (116.RBF, ROM de más de 512 KiB con paradas): los cuatro registros, $5000-$5300."""
-    numeros = (162,)
+class Grande(Mapa):
+    """Un mapper de los RBF de ROM grandes: con `repon`, $5000-$500F reponen los 16 bytes que se exportan (self.r).
+    MASC: los bits que existen de cada uno. Para tools/bios/parada.py: `cache` y paginas(), la página de cada ventana de 8 KiB."""
     grupo = 2
+    INI = [0] * 16
+    MASC = [0xFF] * 16
+    cache = 16                      # páginas de 16 KiB, con bits de uso (63, 162, 176)
 
     def reiniciar(self):
-        self.r = [0, 0, 0, 0]
+        self.r = list(self.INI)
 
     def escribir(self, a, v):
+        if self.repon and a < 0x8000:
+            if a >> 12 == 5:
+                self.r[a & 15] = v & self.MASC[a & 15]
+        elif not self.gancho:
+            self.juego(a, v)
+
+    def bytes(self):
+        return self.r
+
+    @staticmethod
+    def tabla(mapper):
+        return [('w', 0x5000 + i, ('b', i)) for i in range(16)]
+
+
+class FS304(Grande):
+    """162 (116.RBF): los cuatro registros, $5000-$5300."""
+    numeros = (162,)
+    MASC = [0xFF] * 4 + [0] * 12
+
+    def juego(self, a, v):
         if a >> 12 == 5:
             self.r[a >> 8 & 3] = v
 
-    def bytes(self):
-        return self.r + [0] * 12
-
     def paginas(self):
-        """La página de 16 KiB de cada ventana de 8 KiB (tools/bios/parada.py)."""
+        """La página de 16 KiB de cada ventana de 8 KiB (None: no lee la ROM)."""
         r = self.r
         a16 = r[0] >> 1 & 1 if r[3] & 4 else 1
         a15 = (r[0] & 1 if r[3] & 4 else 1) if r[3] & 1 else r[1] >> 1 & 1
         b = (r[2] & 3) << 4 | r[0] & 0x0C | a16 << 1 | a15
         return [b << 1, b << 1, b << 1 | 1, b << 1 | 1]
 
+
+class BMC63(Grande):
+    """63 (113.RBF): los 15 bits bajos de la dirección escrita."""
+    numeros = (63,)
+    MASC = [0xFF, 0x7F] + [0] * 14
+
+    def juego(self, a, v):
+        if _rom(a):
+            self.r[0], self.r[1] = a & 0xFF, a >> 8 & 0x7F
+
+    def bancos(self):
+        """Los bancos de 8 KiB de las cuatro ventanas."""
+        la = self.r[1] << 8 | self.r[0]
+        pg, x = (la >> 3 & 0x7F) << 2, la >> 2 & 1
+        b = [pg | (i if la & 2 else x << 1 | i & 1) for i in range(4)]
+        if la & 0x800:
+            b[3] = (la >> 2 & 31) << 2 | ((la >> 2 | la >> 1) & 1) << 1 | 1
+        return b
+
+    def bajos(self):
+        return [x & 1 for x in self.bancos()]
+
+    def paginas(self):
+        b = [x >> 1 for x in self.bancos()]
+        return [None, None] + b[2:] if self.r[1] & 3 == 3 else b
+
+
+class SV53(Grande):
+    """53 (113.RBF): $6000 (juego, modo y espejo; solo en el modo del menú) y el banco de 16 KiB."""
+    numeros = (53,)
+    MASC = [0x3F, 7] + [0] * 14
+    cache = 53
+
+    def juego(self, a, v):
+        if _rom(a):
+            self.r[1] = v & 7
+        elif _w6000(a) and not self.r[0] & 16:
+            self.r[0] = v & 0x3F
+
+
+class GA23C(Grande):
+    """45 (114.RBF, por trozos). 0-3 los registros de fuera; 4-11 R0-R7; 12 {IRQ, espejo, CHR y PRG invertidas, 0, elegido}; 13 cuál de
+    los de fuera toca; 14 el latch de la IRQ. (Interno: 100; el 45 pequeño exporta otra cosa.)"""
+    numeros = (100,)
+    INI = [0, 0, 0, 0, 0, 2, 4, 5, 6, 7, 0, 1, 0, 0, 0, 0]
+    MASC = [0xFF] * 12 + [0xF7, 3, 0xFF, 0]
+    cache = 512
+
+    def mmc3(self, k, v):
+        """Una escritura en el MMC3 (k = {A14, A13, A0})."""
+        r = self.r
+        if k == 0:
+            r[12] = r[12] & 0xC0 | v >> 2 & 0x30 | v & 7
+        elif k == 1:
+            n = r[12] & 7
+            r[4 + n] = v & (0xFE if n < 2 and self.cache == 512 else 0xFF)
+        elif k == 2:
+            r[12] = r[12] & 0xBF | (v & 1) << 6
+        elif k == 4:
+            r[14] = v
+        elif k >= 6:
+            r[12] = r[12] & 0x7F | (k & 1) << 7
+
+    def juego(self, a, v):
+        r = self.r
+        if _w6000(a) and not r[3] & 0x40:
+            r[r[13]] = v
+            r[13] = r[13] + 1 & 3
+        elif _rom(a):
+            self.mmc3(a >> 12 & 6 | a & 1, v)
+
+    def bancos_mmc3(self):
+        r = self.r
+        b = [r[10], r[11], 0xFE, 0xFF]
+        return [b[2], b[1], b[0], b[3]] if r[12] & 0x10 else b
+
+    def paginas(self):
+        return [x & (0x3F ^ self.r[3] & 0x3F) | self.r[1] for x in self.bancos_mmc3()]
+
+
+class Varios121(GA23C):
+    """El 121.RBF: 45 (placa 2), 126 (3), 215 (4 y 5), 46 (6), 104 (7) y 289 (8). Los bytes, como en el 45; 0-3, los de cada placa."""
+    numeros = (120,)
+    cache = 121
+
+    def juego(self, a, v):
+        r, p = self.r, self.sub
+        if _rom(a):
+            if p == 6:
+                r[1] = v
+            elif p == 8:
+                r[2] = v
+            elif p == 7:
+                if a & 0x4000:
+                    r[0] = r[0] & 0xF0 | v & 15
+                elif not a & 0x2000 and v & 8:
+                    r[0] = r[0] & 0x8F | (v & 7) << 4
+            else:
+                self.mmc3(a >> 12 & 6 | a & 1, v)       # (sin el orden cambiado del 215)
+        elif _w6000(a):
+            if p == 2 and not r[3] & 0x40:
+                r[r[13]] = v ^ (15 if r[13] == 2 else 0)
+                r[13] = r[13] + 1 & 3
+            elif p == 3 and (a & 3 in (1, 2) or not r[3] & 0x80):
+                r[a & 3] = v
+            elif p == 6:
+                r[0] = v
+            elif p == 8 and a & 0x1FFE == 0:
+                r[a & 1] = v
+        elif a >> 12 == 5 and p in (4, 5) and a & 7 in (0, 1, 7):
+            r[{0: 0, 1: 1, 7: 2}[a & 7]] = v ^ (3 if a & 7 == 1 else 0)
+
+    def paginas(self):
+        """Solo la placa del 45, la de las pruebas."""
+        assert self.sub == 2
+        return GA23C.paginas(self)
+
+    def paginas_chr(self):
+        r = self.r
+        x2 = r[2] ^ 15
+        m = 0xFF >> (7 - (x2 & 7)) if x2 & 8 else 0
+        c2, c1 = [r[4] & 0xFE, r[4] | 1, r[5] & 0xFE, r[5] | 1], r[6:10]
+        return [(x & m | r[0] | (x2 >> 4 & 7) << 8) >> 3 for x in (c1 + c2 if r[12] & 0x20 else c2 + c1)]
+
+    def tamanos(self):
+        r, x2 = self.r, self.r[2] ^ 15
+        if r[13] or not any(r[:4]):
+            return 2, 2
+        return next((6 - i for i in range(4) if not r[3] >> (5 - i) & 1), 2), {15: 5, 14: 4, 13: 3, 12: 2, 11: 1}.get(x2 & 15, 0)
+
+
+class OneBus(Grande):
+    """256 (118.RBF). 0-6 $4100, $4105, $4107-$410B; 7-12 $2012-$2017; 13 {IRQ, espejo, 000, $2018 bits 6-4}; 14 $201A; 15 el latch de la IRQ."""
+    numeros = (109,)
+    INI = [0, 0, 0, 1] + [0] * 12
+    MASC = [0xFF] * 13 + [0xC7, 0xFF, 0xFF]
+    cache = 118
+
+    def irq(self, k, v):
+        r = self.r
+        if k == 0:
+            r[15] = v
+        elif k >= 2:
+            r[13] = r[13] & 0x7F | (k & 1) << 7
+
+    def juego(self, a, v):
+        r = self.r
+        if a & 0xFFF0 == 0x4100:
+            i = a & 15
+            if i in (0, 5, 7, 8, 9, 10, 11):
+                r[{0: 0, 5: 1}.get(i, i - 5)] = v
+            elif 1 <= i <= 4:
+                self.irq(i - 1, v)
+            elif i == 6:
+                r[13] = r[13] & 0xBF | (v & 1) << 6
+        elif a & 0xFFF0 == 0x2010:
+            i = a & 15
+            if 2 <= i <= 7:
+                r[i + 5] = v
+            elif i == 8:
+                r[13] = r[13] & 0xF8 | v >> 4 & 7
+            elif i == 10:
+                r[14] = v
+        elif _rom(a) and not r[6] & 8:
+            k = a >> 12 & 6 | a & 1
+            if k == 0:
+                r[1] = r[1] & 0x20 | v & 0xDF
+            elif k == 1:
+                r[(11, 12, 7, 8, 9, 10, 2, 3)[r[1] & 7]] = v
+            elif k == 2:
+                r[13] = r[13] & 0xBF | (v & 1) << 6
+            elif k >= 4:
+                self.irq(k - 4, v)
+
+    def paginas(self):
+        r = self.r
+        m = (0x3F, 0x1F, 0x0F, 7, 3, 1, 0, 0xFF)[r[6] & 7]
+        p = [r[2], r[3], r[4] if r[6] & 0x40 else 0xFE, 0xFF]
+        if r[1] & 0x40:
+            p[0], p[2] = p[2], p[0]
+        return [(r[0] >> 4 & 3) << 8 | x & m | r[5] & ~m & 0xFF for x in p]
+
+    def paginas_chr(self):
+        r = self.r
+        m = {1: 0x7F, 2: 0x3F, 4: 0x1F, 5: 0x0F, 6: 7}.get(r[14] & 7, 0xFF)
+        c2, c1 = [r[11] & 0xFE, r[11] | 1, r[12] & 0xFE, r[12] | 1], r[7:11]
+        return [((r[0] & 3) << 11 | (r[13] & 7) << 8 | x & m | r[14] & 0xF8 & ~m) >> 3 for x in (c1 + c2 if r[1] & 0x80 else c2 + c1)]
+
+    def tamanos(self):
+        return self.r[6] & 7, self.r[14] & 7
+
+
+class JY90(Grande):
+    """90 (119.RBF). 0-3 los bancos de PRG; 4 el bit 8 de los ocho de CHR; 5 $D000; 6 $D003; 7-8 los factores; 9 $5803; 10 {IRQ activa,
+    espejo}; 11-14 la IRQ ($C001, $C004-$C006). Los bytes bajos de la CHR, en la copia ($4240-$4247)."""
+    numeros = (110,)
+    MASC = [0x7F] * 4 + [0xFF] * 6 + [0x83, 0xFF, 0xFF, 0xFF, 0xFF, 0]
+    cache = 119
+
+    def reiniciar(self):
+        super().reiniciar()
+        self.cl = [0] * 8
+
+    def escribir(self, a, v):
+        if self.repon and a >> 12 == 5 and a & 16:
+            self.cl[a & 7] = v
+        else:
+            super().escribir(a, v)
+
+    def espia(self, a, v):
+        return (0x40 + (a & 7), v) if a >> 12 == 9 and not self.gancho else None
+
+    def juego(self, a, v):
+        r = self.r
+        z = a >> 12
+        if z == 8:
+            r[a & 3] = v & 0x7F
+        elif z == 9:
+            self.cl[a & 7] = v
+        elif z == 10:
+            r[4] = r[4] & ~(1 << (a & 7)) | (v & 1) << (a & 7)
+        elif z == 12:
+            k = a & 7
+            if k in (0, 2, 3):
+                r[10] = r[10] & 0x7F | (v << 7 & 0x80 if k == 0 else 0 if k == 2 else 0x80)
+            elif k == 1:
+                r[11] = v
+            elif 4 <= k <= 6:
+                r[8 + k] = v ^ (r[14] if k < 6 else 0)
+        elif z == 13 and not a & 4 and a & 3 != 2:
+            if a & 3 == 1:
+                r[10] = r[10] & 0x80 | v & 3
+            else:
+                r[5 if a & 3 == 0 else 6] = v
+        elif a & 0xF800 == 0x5800 and a & 3 != 2:
+            r[(7, 8, 0, 9)[a & 3]] = v
+
+    def paginas(self):
+        r, m = self.r, self.r[5]
+        p = [int('{:07b}'.format(x)[::-1], 2) & 0x77 if m & 3 == 3 else x for x in r[:4]]
+        fijo = p[3] if m & 4 else 0x3F
+        q = {0: [(fijo & 15) << 2 | i for i in range(4)],
+             1: [(p[1] & 31) << 1, (p[1] & 31) << 1 | 1, (fijo & 31) << 1, (fijo & 31) << 1 | 1]}.get(m & 3, p[:3] + [fijo])
+        return [(r[6] >> 1 & 3) << 6 | x & 63 for x in q]
+
+    def paginas_chr(self):
+        r, m = self.r, self.r[5] >> 3 & 3
+        out = []
+        for i in range(8):
+            j = (0, i & 4, i & 6, i)[m]
+            if m & 2 and r[6] & 0x80:
+                j &= ~2
+            b = (r[4] >> j & 1) << 8 | self.cl[j]
+            b = (b << 3 | i, b << 2 | i & 3, b << 1 | i & 1, b)[m] & 0x1FF
+            hi = b >> 8 if r[6] & 0x20 else r[6] & 1
+            out.append(((r[6] >> 3 & 3) << 9 | hi << 8 | b & 0xFF) >> 3)
+        return out
+
+    def tamanos(self):
+        return (16, 16) if self.r[5] >> 3 & 3 == 3 else (4, 2)
+
     @staticmethod
     def tabla(mapper):
-        return [('w', 0x5000 + 0x100 * i, ('b', i)) for i in range(4)]
+        return [('w', 0x5010 + i, ('s', 0x40 + i)) for i in range(8)] + Grande.tabla(mapper)
+
+
+class FK23Cc(FK23C):
+    """176 (115.RBF): como el pequeño, con bancos de 11 bits y el byte 10 = la parte alta del submapper 3 ($5006 al reponer)."""
+    numeros = (102,)
+    cache = 16
+
+    def reiniciar(self):
+        super().reiniciar()
+        self.msb = 0
+        self.ps = [0, 1, 0xFE, 0xFF] if self.sub == 3 else [0, 1, 0x3E, 0x3F]
+
+    def escribir(self, a, v):
+        if self.repon and a == 0x5006:
+            self.msb = v & 15
+        else:
+            super().escribir(a, v)
+
+    def bancos(self):
+        b, r = self.b, self.r
+        modo, sub3 = b[0] & 7, self.sub == 3
+        if modo > 4:
+            return
+        base = (self.msb << 8 | (b[1] & 0x7F) << 1) if sub3 else ((b[3] & 0xC0) << 2 | b[1]) << 1
+        if modo == 3:
+            p = [base, base | 1] * 2
+        elif modo == 4:
+            p = [base & ~3 | i for i in range(4)]
+        else:
+            m, ext = 0xFF if sub3 and not modo else 0x3F >> modo, b[0] & 0x40
+            p = [x | base if ext else x & m | base & ~m for x in (r[6], r[7], r[8] if ext else 0xFE, r[9] if ext else 0xFF)]
+            if b[4] & 0x40:
+                p[0], p[2] = p[2], p[0]
+        self.ps = p
+
+    def bajos(self):
+        return [x & 1 for x in self.ps]
+
+    def paginas(self):
+        assert max(self.ps) < 512                           # (hasta 4 MiB)
+        return [x >> 1 for x in self.ps]
+
+    def info(self):
+        return 0x80 | self.b[0] & 7
+
+    def bytes(self):
+        return self.b + [x & 0xFF for x in self.ps] + [self.msb]
+
+    @staticmethod
+    def tabla(mapper):
+        return [('w', 0x5006, ('b', 10))] + FK23C.tabla(176)
 
 
 FAMILIAS = [UxROM, CNROM, AxROM, MMC1, MMC3,
@@ -2661,11 +3014,12 @@ FAMILIAS = [UxROM, CNROM, AxROM, MMC1, MMC3,
             Dato, Direccion, NTDEC221, GK57, Ventanas8, FengShenBang, BMC51, Reset60, FDS108, Waixing164, Kaiser171, Kaiser175,
             MagicKid190, Decathlon244,
             Sachen8259, Sachen133, TXC, Caltron41, Rumble46, Action52, Dato241, NTDEC112, Daou156, NTDEC193, Maxi15, BS5, HP898F, T3H59,
-            MMC3x220, MMC3b, Somari116, FK23C, Coolboy, FS304]
+            MMC3x220, MMC3b, Somari116, FK23C, Coolboy,
+            FS304, BMC63, SV53, GA23C, Varios121, OneBus, JY90, FK23Cc]
 
 # El número de un byte con que el OS y la cabecera de los estados conocen los mappers de 256 en adelante (los dos números internos son
 # de mappers sin RBF). l_n20 (el byte 8 de la cabecera, que también va en el estado) los distingue de todos modos.
-ALIAS = {268: 62, 286: 29, 319: 63}
+ALIAS = {268: 62, 286: 29, 319: 98}
 
 ADMITIDOS = {0: None}
 for _f in FAMILIAS:
@@ -2673,8 +3027,14 @@ for _f in FAMILIAS:
         assert _n not in ADMITIDOS, _n
         ADMITIDOS[_n] = _f
 
+# Los de los RBF de ROM grandes (111-121): sus registros no son los del mismo mapper en su RBF pequeño. ss.s elige el número por
+# el RBF (l_grande); 113 lleva dos. Los del 111 y el 112 son el 268 y el 228 de siempre.
+GRANDES = {111: 268, 112: 228, 113: 63, 114: 100, 115: 102, 116: 162, 118: 109, 119: 110, 121: 120}
+SOLO_GRANDES = {63, 53, 100, 102, 162, 109, 110, 120}
+
 # Programados y bien en el PC, pero sin comprobar en una consola: el OS que se publica los lanza sin save states, como hasta ahora.
-# Al comprobar uno se quita de aquí. Con N8_SS_TODOS=1 al compilar el OS (y al correr probar_ss.py) entran todos, para probarlos.
+# Al comprobar uno se quita de aquí. Con N8_SS_TODOS=1 al compilar el OS (y al correr probar_ss.py) entran todos, para probarlos;
+# con N8_SS_TODOS=162,63, solo esos (todos a la vez apenas caben en el overlay 2).
 EN_ESPERA = {
     96,                                             # Oeka Kids: solo lee la tableta y el menú no se abre
     319,                                            # sus multicarts salen en negro (también en Mesen2 con su propio mapper)
@@ -2682,14 +3042,17 @@ EN_ESPERA = {
     134,                                            # 7-in-1 se congela en la NES (sin averiguar si es por los save states)
     15, 38, 51, 61, 101, 149, 151, 171, 175, 200, 201, 202, 203, 213, 214, 221, 231, 243,   # fase 6a
     44, 49, 52, 182, 198, 199, 205, 220, 248,                                             # fase 6b
-    162,                                            # ROM grandes, con paradas
+    *SOLO_GRANDES,                                  # ROM grandes, con paradas
 }
 assert EN_ESPERA <= set(ADMITIDOS)
 
 
 def en_el_os():
     """Los mappers con save states en el OS que se compila."""
-    return set(ADMITIDOS) - (set() if os.environ.get('N8_SS_TODOS') == '1' else EN_ESPERA)
+    todos = os.environ.get('N8_SS_TODOS', '')
+    if todos == '1':
+        return set(ADMITIDOS)
+    return set(ADMITIDOS) - (EN_ESPERA - {int(n) for n in todos.split(',') if n})
 
 
 def modelo(mapper, cfg=0, sub=0):
@@ -2753,9 +3116,24 @@ def escrituras(mapper, b, snd=None):
     return out
 
 
-def codificar_tabla(t):
-    out = []
+def _seguidos(t, i):
+    """Cuántas entradas desde la i son n bytes seguidos (exportados enteros o de la copia) en n direcciones seguidas."""
+    n, d, o = 0, t[i][1], t[i][2]
+    while i + n < len(t) and t[i + n][0] == 'w' and t[i + n][1] == d + n and tuple(t[i + n][2]) == (o[0], o[1] + n) and (d + n) >> 8 == d >> 8:
+        n += 1
+    return n if o[0] in 'bs' else 1
+
+
+def codificar_tabla(t, juntar=False):
+    out, hechas = [], 0
     for i, e in enumerate(t):
+        if i < hechas:
+            continue
+        if juntar and e[0] == 'w' and (i == 0 or t[i - 1][0] != 'si') and _seguidos(t, i) > 1:
+            n = _seguidos(t, i)
+            out += [e[1] >> 8, e[1] & 0xFF, 0x86, e[2][1], n]
+            hechas = i + n
+            continue
         assert e[0] != 'si' or t[i + 1][0] == 'w'
         if e[0] == 'si':
             out += [0x00, e[2], e[1]]
@@ -2779,7 +3157,7 @@ def codificar_tabla(t):
 
 def codificar(mapper):
     """Las tablas en bytes para el OS: especial, la previa y la de salida, cada una hasta su $FF."""
-    return [especial(mapper)] + codificar_tabla(previa(mapper)) + codificar_tabla(tabla(mapper))
+    return [especial(mapper)] + codificar_tabla(previa(mapper)) + codificar_tabla(tabla(mapper), True)
 
 
 def escrituras_especial(mapper, b):

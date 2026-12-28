@@ -192,7 +192,10 @@ interpreta:
         beq     @sec
         dex
         beq     @par
-        ldy     m_i                     ; $85: el byte j en la dirección | los bytes i e i + 1
+        dex
+        beq     :+
+        jmp     @seg
+:       ldy     m_i                     ; $85: el byte j en la dirección | los bytes i e i + 1
         lda     O_MAP,y
         ora     e_lo
         sta     e_lo
@@ -255,6 +258,19 @@ interpreta:
         sta     SS_SALIDA + 13 - 16,x
         jmp     interpreta
 
+@seg:   jsr     lee                     ; $86: n seguidos, en direcciones seguidas: de los exportados (0-15) o de la copia
+        sta     m_nuevo
+@sg:    ldx     m_i
+        lda     O_MAP,x
+        cpx     #16
+        bcc     :+
+        lda     SS_SONDEO,x
+:       jsr     escritura
+        inc     e_lo
+        inc     m_i
+        dec     m_nuevo
+        bne     @sg
+        jmp     interpreta
 ; Copia A bytes de plantillas + X a (pp), que avanza. Deja X = pp (bajo): lo copiado está en SS_SALIDA + X - A.
 plantilla:
         sta     m_pad

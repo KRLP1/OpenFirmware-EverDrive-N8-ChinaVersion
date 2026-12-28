@@ -46,7 +46,7 @@
         .include "os.inc"
 
         .export mjo_inicial, mjo_recargar, m45_pp
-        .export mj_ok, mj_mapper, mj_n20
+        .export mj_ok, mj_mapper, mj_n20, mj_alta
         .import bloque, tramo_chr, prg_rest, chr_rest, saltar, banco_prg, banco_chr, l_prg16, l_chr8, r_ini, l_prg_hi
         .import l_grande, l_trainer, l_cfg, mj_cb, mj_cbf
         .export mj_p176, mj_ven, c5_pagina, c5_hueco, c5_mano, c5_bit, c176_n, c176_lo, c176_t, c176_b, m45_mitad
@@ -1841,10 +1841,12 @@ mjo_recargar:
         lda     #$8D                    ; STA
         sta     T_STUB + (st_op - stub)
 @ctrl:  jsr     c5_es                   ; con la caché (117, 113, 115): su PPUCTRL ($5FFA; con la NMI) y su PPUMASK; los
-        bne     :+                      ; demás, 0 como hasta ahora
-        lda     mj_ven+1
+        beq     @con                    ; demás, 0 como hasta ahora, salvo en la parada de la salida de un save state (bit 7
+        bit     $5FF7                   ; de $5FF7): el juego sigue donde estaba y nadie más le encendería la NMI
+        bpl     :+
+@con:   lda     $5FF0
         sta     T_STUB + (st_ctrl - stub)
-        lda     mj_ven+2
+        lda     $5FF1
         sta     T_STUB + (st_mask - stub)
         lda     #<(st_vb - (st_esp + 1))
         sta     T_STUB + (st_esp - stub)

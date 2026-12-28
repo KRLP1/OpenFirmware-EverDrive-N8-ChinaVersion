@@ -23,7 +23,7 @@
         .importzp sd_lba, sd_ptr
         .importzp nombre, dir_ent, clus, pp
         .importzp l_mapper, l_n20
-        .import l_grande, l_cfg, l_chr8, l_cram, l_prg16
+        .import l_grande, mj_alta, l_cfg, l_chr8, l_cram, l_prg16
         .import pt_nom, pt_len, pt_lfn, pt_corto, pt_fin, pt_hash, corto_hash, pt_hallada, pt_col, pt_dclus, pt_eclus
         .import pt_clus, pt_tam, pt_sect_nueva, pt_ent, pt_sect, pt_eep, crear, igual_corto, igual_largo
         .import ent_carpeta, inc_lba, inc_clus4, ent_ptr
@@ -62,7 +62,18 @@
 ss_num:     .byte 0                     ; el mapper: l_mapper o, de 256 en adelante, su número interno
 
 ss_preparar:
-        lda     l_n20
+        ldx     l_grande                ; una ROM grande: el número interno va por el RBF
+        beq     @peq
+        lda     mj_alta                 ; (el 45 con dos mitades de CHR en la ROM: el estado no sabe cuál tocaba)
+        bne     @no
+        lda     ss_grandes - 111,x
+        cpx     #113
+        bne     @num
+        ldy     l_n20                   ; (el 53 va como el 256)
+        beq     @num
+        lda     #53
+        bne     @num
+@peq:   lda     l_n20
         and     #$0F
         beq     @bajo
         cmp     #1                      ; de 256 a 511, los de ss_alias; de 512 en adelante, ninguno
@@ -106,16 +117,19 @@ ss_preparar:
         bne     :+                      ; (con 512 KiB de CHR-ROM, Metal Slader Glory, es de la CHR prestada: ss_res.s, con_b_alto)
         lda     l_chr8
         beq     @no
-:       cmp     #176                    ; el 176 y el 268 (62), con más de 8 KiB de CHR-RAM o sin declararla: no (el bloque guarda 8)
+        bne     @motor
+:       cmp     #176                    ; el 176 (102 si es grande) y el 268 (62), con más de 8 KiB de CHR-RAM o sin declararla: no (el bloque guarda 8)
+        beq     :+
+        cmp     #102
         beq     :+
         cmp     #62
-        bne     :++
+        bne     @motor
 :       lda     l_chr8
-        bne     :+
+        bne     @motor
         lda     l_cram
         cmp     #$80
         bne     @no
-:       ; ¿la FPGA tiene el motor? (en el modo OS conduce sus lecturas)
+@motor: ; ¿la FPGA tiene el motor? (en el modo OS conduce sus lecturas)
         lda     SS_FIRMA
         cmp     #$A5
         bne     @no
@@ -160,7 +174,11 @@ ss_preparar:
         lda     l_cfg
         sta     SS_REG+11
         lda     l_chr8
-        sta     SS_REG+12
+        ldx     l_grande
+        cpx     #118                    ; (el OneBus: la CHR sale de la PRG y ocupa la SRAM entera, como 512 KiB)
+        bne     :+
+        lda     #64
+:       sta     SS_REG+12
         lda     l_prg16
         sta     SS_REG+13
         ; el archivo (con pt_* de la partida guardados: lanzar.s los usa después para la marca de la partida)

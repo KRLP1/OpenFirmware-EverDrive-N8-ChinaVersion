@@ -49,11 +49,13 @@ def main():
     # los mappers de 256 en adelante: el byte bajo de cada uno (todos entre 256 y 511) y su número interno
     alias = sorted(ss_mapas.ALIAS.items())
     alias = [(m, x) for m, x in alias if m in en_os]
+    grandes = [interno(ss_mapas.GRANDES.get(r, 0)) or 255 for r in range(111, 123)]      # 255: sin save states
     assert all(256 <= m < 512 and x not in ss_mapas.ADMITIDOS for m, x in alias)
     out += ['SS_TABLA_N = %d' % n, 'SS_ALIAS_N = %d' % len(alias), '.macro ss_grupo2',
             'ss_admitidos: .byte ' + ', '.join(str(x) for x in todos),
             'ss_alias_de: .byte ' + ', '.join(str(m & 255) for m, _ in alias or [(0, 0)]),
             'ss_alias_a: .byte ' + ', '.join(str(x) for _, x in alias or [(0, 0)]),
+            'ss_grandes: .byte ' + ', '.join(str(x) for x in grandes),
             'ss_g2_lo: .byte ' + ', '.join('<ss_u%d' % idx[m] for m in grupo2),
             'ss_g2_hi: .byte ' + ', '.join('>ss_u%d' % idx[m] for m in grupo2)]
     out += [pon(i, 'ss_u') for i in t2] + ['.endmacro']
