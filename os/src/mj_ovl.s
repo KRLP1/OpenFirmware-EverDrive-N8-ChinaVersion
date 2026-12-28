@@ -63,16 +63,18 @@
         .importzp sd_lba
 
 REG_PRG   = 128
+REG_SS    = 149                 ; FPGA: los save states en los RBF con paradas
 REG_TROZO = 144                 ; FPGA (112.RBF): trozo de 512 KiB cargado; borra lo pendiente
 VENTANA   = $4800
 MJ_VEN    = $5FF8               ; FPGA (112.RBF), modo OS: lo pendiente (n8_os_iface.v)
 REG_MAPPER    = 131
 REG_MAPPER_HI = 141
 REG_RAM_BANCO = 129
-T_RUT     = $D600               ; zona de trabajo (TRAB; el menú la rehace al entrar en la carpeta): la rutina final,
-T_STUB    = $D680               ; el trozo que va a la pila del juego,
-T_DEST    = $D6B0               ; su sitio (S - ST_LEN - 4, en la página $0100)
-T_VEC     = $D6B2               ; y su dirección
+        .import lfn_crudo
+T_RUT     = lfn_crudo           ; (el búfer de los nombres largos, 520 bytes: en $D600 está el residente de los save states): la rutina final,
+T_STUB    = T_RUT + $80               ; el trozo que va a la pila del juego,
+T_DEST    = T_RUT + $B0               ; su sitio (S - ST_LEN - 4, en la página $0100)
+T_VEC     = T_RUT + $B2               ; y su dirección
 REG_C_IDX = 145                 ; FPGA (117.RBF): índice de la tabla de la caché
 REG_C_VAL = 146                 ; dato (bit 7 = cargada, bits 5-0 = hueco); el índice avanza solo
 REG_C_REF = 147                 ; borrar los bits de uso
@@ -169,6 +171,10 @@ mjo_inicial:
         sta     mj_ups
         sta     mj_ups+1
 @mj:
+        lda     #REG_SS                 ; sin save states hasta que ss.s los active (una parada los conserva)
+        sta     REG_SEL
+        lda     #0
+        sta     REG_DAT
         lda     l_prg16
         sta     mj_prg16
         lda     l_prg_hi
@@ -1097,8 +1103,8 @@ c5_gleer:
 CN_RAM_BANCO = 129
 CN_APR   = 56                   ; aprender: hasta tantas páginas por lado (la lista y la común)
 CN_JUSTO = 59                   ; con tantas, las listas solo mandan en la primera parada (cn_fl)
-T_PL     = $D700                ; zona de trabajo: copia de +400 (28 bytes) y el conjunto de páginas (32)
-T_BM     = $D720
+T_PL     = T_RUT + $100                ; zona de trabajo: copia de +400 (28 bytes) y el conjunto de páginas (32)
+T_BM     = T_RUT + $120
 c5_listas:
         ldx     mj_ven
         lda     sector+144,x
@@ -1811,7 +1817,13 @@ mjo_recargar:
         stx     REG_SEL
         lda     mj_n20
         sta     REG_DAT
-        ldx     #(ST_LEN - 1)           ; el trozo de la pila, completo
+        lda     $5FF7                   ; save states activos: el bit 3 del reg 9 (ss.s), que arranque.s ha quitado
+        lsr
+        bcc     :+
+        lda     #9                      ; (reg 9 = 9)
+        sta     REG_SEL
+        sta     REG_DAT
+:       ldx     #(ST_LEN - 1)           ; el trozo de la pila, completo
 @s:     lda     stub,x
         sta     T_STUB,x
         dex
@@ -1947,5 +1959,5 @@ st_pc = * + 1
         jmp     $8000
 stub_fin:
 ST_LEN = stub_fin - stub
-.assert T_STUB + ST_LEN <= T_DEST, error, "T_STUB pisa T_DEST"
-.assert T_RUT + RUT_LEN <= T_STUB, error, "la rutina pisa T_STUB"
+.assert T_STUB + ST_LEN <= T_DEST, lderror, "T_STUB pisa T_DEST"
+.assert T_RUT + RUT_LEN <= T_STUB, lderror, "la rutina pisa T_STUB"

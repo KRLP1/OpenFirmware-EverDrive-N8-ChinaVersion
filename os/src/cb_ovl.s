@@ -612,7 +612,8 @@ PERFIL    = $6278
 PF_GUARDA = 24
 ; 117 (1.3.0.71): la PRG-RAM de una partida recién creada (los 8 KiB a $FF), a ceros, como la dan los emuladores: el «TMNT
 ; Return to New York» se queda en negro con $FF. Desde la zona de trabajo: el overlay está en la misma ventana de $6000.
-RAM_RUT = $D600
+        .import lfn_crudo
+RAM_RUT = lfn_crudo             ; (en $D600, los save states)
 c5_ram_cero:
         ldx     #(RAM_FIN - ram_ini - 1)
 :       lda     ram_ini,x

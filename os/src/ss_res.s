@@ -42,7 +42,7 @@
         .importzp sd_lba, sd_ptr, pp, nombre
         .import sector, fat_error
         .import ovl_cargar, prog_poner, prog_exram, prog_fuente
-        .import lang_sector, prog_glifos
+        .import lang_sector, prog_final
         .import idioma_cargado, opc_bits, temas
         .import __SSRES_LOAD__, __SSRES_RUN__, __SSRES_SIZE__
 
@@ -188,9 +188,14 @@ otro_idioma:
 r_invalidar:
         banco   B_B
         sta     HDR
-        banco   8
+        jsr     r_banco8
         rts
 
+        .export r_banco8, poner_banco, copiar, cp_db, cp_dp
+; La ventana en el banco 8, el de SS_REG y ss_prog.s. En las ROM grandes las paradas usan ese banco: prog_final (ss_prog.s) lo
+; copia al lanzar al 4 y cambia aquí el número.
+r_banco8:
+        lda     #8
 poner_banco:                            ; la ventana $6000 en el banco A (X e Y no cambian; A = 0)
         pha
         lda     #REG_RAM
@@ -205,8 +210,8 @@ r_programas:                            ; (en el residente: pisa el overlay 5, d
         lda     #OVL_SS
         jsr     ovl_cargar
         bcs     :+
-        jmp     prog_glifos             ; los glifos altos de los textos del idioma (ss_prog.s)
-:       lda     #144
+        jmp     prog_final              ; los glifos altos de los textos del idioma y el banco 4 (ss_prog.s)
+:       lda     #149                    ; (en los RBF sin paradas, el mismo que el 144)
         sta     REG_SEL
         lda     #0
         sta     REG_DAT
@@ -397,7 +402,7 @@ capturar:
         ldy     #32
         jsr     vram_leer
 @sin_chr:
-        banco   8                       ; la memoria del cartucho (la ExRAM del MMC5, la EEPROM del Bandai), por la RAM de la
+        jsr     r_banco8                       ; la memoria del cartucho (la ExRAM del MMC5, la EEPROM del Bandai), por la RAM de la
         jsr     prog_exram              ; consola (ya copiada), a los sectores 9 y 10 (en los demás mappers no significan nada)
         banco   B_A
         ldx     #0
@@ -671,7 +676,7 @@ bloque_vale:
 
 ; SS_REG (banco 8) a r_reg y la ventana en el banco 8.
 leer_reg:
-        banco   8
+        jsr     r_banco8
         ldx     #SS_REG_TAM - 1
 @c:     lda     SS_REG,x
         sta     r_reg,x
@@ -795,7 +800,7 @@ vram_escribir:
 ; ================================================================ texto (con la vista de la fuente)
 ; La pantalla en negro con texto: nametable 0 en blanco (tile $20, atributos 0), paleta negro/blanco. Pantalla apagada.
 pantalla_limpia:
-        banco   8                       ; con 512 KiB de CHR-ROM, la fuente, en su CHR (ya capturada; restaurar la repone)
+        jsr     r_banco8                       ; con 512 KiB de CHR-ROM, la fuente, en su CHR (ya capturada; restaurar la repone)
         jsr     prog_fuente
         lda     #>NT0
         sta     PPUADDR
@@ -1104,7 +1109,7 @@ opc_hi:  .byte  >(F_OPC), >(F_OPC + 64), >(F_OPC + 128), >(F_OPC + 192)
 
 ; La ranura actual a SS_REG+16 (banco 8: la siguen las teclas rápidas hasta el próximo lanzamiento).
 poner_ranura:
-        banco   8
+        jsr     r_banco8
         lda     r_reg+16
         sta     SS_REG+16
         rts
@@ -1485,7 +1490,7 @@ restaurar:
         sta     $0600,x
         inx
         bne     @ex
-        banco   8                       ; el mapper (ss_prog.s, en el banco 8)
+        jsr     r_banco8                       ; el mapper (ss_prog.s, en el banco 8)
         jsr     prog_poner
         lda     area_rest
         banco_a

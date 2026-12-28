@@ -23,7 +23,7 @@
         .importzp sd_lba, sd_ptr
         .importzp nombre, dir_ent, clus, pp
         .importzp l_mapper, l_n20
-        .import l_cfg, l_chr8, l_cram, l_prg16
+        .import l_grande, l_cfg, l_chr8, l_cram, l_prg16
         .import pt_nom, pt_len, pt_lfn, pt_corto, pt_fin, pt_hash, corto_hash, pt_hallada, pt_col, pt_dclus, pt_eclus
         .import pt_clus, pt_tam, pt_sect_nueva, pt_ent, pt_sect, pt_eep, crear, igual_corto, igual_largo
         .import ent_carpeta, inc_lba, inc_clus4, ent_ptr
@@ -263,8 +263,11 @@ motor:
         lda     REG_DAT
         ora     #%00001000
         sta     REG_DAT
-        lda     #1
-        ldx     #144
+        ldx     #144                    ; (en los RBF con paradas el 144 es el trozo cargado, y los save states van en el 149)
+        lda     l_grande
+        beq     :+
+        ldx     #149
+:       lda     #1
         stx     REG_SEL
         sta     REG_DAT
         lda     #0

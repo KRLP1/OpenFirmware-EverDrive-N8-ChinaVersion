@@ -16,7 +16,8 @@
 
         .import obj, r_reg, pon_mapa, m_i, m_pad, m_nuevo, e_lo, e_hi, e_modo, ss_especial
         .import fuente, prestada, lang_sector, idioma_cargado
-        .export prog_poner, prog_exram, prog_fuente, prog_glifos
+        .export prog_poner, prog_exram, prog_fuente, prog_final
+        .import l_grande, r_banco8, poner_banco, copiar, cp_db, cp_dp
 
 O_MAP     = obj + 80            ; los 16 bytes del mapper que se reponen
 PREVIO_MAX = SS_APU - 4 - 30    ; un previo se cierra al pasar de aquí: el trozo más largo mide 29 bytes y el cierre, 4
@@ -452,6 +453,23 @@ prog_fuente:
         .assert SS_GLI_MAX > 256 .and SS_GLI_MAX <= 512, error, "ss_glifos: prog_glifos copia entre 257 y 512 bytes"
 
 ; Al lanzar (ss_res.s, r_programas): los glifos del idioma del menú, de EDFC/LANG.BIN, encima de los del inglés.
+; Lo último al lanzar (desde r_programas): los glifos y, en una ROM grande, el banco 8 entero al 4, que esos juegos no usan: las
+; paradas cargan ahí el overlay del multijuego, y el residente trabaja con la copia.
+prog_final:
+        jsr     prog_glifos
+        lda     l_grande
+        beq     @r
+        lda     #4
+        sta     r_banco8 + 1
+        sta     cp_db
+        ldx     #$60
+        stx     cp_dp
+        ldy     #32
+        lda     #8
+        jsr     copiar                  ; (vuelve con el banco 4 en la ventana: ya es igual)
+        lda     #8
+        jmp     poner_banco
+@r:     rts
 prog_glifos:
         lda     idioma_cargado
         beq     @r

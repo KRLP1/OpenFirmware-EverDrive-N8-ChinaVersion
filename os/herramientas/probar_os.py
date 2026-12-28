@@ -2273,7 +2273,7 @@ for i_, idioma in enumerate(IDIOMAS):       # los textos de los save states, un 
               f'LANG.BIN ({idioma}): los {len(sst.TEXTOS)} textos de los save states en su sector')
     sec_ = lang_bin[(ids_inc['LG_OPC'] + i_) * 512:][:512]
     comprobar(decodifica(sec_, 0, idioma) == RST_ETQ[idioma] and (decodifica(sec_, 36, idioma), decodifica(sec_, 38, idioma)) == EDF_TXT[idioma]
-              and decodifica(sec_, 40, idioma) == SS_ESTADO[idioma][2] and decodifica(sec_, 42, idioma) == NOMBRES_IDI[i_], f'LANG.BIN ({idioma}): los textos de Opciones y «{NOMBRES_IDI[i_]}»')
+              and decodifica(sec_, 40, idioma) == NOMBRES_IDI[i_], f'LANG.BIN ({idioma}): los textos de Opciones y «{NOMBRES_IDI[i_]}»')
 for i_, f_ in enumerate(fuentemod.FUENTES):
     comprobar(lang_bin[(ids_inc['LG_FTE'] + 3 * i_) * 512:][:1024 + 137] == fuentemod.glifos(f_)[768:] + fuentemod.tabla_nombres(f_), f'LANG.BIN: la fuente {f_} y su tabla de nombres')
 comprobar(all(decodifica(bloques[1], ids_inc['A0'] + 2 * n) == '' for n in (15, 24)) and decodifica(bloques[0], ids_inc['M0']) == '',

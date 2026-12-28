@@ -733,17 +733,21 @@ class Maquina:
                 self.fpga_cfgs[-1].append(v)
 
     # ---------------------------------------------------------------- ejecución
+    def lote_ok(self):
+        """Una clase derivada con su rd y su wr: ¿el mapa de memoria de ahora es el de siempre (el de _lote)?"""
+        return False
+
     def correr(self, max_pasos, parar=None, nmi_cada=None):
         """Ejecuta hasta max_pasos instrucciones. nmi_cada: NMI cada N instrucciones si $2000 bit 7 está a 1."""
         cpu = self.cpu
-        rapida = (_RAPIDA is not None and (parar is None or getattr(parar, 'solo_es', False))
-                  and type(self).rd is Maquina.rd and type(self).wr is Maquina.wr and type(cpu) is CPU
+        por_lotes = _RAPIDA is not None and (parar is None or getattr(parar, 'solo_es', False)) and type(cpu) is CPU
+        rapida = (por_lotes and type(self).rd is Maquina.rd and type(self).wr is Maquina.wr and type(cpu) is CPU
                   and not {'rd', 'wr'} & self.__dict__.keys() and not {'paso', 'nmi'} & cpu.__dict__.keys()
                   and cpu.rd == self.rd and cpu.wr == self.wr)          # una prueba que vigila los accesos: todo en Python
         n = 0
         while n < max_pasos:
             k = 0
-            if rapida and (n or parar is None):                         # (la condición se mira al menos tras la primera)
+            if (rapida or por_lotes and self.lote_ok()) and (n or parar is None):                         # (la condición se mira al menos tras la primera)
                 k = max_pasos - n
                 if nmi_cada:
                     k = min(k, nmi_cada - n % nmi_cada)

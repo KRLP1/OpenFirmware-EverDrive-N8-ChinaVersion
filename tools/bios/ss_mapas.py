@@ -2624,6 +2624,34 @@ class Coolboy(Mapa):
         return [('w', 0x5000 + i, ('b', i)) for i in range(16) if i != 11]
 
 
+class FS304(Mapa):
+    """162 (116.RBF, ROM de más de 512 KiB con paradas): los cuatro registros, $5000-$5300."""
+    numeros = (162,)
+    grupo = 2
+
+    def reiniciar(self):
+        self.r = [0, 0, 0, 0]
+
+    def escribir(self, a, v):
+        if a >> 12 == 5:
+            self.r[a >> 8 & 3] = v
+
+    def bytes(self):
+        return self.r + [0] * 12
+
+    def paginas(self):
+        """La página de 16 KiB de cada ventana de 8 KiB (tools/bios/parada.py)."""
+        r = self.r
+        a16 = r[0] >> 1 & 1 if r[3] & 4 else 1
+        a15 = (r[0] & 1 if r[3] & 4 else 1) if r[3] & 1 else r[1] >> 1 & 1
+        b = (r[2] & 3) << 4 | r[0] & 0x0C | a16 << 1 | a15
+        return [b << 1, b << 1, b << 1 | 1, b << 1 | 1]
+
+    @staticmethod
+    def tabla(mapper):
+        return [('w', 0x5000 + 0x100 * i, ('b', i)) for i in range(4)]
+
+
 FAMILIAS = [UxROM, CNROM, AxROM, MMC1, MMC3,
             ColorDreams, GxROM, Nina03, HES, Jaleco87, Sachen148, Bandai152, Sunsoft1, Jaleco86, Jaleco140, Bandai70,
             Camerica, Quattro, BNROM, Namco108, Taito33,
@@ -2633,7 +2661,7 @@ FAMILIAS = [UxROM, CNROM, AxROM, MMC1, MMC3,
             Dato, Direccion, NTDEC221, GK57, Ventanas8, FengShenBang, BMC51, Reset60, FDS108, Waixing164, Kaiser171, Kaiser175,
             MagicKid190, Decathlon244,
             Sachen8259, Sachen133, TXC, Caltron41, Rumble46, Action52, Dato241, NTDEC112, Daou156, NTDEC193, Maxi15, BS5, HP898F, T3H59,
-            MMC3x220, MMC3b, Somari116, FK23C, Coolboy]
+            MMC3x220, MMC3b, Somari116, FK23C, Coolboy, FS304]
 
 # El número de un byte con que el OS y la cabecera de los estados conocen los mappers de 256 en adelante (los dos números internos son
 # de mappers sin RBF). l_n20 (el byte 8 de la cabecera, que también va en el estado) los distingue de todos modos.
@@ -2654,6 +2682,7 @@ EN_ESPERA = {
     134,                                            # 7-in-1 se congela en la NES (sin averiguar si es por los save states)
     15, 38, 51, 61, 101, 149, 151, 171, 175, 200, 201, 202, 203, 213, 214, 221, 231, 243,   # fase 6a
     44, 49, 52, 182, 198, 199, 205, 220, 248,                                             # fase 6b
+    162,                                            # ROM grandes, con paradas
 }
 assert EN_ESPERA <= set(ADMITIDOS)
 
