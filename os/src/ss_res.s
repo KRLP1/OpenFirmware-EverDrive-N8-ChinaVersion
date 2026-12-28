@@ -572,7 +572,9 @@ cargar:
         bne     @l
         jsr     es_grande               ; los bancos 1-3: primero, todos al 4 (restaurar lo repone), para ver que se leen; luego, a su sitio
         bne     @cargado
-        lda     #4
+        lda     r_banco8 + 1            ; (en una ROM grande, la 117, el 4 es el del residente (r_banco8 = 4) y va el 6: con 64 en
+        lsr                             ; r_reg+12 ese sitio de la zona B no se usa)
+        ora     #4
         jsr     leer_bancos
         bcs     @err
         lda     #0

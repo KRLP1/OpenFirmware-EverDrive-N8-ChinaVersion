@@ -86,6 +86,16 @@ def rom63():
     return bytes(r)
 
 
+def rom5():
+    """MMC5: al encender solo está el último banco de 8 KiB; desde $FF00, al modo de 32 KiB. Con el banco va también su CHR."""
+    r = bytearray(rom(5, 32, [0x0A, 0x0A, 0x8D, 0x27, 0x51, 9, 0x80, 0x8D, 0x17, 0x51], 128))
+    for k in range(32):
+        o = 16 + k * 0x8000
+        r[o + 0x7F00:o + 0x7F08] = bytes([0xA9, 0, 0x8D, 0, 0x51, 0x4C, 0, 0xC0])
+        r[o + 0x7FFC:o + 0x7FFE] = bytes([0, 0xFF])
+    return bytes(r)
+
+
 SHL2, PHA, PLA = [0x0A, 0x0A], [0x48], [0x68]
 B45 = SHL2 + [0xAA, 0xA9, 0, 0x8D, 0, 0x60, 0x8E, 0, 0x60, 0x8D, 0, 0x60, 0xA9, 0x3C, 0x8D, 0, 0x60]
 # nombre: RBF, número interno, ROM, bancos de la prueba. En el 53 el juego no se puede cambiar: se lanza otra vez.
@@ -98,6 +108,7 @@ CASOS = {
                                   0xA9, 6, 0x8D, 0, 0x80] + PLA + [0x29, 3] + SHL2 + [0x8D, 1, 0x80], n2=[1, 0, 0x70, 7]), 64),
     '45': (114, 100, lambda: rom(45, 64, B45, 16), 64),
     '176': (115, 102, lambda: rom(176, 64, PHA + [0xA9, 0x44, 0x8D, 0x10, 0x50] + PLA + [0x0A, 0x8D, 0x11, 0x50], n2=[0, 0, 0x70, 7]), 64),
+    '5': (117, 5, rom5, 32),
     '256': (118, 109, lambda: rom(256, 32, PHA + [0xA9, 4, 0x8D, 0x0B, 0x41] + PLA + SHL2 + [0x8D, 0x0A, 0x41], n2=[1, 0, 0, 0]), 32),
     '90': (119, 110, lambda: rom(90, 32, PHA + [0x4A] * 3 + [0x29, 6, 0x8D, 3, 0xD0, 0xA9, 4, 0x8D, 0, 0xD0] + PLA + [0x8D, 3, 0x80], 64), 32),
     '121': (121, 120, lambda: rom(45, 32, B45, 128), 32),
@@ -110,6 +121,9 @@ def sram_ok(m, prg, gfx):
     c, mal = (m.mapa or m.mapa_j).cache, []
     if c == 512:
         return bytes(m.prgrom) == prg[m.trozo << 19:][:0x80000]
+    if c == 5:
+        return all(not v & 0x80 or (bytes(m.prgrom[(v & 63) << 13:][:0x2000]) == prg[i << 13:][:0x2000] if i < 128 else
+                                    bytes(m.chr[(v & 63) << 13:][:0x2000]) == gfx[i - 128 << 13:][:0x2000]) for i, v in enumerate(m.tabla))
     if c == 53:
         g = m.tabla[0] & 15
         return bytes(m.prgrom[0x20000:0x28000]) == prg[:0x8000] and (not m.tabla[0] & 0x80 or bytes(m.prgrom[:0x20000]) == prg[0x8000 + (g << 17):][:0x20000])
@@ -130,8 +144,9 @@ def sram_ok(m, prg, gfx):
 
 
 def imagen(juegos, rbfs):
+    fat = '16' if 117 in rbfs else '32'         # (el 117 carga hueco a hueco: con los clústeres de 512 bytes de la FAT32 tarda mucho)
     img = t / 'g.img'
-    subprocess.run(['sh', str(RAIZ / 'tools/bios/hacer_sd.sh'), str(img), '32', 'si', str(t / 'edfc')], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(['sh', str(RAIZ / 'tools/bios/hacer_sd.sh'), str(img), fat, 'si', str(t / 'edfc')], check=True, stdout=subprocess.DEVNULL)
     for n, d in [(f'EDFC/MAPS/{r}.RBF', b'RBF%d' % r + bytes(2048)) for r in rbfs] + list(juegos.items()):
         (t / 'tmp.bin').write_bytes(d)
         subprocess.run(['mcopy', '-i', f'{img}@@{8192 * 512}', str(t / 'tmp.bin'), f'::{n}'], check=True)
@@ -195,7 +210,7 @@ def pulsar(m, combo):
 for mp, (rbf, interno, hacer, nb) in CASOS.items():
     if a.solo and mp not in a.solo.split(','):
         continue
-    if interno not in ss_mapas.en_el_os():
+    if interno not in ss_mapas.en_el_os() or rbf != 113 and ss_mapas.grande_en_el_os(rbf) is None:
         print(f'(el {mp} está en espera: compilar y correr con N8_SS_TODOS=1)')
         continue
     ROM = hacer()

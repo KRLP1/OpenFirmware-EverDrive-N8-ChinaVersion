@@ -45,11 +45,11 @@ def main():
     pon = lambda i, p: '%s%d: .byte %s' % (p, i, ', '.join('$%02X' % x for x in tablas[i]))
     out += [pon(i, 'ss_t') for i in t1]
     n = max([len(tablas[i]) for i in t2] + [1])
-    assert n < 256
+    assert n <= 128                             # (ss.s la copia contando con el signo de Y)
     # los mappers de 256 en adelante: el byte bajo de cada uno (todos entre 256 y 511) y su número interno
     alias = sorted(ss_mapas.ALIAS.items())
     alias = [(m, x) for m, x in alias if m in en_os]
-    grandes = [interno(ss_mapas.GRANDES.get(r, 0)) or 255 for r in range(111, 123)]      # 255: sin save states
+    grandes = [interno(ss_mapas.grande_en_el_os(r)) or 255 for r in range(111, 123)]      # 255: sin save states
     assert all(256 <= m < 512 and x not in ss_mapas.ADMITIDOS for m, x in alias)
     out += ['SS_TABLA_N = %d' % n, 'SS_ALIAS_N = %d' % len(alias), '.macro ss_grupo2',
             'ss_admitidos: .byte ' + ', '.join(str(x) for x in todos),

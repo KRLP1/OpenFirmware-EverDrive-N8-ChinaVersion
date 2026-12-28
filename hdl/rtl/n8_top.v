@@ -76,9 +76,8 @@
 `endif
 
 // N8_SS: el motor de los save states (ss_motor.v) va en los RBF de juegos (100-106) y en el del FDS (254); no en los del
-// reproductor NSF (107-109), los de las ROM grandes (111-119, 121 y 122), el de prueba de los save states (120; el 110 del autor) ni el
-// del OS (255). Sin macro de RBF (simulación) va también. Va antes del bloque de N8_C5, que define N8_RBF_103 (el MMC5
-// con la caché no lleva el motor: no cabría con él).
+// reproductor NSF (107-109), el 122 (Jim Power), el de prueba de los save states (120; el 110 del autor) ni el
+// del OS (255). Sin macro de RBF (simulación) va también.
 `ifdef N8_RBF_100
 `define N8_SS
 `endif
@@ -120,6 +119,9 @@
 `define N8_SS
 `endif
 `ifdef N8_RBF_116
+`define N8_SS
+`endif
+`ifdef N8_RBF_117
 `define N8_SS
 `endif
 `ifdef N8_RBF_118
@@ -879,15 +881,18 @@ module n8_top (
     wire [26:0] bus_005;
     wire [7:0]  do_005, doe_005;
     wire [9:0]  snd_005;
+    wire [127:0] sst_005;
+    wire        swe_005;
+    wire [7:0]  si_005;
     mapper_mmc5 #(.CACHE(2)) m005 (
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2),
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(map_reset), .clk(clk),
         .map_id(mapper_id[7:0]), .chr_size(chr_size),
         .prg_a(bus_005[25:17]), .chr_a(bus_005[16:8]), .prg_rom_en(bus_005[7]), .prg_ram_en(bus_005[6]),
         .prg_wr(bus_005[5]), .chr_en(bus_005[4]), .chr_wr(bus_005[3]), .ciram_en(bus_005[2]),
         .ciram_a10(bus_005[1]), .irq(bus_005[0]), .chr_raw(bus_005[26]),
         .cpu_dout(do_005), .cpu_doe(doe_005), .snd(snd_005), .ppu_din(ppu_d), .ppu_dout(ppudo_005), .ppu_doe(ppudoe_005),
-        .pausa(1'b0), .congelar(os_mode), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
+        .pausa(ss_os), .sst(sst_005), .snd_we(swe_005), .snd_i(si_005), .congelar(os_mode), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
         .c_miss(c_miss), .c_req(c_req), .c_ref(c_ref) );
 `else
     `N8_MAPPER_M5(mapper_mmc5, m005, bus_005, do_005, doe_005, snd_005, ppudo_005, ppudoe_005, sst_005, swe_005, si_005)

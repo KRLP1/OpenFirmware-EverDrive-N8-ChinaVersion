@@ -1154,6 +1154,20 @@ class MMC5(Mapa):
                 return (lo + a - ini, v)
         return None
 
+    cache = 5                       # (el 117.RBF: PRG y CHR en páginas de 8 KiB; las de la CHR, desde la 128)
+
+    def paginas(self):
+        r = lambda a: self.reg.get(a, 0)
+        modo = r(0x5100) & 3
+        v = lambda a, n: [x if a == 0x5117 or r(a) & 0x80 else None for x in range(r(a) & 0x7F & -n, (r(a) & 0x7F & -n) + n)]
+        return (v(0x5117, 4) if modo == 0 else v(0x5115, 2) + v(0x5117, 2) if modo == 1 else
+                v(0x5115, 2) + v(0x5116, 1) + v(0x5117, 1) if modo == 2 else [v(0x5114 + i, 1)[0] for i in range(4)])
+
+    def paginas_chr(self):
+        assert not self.reg.get(0x5101, 0) & 3 and not self.spr16       # (solo el modo de 8 KiB)
+        i = 11 if self.last_bg else 7
+        return [128 | self.chr[i] & 0x7F]
+
     def bytes(self):
         return [sum(self.hi[4 * j + k] << (2 * k) for k in range(4)) for j in range(3)] + [
             self.suena[1] << 2 | self.suena[0] << 1 | self.last_bg, self.pcm]
@@ -3028,13 +3042,14 @@ for _f in FAMILIAS:
         ADMITIDOS[_n] = _f
 
 # Los de los RBF de ROM grandes (111-121): sus registros no son los del mismo mapper en su RBF pequeño. ss.s elige el número por
-# el RBF (l_grande); 113 lleva dos. Los del 111 y el 112 son el 268 y el 228 de siempre.
-GRANDES = {111: 268, 112: 228, 113: 63, 114: 100, 115: 102, 116: 162, 118: 109, 119: 110, 121: 120}
+# el RBF (l_grande); 113 lleva dos. Los del 111, el 112 y el 117 son el 268, el 228 y el MMC5 de siempre: esperan por su RBF.
+GRANDES = {111: 268, 112: 228, 113: 63, 114: 100, 115: 102, 116: 162, 117: 5, 118: 109, 119: 110, 121: 120}
 SOLO_GRANDES = {63, 53, 100, 102, 162, 109, 110, 120}
+RBF_EN_ESPERA = {111, 112, 117}
 
 # Programados y bien en el PC, pero sin comprobar en una consola: el OS que se publica los lanza sin save states, como hasta ahora.
 # Al comprobar uno se quita de aquí. Con N8_SS_TODOS=1 al compilar el OS (y al correr probar_ss.py) entran todos, para probarlos;
-# con N8_SS_TODOS=162,63, solo esos (todos a la vez apenas caben en el overlay 2).
+# con N8_SS_TODOS=162,63,r112, solo esos (r112: el 112.RBF, RBF_EN_ESPERA; todos a la vez apenas caben en el overlay 2).
 EN_ESPERA = {
     96,                                             # Oeka Kids: solo lee la tableta y el menú no se abre
     319,                                            # sus multicarts salen en negro (también en Mesen2 con su propio mapper)
@@ -3052,7 +3067,16 @@ def en_el_os():
     todos = os.environ.get('N8_SS_TODOS', '')
     if todos == '1':
         return set(ADMITIDOS)
-    return set(ADMITIDOS) - (EN_ESPERA - {int(n) for n in todos.split(',') if n})
+    return set(ADMITIDOS) - (EN_ESPERA - {int(n) for n in todos.split(',') if n and n[0] != 'r'})
+
+
+def grande_en_el_os(rbf):
+    """El mapper que repone un RBF de ROM grandes en el OS que se compila; None si no lleva save states."""
+    todos = os.environ.get('N8_SS_TODOS', '')
+    m = GRANDES.get(rbf)
+    if m not in en_el_os() or rbf in RBF_EN_ESPERA and todos != '1' and 'r%d' % rbf not in todos.split(','):
+        return None
+    return m
 
 
 def modelo(mapper, cfg=0, sub=0):

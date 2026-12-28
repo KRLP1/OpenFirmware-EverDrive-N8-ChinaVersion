@@ -88,9 +88,7 @@ eep_tam_partida:
         beq     @tam
 @e256:  inc     pt_eep_tam+1
 @eep:   lda     #1
-        sta     pt_sect_nueva
-        clc
-        rts
+        bne     @fin
 @n157:  cmp     #157
         bne     @tam
         lda     l_cfg
@@ -119,11 +117,10 @@ eep_tam_partida:
         lda     #3                      ; 64 KiB como mucho
 :       tax
         lda     #16
-@d:     cpx     #0
-        beq     @fin
+@d:     dex
+        bmi     @fin
         asl
-        dex
-        jmp     @d
+        bne     @d                      ; (nunca es 0: 128 como mucho)
 @ines:  lda     l_n20
         and     #$0F
         bne     @ya

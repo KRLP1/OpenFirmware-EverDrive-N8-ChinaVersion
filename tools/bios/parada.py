@@ -2,7 +2,7 @@
 
 GPL-3.0-or-later. Ver docs/multijuego.md y docs/save-states-diseno.md («ROM grandes»). El RBF de mentira de la tarjeta empieza
 por «RBFnnn». El mapper sale de ss_mapas.py (GRANDES); su modelo da en paginas() la página de cada ventana de 8 KiB y en `cache`,
-de qué tipo es: 16 (113, 115 y 116: páginas de 16 KiB), 512 (111, 112 y 114: trozos), 53, 118 (páginas de 8 KiB con huecos, PRG y
+de qué tipo es: 5 (117: páginas de 8 KiB, la CHR desde la 128), 16 (113, 115 y 116: páginas de 16 KiB), 512 (111, 112 y 114: trozos), 53, 118 (páginas de 8 KiB con huecos, PRG y
 CHR), 119 y 121 (igual, con el hueco fijo).
   - una lectura de la ROM con alguna ventana sin su página: JMP ($FFFC) y modo OS, con la página en $5FF9;
   - en el gancho y en el modo SS no hay paradas; en el jmp ($FFFA) de la salida, si falta algo, el vector es $8000 y la vuelta
@@ -68,6 +68,8 @@ class Parada(Maquina):
         if c == 512:
             h = m.paginas()[a >> 13 & 3] >> 6
             return h if h != self.trozo else None
+        if c == 5:
+            return next((p for p in m.paginas() + m.paginas_chr() if p is not None and not self.tabla[p] & 0x80), None)
         for lado in (0, 1) if c > 16 else (0,):
             t = self.tabla_chr if lado else self.tabla
             for p in m.paginas_chr() if lado else m.paginas():
@@ -98,9 +100,9 @@ class Parada(Maquina):
         v = self.tabla[p & 255]
         if not v & 0x80:
             return None
-        h = v & 0x1F
+        h = v & (0x3F if c == 5 else 0x1F)
         self.refs |= 1 << h
-        if c == 118:
+        if c in (5, 118):
             return h << 13 | a & 0x1FFF
         b = m.bajos()[w] if hasattr(m, 'bajos') else w & 1
         return h << 14 | b << 13 | a & 0x1FFF
@@ -157,7 +159,7 @@ class Parada(Maquina):
                             return 0x80
                         else:
                             self.x_on = False
-                elif self.ss_est == 0 and self.falta(a) is not None:
+                elif self.ss_est == 0 and self.falta(a) is not None and not (self.mapa.cache == 5 and a >= 0xFFFA):   # (c_op: solo en un opcode)
                     self.pedido, self.pc_ret, self.vs = self.falta(a), a, 1
                     return 0x6C
                 p = self.fisica(a)
@@ -169,6 +171,9 @@ class Parada(Maquina):
             f = self.falta() if self.mapa_j else None
             if 0x5FE8 <= a < 0x5FF0 and self.mapa_j and self.mapa_j.cache > 16:
                 return (0x80 if f is not None else 0, f or 0, self.info, 0)[a & 3]
+            if a < 0x5FF0 and self.mapa_j and self.mapa_j.cache == 5:           # 8 bytes de la PRG y 8 de la CHR
+                r = self.refs if a < 0x5FE8 else sum(1 << (self.tabla[p] & 63) for p in self.mapa_j.paginas_chr() if self.tabla[p] & 0x80)
+                return r >> 8 * (a & 7) & 0xFF
             if a < 0x5FF0:
                 return self.refs >> 8 * (a & 3) & 0xFF if a < 0x5FE4 else 0
             if self.mapa_j and self.mapa_j.cache == 512 and 0x5FFA <= a <= 0x5FFC:

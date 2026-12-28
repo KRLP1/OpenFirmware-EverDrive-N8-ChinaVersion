@@ -117,7 +117,11 @@ ss_preparar:
         bne     :+                      ; (con 512 KiB de CHR-ROM, Metal Slader Glory, es de la CHR prestada: ss_res.s, con_b_alto)
         lda     l_chr8
         beq     @no
-        bne     @motor
+        lda     l_grande                ; el 117: el residente usa los bancos 4-7 de la PRG-RAM; un juego de 64 KiB, sin save states
+        beq     @motor
+        lda     pt_sect_nueva
+        bpl     @motor
+        rts
 :       cmp     #176                    ; el 176 (102 si es grande) y el 268 (62), con más de 8 KiB de CHR-RAM o sin declararla: no (el bloque guarda 8)
         beq     :+
         cmp     #102
@@ -146,8 +150,7 @@ ss_preparar:
 @t:     lda     (sd_ptr),y
         sta     SS_TABLA,y
         dey
-        cpy     #$FF
-        bne     @t
+        bpl     @t                      ; (SS_TABLA_N <= 128: ss_tablas.py lo comprueba)
 @reg:
         ; el registro del banco 8: juego, sesión nueva, sin archivo (de momento)
         lda     SS_REG
@@ -162,11 +165,11 @@ ss_preparar:
         sta     SS_REG,x
         dex
         bpl     @f
-        lda     #0
-        sta     SS_REG+4
-        sta     SS_REG+16               ; la ranura 1
-        lda     #1
-        sta     SS_REG+17
+        inx                             ; (0)
+        stx     SS_REG+4
+        stx     SS_REG+16               ; la ranura 1
+        inx
+        stx     SS_REG+17
         lda     ss_num  
         sta     SS_REG+9
         lda     l_n20
@@ -175,8 +178,11 @@ ss_preparar:
         sta     SS_REG+11
         lda     l_chr8
         ldx     l_grande
+        cpx     #117                    ; (el MMC5: 512 KiB de caché, y sin el banco alto de la PRG-RAM, con_b_alto)
+        beq     @64
         cpx     #118                    ; (el OneBus: la CHR sale de la PRG y ocupa la SRAM entera, como 512 KiB)
         bne     :+
+@64:
         lda     #64
 :       sta     SS_REG+12
         lda     l_prg16
