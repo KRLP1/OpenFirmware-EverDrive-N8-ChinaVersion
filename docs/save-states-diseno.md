@@ -1548,3 +1548,42 @@ responden), 112, 156 y los cuatro NSF. Lo que el PC no enseña: que la PPU escri
 probado) y el RESET corto con el menú abierto. Si la
 FPGA no llegara a ver un RESET muy corto (en la NES M2 llega a pararse menos de 0,16 ms), el modo SS seguiría puesto y la CPU arrancaría en el mapa
 del OS, no en el del juego: tampoco ahí correría con los gráficos cambiados.
+
+## ROM grandes: save states con paradas (27-12-2026, bien en el PC; sin probar en consola)
+
+Los RBF 111-119 y 121 (docs/multijuego.md, docs/cache-bancos.md) tienen en la SRAM solo una parte de la ROM; cuando falta algo, la FPGA
+para el juego y el OS lo carga. Los save states tienen que convivir con esas paradas.
+
+### En la FPGA
+- **El motor se activa con el reg 149**: en estos RBF el 144 es el trozo cargado. En los RBF sin paradas valen los dos. Una parada
+  conserva el 149, los registros del mapper y lo espiado; RESET lo borra.
+- **Ni en el gancho ni en el modo SS hay paradas.** Al cargar, los registros quedan repuestos pero sus páginas pueden no estar: en el
+  `jmp ($FFFA)` de la salida, si falta algo, la FPGA da `$8000` como vector, pasa al modo OS y la vuelta es a `$5FF8`, donde sirve
+  `JMP ($FFFA)`. El NMI del juego empieza con todo cargado.
+- **Ventana `$5FF0-$5FF7`** (modo OS): PPUCTRL y PPUMASK del juego, lo que falta en vivo (`$5FF4-$5FF6`) y, en `$5FF7`, el bit 7 = la
+  parada es de la salida y el bit 0 = save states activos.
+- **Reposición**: con `repon`, el mapper toma por `$5000-$500F` los mismos 16 bytes que exporta (el 90, además `$5010-$5017`; el 228, una
+  escritura en `$8000-$FFFF`; el MMC5, sus registros de siempre). Los contadores de IRQ no cuentan en el gancho ni en el modo SS.
+- **Ocupación** (de 4608 LE): 111 1404, 112 972, 113 1395, 114 1217, 115 1785, 116 1215, 117 4010 (87 %), 118 1930, 119 1812, 121 1808.
+  El 122 (Jim Power) no lleva motor: usa los bancos 4-7 de la PRG-RAM.
+
+### En el OS
+- **El número interno va por el RBF** (`ss_grandes`, desde `ss_mapas.GRANDES`): sus registros no son los del RBF pequeño.
+- **El residente trabaja con una copia del banco 8 en el 4**: las paradas usan el 8 para sus overlays. En el 117, la ranura se comprueba
+  en el banco 6 (con las demás, en el 4).
+- **La vuelta de una parada de la salida repone PPUCTRL y PPUMASK** también en los RBF por trozos (111, 112 y 114), que en las demás
+  paradas vuelven con 0. Sin eso, un estado de otro trozo dejaba el juego sin NMI.
+- Entrada `$86 i n` en las tablas de reposición: n registros seguidos.
+
+### Sin save states (el juego se lanza igual)
+- El **268 grande** (COOLBOY): sus cabeceras no dicen bien la CHR-RAM, que puede pasar de los 8 KiB que guarda la ranura.
+- El **176 grande** con CHR-RAM de más de 8 KiB o sin declarar (el Super Mario 160-in-1).
+- El **45** con más de 512 KiB de CHR en el 114.RBF, y el **MMC5 grande** con 64 KiB de PRG-RAM.
+- **Límite.** Un MMC5 grande que use los bancos 4-7 de la PRG-RAM sin declararlo pisaría el residente.
+
+### Pruebas en el PC
+- `tb_ssg_*` (un banco para los diez mappers), `tb_ss_cache162` y `tb_ss_cache117`.
+- `os/herramientas/probar_ss_grandes.py` con `tools/bios/parada.py` (el modelo de las paradas) y una ROM propia por mapper: guardar, pasar
+  por los bancos, cargar con el banco fuera de la SRAM, RESET y volver a cargar; en cada paso, cada página de la SRAM es la del archivo.
+- **En espera** (`EN_ESPERA` y `RBF_EN_ESPERA`) hasta verlos en una consola. Para probarlos: `N8_SS_TODOS=162,63,53,100,102,109,110,120,r112,r117`
+  al compilar el OS (`r112` y `r117`: el 228 y el MMC5 grandes, que usan el número de su mapper pequeño).

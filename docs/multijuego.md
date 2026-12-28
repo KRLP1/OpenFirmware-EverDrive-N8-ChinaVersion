@@ -1,5 +1,9 @@
 # Multijuego: ROMs de más de 512 KiB de PRG (Action 52)
 
+> Números de ahora: Action 52 (228) va en el **112.RBF** (hasta la 1.3.0.62, el 110) y el MMC5 grande en el **117.RBF** (antes, el
+> 112). Los apartados de abajo guardan los números de cuando se escribieron. Los save states de estos RBF:
+> [save-states-diseno.md](save-states-diseno.md), «ROM grandes».
+
 La SRAM PRG del N8 clon mide 512 KiB (la FPGA solo maneja A10-A18). Action 52 (mapper 228) trae 1,5 MiB de PRG en tres
 chips de 512 KiB y 512 KiB de CHR. El 110.RBF y el OS la juegan **por trozos**: en la SRAM PRG está un trozo (un chip);
 cuando el juego lee de otro, la FPGA devuelve el control al OS, que carga ese trozo desde la SD y sigue el juego donde

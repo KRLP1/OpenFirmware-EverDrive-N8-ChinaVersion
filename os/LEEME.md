@@ -495,7 +495,7 @@ compara el nombre largo sin `.nes` ni `.fds` (la lista los enseña, pero el orde
 - El índice (2 bytes por entrada) va en la imagen del OS (`$D580-$E4FF`) y se ordena con *heapsort*. Cada fila se lee
   directamente desde su posición guardada: una o dos lecturas de la SD.
 - Sin orden (orden de la FAT, como antes): si queda una partida sin guardar en la RAM o la carpeta tiene más de
-  **1984** entradas.
+  **1920** entradas.
 
 **Información del juego** (fila 25): con el cursor quieto 12 fotogramas se lee la cabecera del archivo (la misma
 rutina que el lanzador, `leer_cabecera`): «Mapper 4  256K+128K  pila» (PRG + CHR, o `+RAM` con CHR-RAM). Si no se
