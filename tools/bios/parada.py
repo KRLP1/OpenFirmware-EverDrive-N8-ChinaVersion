@@ -120,7 +120,14 @@ class Parada(Maquina):
         self.mapper, self.ss_est, self.ss_os = 0xFF, 0, False
         self.fpga[142] = self.fpga[143] = 0xFF
 
+    def ram_mmc5(self, a):
+        """La ventana $6000 del juego en el MMC5: el banco de $5113 (mapper_mmc5.v, bank6). None en los demás."""
+        if 0x6000 <= a < 0x8000 and self.en_juego() and not self.ss_os and self.mapa.cache == 5:
+            return (self.mapa.reg.get(0x5113, 0) & 7) << 13 | a & 0x1FFF
+
     def rd(self, a):
+        if (r := self.ram_mmc5(a)) is not None:
+            return self.prgram[r]
         if self.en_juego() and not self.ss_os:
             if self.x_on and 0x5FF8 <= a <= 0x5FFA:
                 return (0x6C, self.v_b, 0xFF)[a - 0x5FF8]
@@ -184,6 +191,9 @@ class Parada(Maquina):
         return super().rd(a)
 
     def wr(self, a, v):
+        if (r := self.ram_mmc5(a)) is not None:
+            self.prgram[r] = v
+            return
         if self.mapper != 0xFF and 0x2000 <= a < 0x4000 and a & 7 < 2:
             if a & 7:
                 self.mask_j = v
