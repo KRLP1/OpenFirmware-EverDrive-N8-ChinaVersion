@@ -3,7 +3,7 @@
 modelo de tools/bios/parada.py. GPL-3.0-or-later, código propio.
 
 ROM propias de 2 MiB: en cada banco, una rutina que devuelve su número; el juego salta sin parar al banco de $14 y apunta en $13
-el que contesta. Hay que compilar el OS con los mappers en espera (N8_SS_TODOS=1), y correr esto igual, mientras no se hayan
+el que contesta. Hay que compilar el OS con los mappers en espera (N8_SS_TODOS: ver ss_mapas.py), y correr esto igual, mientras no se hayan
 visto en la consola."""
 import argparse, os, pathlib, shutil, subprocess, sys
 
