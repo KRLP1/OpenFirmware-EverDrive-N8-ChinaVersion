@@ -712,6 +712,8 @@ class Maquina:
             else:
                 self.fpga[self.sel] = v
                 self.log.append(('FPGA', self.sel, v, self.cpu.pc))
+                if self.sel == 149:              # los save states; en los RBF sin paradas, también con el 144 (n8_os_iface.v)
+                    self.fpga[144] = v
                 if self.sel == 131:
                     self.mapper = v
                     self.mapper_reiniciar()

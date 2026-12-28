@@ -36,6 +36,8 @@
         .importzp tmp2
         .importzp ptr
         .import ss_preparar
+        .import l_cfg, pt_eep_tam, pt_sect_nueva, tz
+        .importzp l_mapper, l_n20
         .import lang_sector, arch_avanzar, arch_leer, sector, cp_tabla, idioma_cargado, sf_tiles, reg_chr, fat_error, pt_err
 
 EEP     = $5400
@@ -53,6 +55,85 @@ FILA_MSJ = $2000 + 26 * 32 + 1    ; la fila de información del menú (principal
         jmp     eep_volcar              ; $7016
         jmp     eep_aviso               ; $7019
         jmp     fuente_alta             ; $701C
+        jmp     eep_tam_partida         ; $701F (lanzar.s: el tamaño de la partida nueva)
+
+; ------------------------------------------------------------------------------------------------ tam_partida
+; (desde lanzar.s, por el trampolín tam_partida de overlay.s). Va en OS.BIN y no en OSX.BIN: lo necesita cualquier .nes.
+; Además repone los trozos de `bloque` (tz, lanzar.s): un RESET a mitad de copiar una ROM UNIF los dejaba cambiados en la
+; imagen del OS y todos los juegos siguientes se copiaban mal (error 09).
+; EEPROM serie del Bandai (eeprom.s): 159 = 24C01 (128 bytes), 16 con pila = 24C02 (256), 157 (Datach) = 24C02 de la
+; base (256) y, con pila, la 24C01 del cartucho detrás (384). La partida es un sector. Sin EEPROM, pt_eep_tam = 0.
+eep_tam_partida:
+        lda     #16
+        sta     tz
+        lda     #240
+        sta     tz+2
+        lda     #0
+        sta     tz+1
+        sta     pt_eep_tam
+        sta     pt_eep_tam+1
+        lda     l_n20                   ; los mappers 256 en adelante (NES 2.0) no son los de 8 bits con el mismo nombre
+        and     #$0F
+        bne     @tam
+        lda     l_mapper
+        cmp     #159
+        bne     @n16
+        lda     #$80
+        sta     pt_eep_tam
+        bne     @eep
+@n16:   cmp     #16
+        bne     @n157
+        lda     l_cfg
+        and     #$02
+        beq     @tam
+@e256:  inc     pt_eep_tam+1
+@eep:   lda     #1
+        sta     pt_sect_nueva
+        clc
+        rts
+@n157:  cmp     #157
+        bne     @tam
+        lda     l_cfg
+        and     #$02
+        beq     @e256
+        lda     #$80
+        sta     pt_eep_tam
+        bne     @e256
+@tam:   lda     #16
+        sta     pt_sect_nueva
+        lda     sector+7
+        and     #$0C
+        cmp     #$08
+        bne     @ines
+        lda     sector+10
+        lsr
+        lsr
+        lsr
+        lsr
+        beq     @ines
+        sec
+        sbc     #7                      ; 64 << 7 = 8 KiB
+        bcc     @ya
+        cmp     #3
+        bcc     :+
+        lda     #3                      ; 64 KiB como mucho
+:       tax
+        lda     #16
+@d:     cpx     #0
+        beq     @fin
+        asl
+        dex
+        jmp     @d
+@ines:  lda     l_n20
+        and     #$0F
+        bne     @ya
+        lda     l_mapper
+        cmp     #5
+        bne     @ya
+        lda     #64
+@fin:   sta     pt_sect_nueva
+@ya:    clc
+        rts
 
 eep_cargar:
         ldx     #0

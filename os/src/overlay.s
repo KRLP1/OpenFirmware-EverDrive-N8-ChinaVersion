@@ -111,13 +111,13 @@ unif_leer:
         bcc     :+
         rts
 :       jmp     OVL_TAB + 3 * 2
-; El tamaño de la partida nueva (gg.s, en OS.BIN: sin EDFC/OSX.BIN los juegos normales se lanzan igual), desde lanzar.
+; El tamaño de la partida nueva (eeprom.s, en OS.BIN: sin EDFC/OSX.BIN los juegos normales se lanzan igual), desde lanzar.
 tam_partida:
-        lda     #OVL_GG
+        lda     #OVL_EEP
         jsr     ovl_cargar
         bcc     :+
         rts
-:       jmp     OVL_TAB + 3 * 3
+:       jmp     OVL_TAB + 3 * 5
 
 ovl_cargar:
         sta     ovl_id
