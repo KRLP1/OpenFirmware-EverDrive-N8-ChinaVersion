@@ -37,6 +37,7 @@ module mapper_fs304_cache (
     output wire        ciram_en,
     output wire        ciram_a10,
     output wire        irq,
+    output wire [31:0] sst,            // save states: r0-r3 (se reponen con escrituras normales)
     // caché de bancos
     input  wire        congelar,
     input  wire [7:0]  c_wa, c_wd,
@@ -58,6 +59,8 @@ module mapper_fs304_cache (
             default: r3 <= cpu_d;
         endcase
     end
+
+    assign     sst = {r3, r2, r1, r0};
 
     wire       a16 = r3[2] ? r0[1] : 1'b1;
     wire       a15 = r3[0] ? (r3[2] ? r0[0] : 1'b1) : r1[1];

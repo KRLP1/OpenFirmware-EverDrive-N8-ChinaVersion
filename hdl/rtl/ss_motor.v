@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // ss_motor.v — Motor de los save states (fases 1-3 y v5, docs/save-states-diseno.md). Implementación propia. GPL-3.0-or-later.
 //
-// Va en los RBF de juegos (macro N8_SS en n8_top.v). Con el reg 144 bit 0 = 1 (lo escribe el OS al lanzar un juego con
+// Va en los RBF de juegos (macro N8_SS en n8_top.v). Con el reg 149 bit 0 = 1 (lo escribe el OS al lanzar un juego con
 // la opción «Save states» y un mapper que la admite):
 //
 // 1. La lectura del mando (v5, 22-12-2026): el motor arma el byte con las 8 lecturas de $4016 del propio juego (bit 0 |
@@ -58,7 +58,7 @@
 //                en el modo SS)
 //   $43C0-$43DF  la APU espiada ($4000-$401F; solo valen $4000-$4017)
 //   $43E0 t[7:0]  $43E1 t[14:8]  $43E2 bit 7 = w, bits 2-0 = x  $43E3 $2000  $43E4 $2001
-//   $43E5 estado: bit 0 = modo SS, bits 2-1 = est, bit 3 = gancho armado, bit 4 = reg 144 bit 0
+//   $43E5 estado: bit 0 = modo SS, bits 2-1 = est, bit 3 = gancho armado, bit 4 = reg 149 bit 0
 //   $43E6 versión del motor (7)  $43E7 $A5   $43E8-$43EF y $43D8-$43DF registros del mapper
 //   $4230-$42BF los registros de sonido de expansión y otros del mapper (copia: el OS le pone los valores de encendido al
 //   lanzar)
@@ -77,8 +77,9 @@ module ss_motor (
     input  wire        romsel_n,
     input  wire        cpu_rw,
     input  wire        os_mode,     // menú: el OS escribe la M4K; ningún gancho
+    input  wire        parada,      // RBF de ROM grandes: el modo OS de ahora es una parada del juego
     input  wire        mem_off,     // M2 parado (reset de la consola): todo a reposo
-    input  wire [7:0]  ss_cfg,      // reg 144: bit 0 = save states activos (bit 1: sin uso desde la v5)
+    input  wire [7:0]  ss_cfg,      // reg 149: bit 0 = save states activos (bit 1: sin uso desde la v5)
     input  wire [127:0] map_exp,    // registros del mapper: byte i = $43E8 + i (8-15: $43D8 + i - 8)
     input  wire        snd_we,      // fase 4a: el mapper escribe un registro de sonido en este ciclo (válido al bajar M2)
     input  wire [7:0]  snd_i,       //   su sitio en la copia ($4200 + snd_i; $30-$BF); el dato es cpu_d
@@ -273,7 +274,7 @@ module ss_motor (
     // ------------------------------------------------------------ M4K (512 x 8, en el dominio de clk)
     // La escritura se toma en la bajada de M2 (dirección y dato) y se hace en la M4K 2-3 ciclos de clk después.
     wire we_cpu = a_m4k && wr && (os_mode || ss_os || (cpu_a[8] && (est == SONDEO || (est == VECTOR && vhi))));
-    wire we_apu = (juego || os_mode) && a_apu && wr;
+    wire we_apu = (juego || (os_mode && !parada)) && a_apu && wr;
     // la copia de la paleta: $3F10/$3F14/$3F18/$3F1C son $3F00/$3F04/$3F08/$3F0C (como en la PPU)
     wire we_pal = juego && a_ppu && wr && cpu_a[2:0] == 3'd7 && v[13:8] == 6'h3F;
     wire [4:0] pal_i = {v[4] && v[1:0] != 2'b00, v[3:0]};

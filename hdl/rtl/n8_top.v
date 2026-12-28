@@ -103,6 +103,10 @@
 `ifdef N8_RBF_254
 `define N8_SS
 `endif
+// y en los de ROM grandes que ya lo tienen (docs/save-states-diseno.md, «ROM grandes»)
+`ifdef N8_RBF_116
+`define N8_SS
+`endif
 // 117.RBF: el MMC5 del 103 con la caché de bancos (docs/cache-bancos.md)
 `ifdef N8_C5
 `define N8_RBF_103
@@ -167,6 +171,8 @@ module n8_top (
     wire        os_map = os_mode || ss_os;
     wire [1:0]  ss_chr_b;           // save states: banco de CHR-RAM en el modo SS
     wire        ss_repon;           // save states: un programa de la M4K repone los registros del mapper
+    wire        ss_parada;          // ROM grandes: una parada pendiente (n8_os_iface.v)
+    wire        ss_vec;             // save states: la FPGA conduce el vector del NMI
     wire        ss_gancho;          // save states: el NMI enganchado, hasta que vuelve el juego
     wire        ss_presta;          // save states: la fuente, en la CHR-ROM del juego (512 KiB)
     wire        ss_vista, ss_al_os; // save states: modo SS con la fuente del OS en la CHR; volver al menú del OS
@@ -300,6 +306,7 @@ module n8_top (
         .clk(clk), .m2(m2), .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n),
         .cpu_rw(cpu_rw), .bios_off(cpld_bios_off), .ppu_a(ppu_a), .ppu_wr_n(ppu_wr_n), .ppu_rd_n(ppu_rd_n),
         .ss_os(ss_os), .ss_al_os(ss_al_os), .ss_presta(ss_presta), .ss_cfg(ss_cfg),
+        .ss_gan(ss_gancho || ss_vec), .ss_rep(ss_repon), .parada(ss_parada),
         .mapper_id(mapper_os), .mapper_hi(mapper_hi), .submapper(submapper), .os_mode(os_mode), .cfg(cfg),
         .prg_size(prg_size), .chr_size(chr_size), .vol_paso(vol_paso),
         .m2_ok(m2_ok), .mem_off(mem_off), .map_reset(map_reset),
@@ -1019,14 +1026,15 @@ module n8_top (
     // 116.RBF: el mapper 162 (FS304, hasta 2 MiB de PRG, CHR-RAM y PRG-RAM con pila) con la caché de bancos.
     // Los registros solo vuelven a cero con RESET (map_reset) y se congelan en el modo OS.
     wire [26:0] bus_162c;
+    wire [31:0] sst_162c;
     assign bus_162c[26] = 1'b0;
     mapper_fs304_cache m162c (
-        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw), .m2(m2),
+        .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(map_rw), .m2(m2),
         .ppu_a(ppu_a), .ppu_rd_n(ppu_rd_n), .ppu_wr_n(ppu_wr_n), .cfg(cfg), .rst(map_reset), .clk(clk), .map_id(mapper_id[7:0]),
         .prg_a(bus_162c[25:17]), .chr_a(bus_162c[16:8]), .prg_rom_en(bus_162c[7]), .prg_ram_en(bus_162c[6]),
         .prg_wr(bus_162c[5]), .chr_en(bus_162c[4]), .chr_wr(bus_162c[3]), .ciram_en(bus_162c[2]),
         .ciram_a10(bus_162c[1]), .irq(bus_162c[0]),
-        .congelar(os_mode), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
+        .congelar(os_mode || ss_os), .sst(sst_162c), .c_wa(c_wa), .c_wd(c_wd), .c_wtog(c_wtog), .c_clrtog(c_clrtog),
         .c_miss(c_miss), .c_miss_a(c_miss_a), .c_req(c_req), .c_ref(c_ref) );
 `endif
 `ifdef N8_RBF_118
@@ -1523,6 +1531,9 @@ module n8_top (
         8'd176:       ss_map = sst_176;     // fase 6b
         8'd114, 8'd121, 8'd165, 8'd192, 8'd194, 8'd195, 8'd208, 8'd215, 8'd219, 8'd248: ss_map = sst_504;   // fase 6b
 `endif
+`ifdef N8_RBF_116
+        8'd162:       ss_map = {96'd0, sst_162c};
+`endif
 `ifdef N8_RBF_254
         8'd254:       ss_map = sst_254;     // fase 4b
 `endif
@@ -1558,10 +1569,10 @@ module n8_top (
         endcase
     end
     wire [7:0] ss_dout;
-    wire       ss_drive, ss_vec, ss_espia00;
+    wire       ss_drive, ss_espia00;
     ss_motor ss (
         .clk(clk), .m2(m2), .cpu_a(cpu_a), .cpu_d(cpu_d), .romsel_n(cpu_romsel_n), .cpu_rw(cpu_rw),
-        .os_mode(os_mode), .mem_off(mem_off), .ss_cfg(ss_cfg), .map_exp(ss_map), .snd_we(ss_snd_we), .snd_i(ss_snd_i),
+        .os_mode(os_mode), .mem_off(mem_off), .parada(ss_parada), .ss_cfg(ss_cfg), .map_exp(ss_map), .snd_we(ss_snd_we), .snd_i(ss_snd_i),
         .ss_os(ss_os), .dout(ss_dout), .drive(ss_drive), .vec_now(ss_vec),
         .ss_vista(ss_vista), .ss_al_os(ss_al_os), .ss_chr_b(ss_chr_b), .ss_presta(ss_presta), .repon(ss_repon), .gancho(ss_gancho), .espia00(ss_espia00) );
 `else
@@ -1570,7 +1581,8 @@ module n8_top (
     assign ss_gancho = 1'b0;
     assign ss_vista = 1'b0, ss_al_os = 1'b0, ss_chr_b = 2'd0, ss_presta = 1'b0;
     wire [7:0] ss_dout = 8'd0;
-    wire       ss_drive = 1'b0, ss_vec = 1'b0, ss_espia00 = 1'b0;
+    wire       ss_drive = 1'b0, ss_espia00 = 1'b0;
+    assign ss_vec = 1'b0;
 `endif
     // lo que conduce la FPGA: el motor de los save states manda; en el modo SS, nada del mapper del juego, salvo la ventana
     // de las EEPROM del Bandai ($5400-$55FF: en el modo SS su módulo solo conduce ahí)
