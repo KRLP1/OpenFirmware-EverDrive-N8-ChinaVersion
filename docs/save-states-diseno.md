@@ -1569,15 +1569,16 @@ para el juego y el OS lo carga. Los save states tienen que convivir con esas par
 
 ### En el OS
 - **El número interno va por el RBF** (`ss_grandes`, desde `ss_mapas.GRANDES`): sus registros no son los del RBF pequeño.
-- **El residente trabaja con una copia del banco 8 en el 4**: las paradas usan el 8 para sus overlays. En el 117, la ranura se comprueba
-  en el banco 6 (con las demás, en el 4).
+- **El residente trabaja con una copia del banco 8 en el 4**: las paradas usan el 8 para sus overlays. Por eso, al cargar una ranura
+  grande (32 KiB de PRG-RAM), que se lee entera se comprueba en el banco 6, antes de cargar lo demás, y ya no en el 4.
 - **La vuelta de una parada de la salida repone PPUCTRL y PPUMASK** también en los RBF por trozos (111, 112 y 114), que en las demás
   paradas vuelven con 0. Sin eso, un estado de otro trozo dejaba el juego sin NMI.
 - Entrada `$86 i n` en las tablas de reposición: n registros seguidos.
 
 ### Sin save states (el juego se lanza igual)
 - El **268 grande** (COOLBOY): sus cabeceras no dicen bien la CHR-RAM, que puede pasar de los 8 KiB que guarda la ranura.
-- El **176 grande** con CHR-RAM de más de 8 KiB o sin declarar (el Super Mario 160-in-1).
+- El **176 grande** con CHR-RAM de más de 8 KiB o sin declarar (el Super Mario 160-in-1), o con CHR-ROM (lleva además CHR-RAM, en otra
+  página de la SRAM). Los demás guardan sus 32 KiB de PRG-RAM, en ranuras de 96 sectores, como el 176 pequeño.
 - El **45** con más de 512 KiB de CHR en el 114.RBF, y el **MMC5 grande** con 64 KiB de PRG-RAM.
 - **Límite.** Un MMC5 grande que use los bancos 4-7 de la PRG-RAM sin declararlo pisaría el residente.
 

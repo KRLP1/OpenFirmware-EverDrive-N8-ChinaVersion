@@ -107,7 +107,7 @@ CASOS = {
     '268': (111, 268, lambda: rom(268, 64, PHA + [0x4A, 0x4A] + PHA + [0x29, 7, 9, 0x40, 0x8D, 0, 0x60] + PLA + [0x29, 8, 0x0A, 9, 0x80, 0x8D, 1, 0x60,
                                   0xA9, 6, 0x8D, 0, 0x80] + PLA + [0x29, 3] + SHL2 + [0x8D, 1, 0x80], n2=[1, 0, 0x70, 7]), 64),
     '45': (114, 100, lambda: rom(45, 64, B45, 16), 64),
-    '176': (115, 102, lambda: rom(176, 64, PHA + [0xA9, 0x44, 0x8D, 0x10, 0x50] + PLA + [0x0A, 0x8D, 0x11, 0x50], n2=[0, 0, 0x70, 7]), 64),
+    '176': (115, 102, lambda: rom(176, 64, PHA + [0xA9, 0x44, 0x8D, 0x10, 0x50] + PLA + [0x0A, 0x8D, 0x11, 0x50], n2=[0, 0, 0x90, 7]), 64),
     '5': (117, 5, rom5, 32),
     '256': (118, 109, lambda: rom(256, 32, PHA + [0xA9, 4, 0x8D, 0x0B, 0x41] + PLA + SHL2 + [0x8D, 0x0A, 0x41], n2=[1, 0, 0, 0]), 32),
     '90': (119, 110, lambda: rom(90, 32, PHA + [0x4A] * 3 + [0x29, 6, 0x8D, 3, 0xD0, 0xA9, 4, 0x8D, 0, 0xD0] + PLA + [0x8D, 3, 0x80], 64), 32),
@@ -237,6 +237,9 @@ for mp, (rbf, interno, hacer, nb) in CASOS.items():
     m.ram[0x14] = b1
     asentar(m)
     fotogramas(m, 5)
+    if mp in ('5', '176'):                      # 32 KiB de PRG-RAM: los bancos 1-3 también van en el estado
+        extra = bytes((i * 7 ^ i >> 8) & 255 for i in range(0x6000))
+        m.prgram[0x2000:0x8000] = extra
     comprobar(pulsar(m, 0x14) and m.ram[0x13] == b1, f'{mp}: guardar en el banco {b1}')
     guardado = m.ram[0x12]
     comprobar(sram_ok(m, PRG, GFX), f'{mp}: guardar no estropea la SRAM')
@@ -262,7 +265,12 @@ for mp, (rbf, interno, hacer, nb) in CASOS.items():
     comprobar(m.m4k[0x1C3] == 0x5A and m.m4k[0x1D5] == 0x1F, f'{mp}: la copia de la APU es la del juego')
     fotogramas(m, 3)
     n0 = len(m.paradas)
+    if mp in ('5', '176'):
+        comprobar(bytes(m.prgram[0x2000:0x8000]) == extra, f'{mp}: las paradas no tocan la PRG-RAM')
+        m.prgram[0x2000:0x8000] = bytes(0x6000)
     comprobar(pulsar(m, 0x18), f'{mp}: cargar')
+    if mp in ('5', '176'):
+        comprobar(bytes(m.prgram[0x2000:0x8000]) == extra, f'{mp}: vuelven los 32 KiB de PRG-RAM')
     salida = [x for x in m.paradas[n0:] if x[1] == 0x5FF8]
     comprobar(bool(salida), f'{mp}: con el banco fuera de la SRAM, la parada es en la salida ({m.paradas[n0:]})')
     comprobar(not m.x_on and not m.pend, f'{mp}: y no queda nada pendiente')

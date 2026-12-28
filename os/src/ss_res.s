@@ -218,7 +218,7 @@ r_programas:                            ; (en el residente: pisa el overlay 5, d
         sta     REG_SEL
         rts
 
-; Z = 1: mapper con la RAM grande (MMC5, FDS, 176, 30, 28 y 96): ranuras de 96 sectores, con los bancos 1-3 de la PRG-RAM detrás. (Los
+; Z = 1: mapper con la RAM grande (MMC5, FDS, 176 (102: el de ROM grande), 30, 28 y 96): ranuras de 96 sectores, con los bancos 1-3 de la PRG-RAM detrás. (Los
 ; tres últimos no tienen PRG-RAM: por ahí pasan los otros 24 KiB de su CHR-RAM, chr_extra.)
 es_grande:
         jsr     es_chr32
@@ -226,6 +226,8 @@ es_grande:
         cmp     #5
         beq     :+
         cmp     #176
+        beq     :+
+        cmp     #102
         beq     :+
         cmp     #254
 :       rts
@@ -547,9 +549,8 @@ cargar:
         lda     r_reg+4
         bne     @archivo
         jsr     es_grande
-        bne     :+
-        jmp     @err
-:       jmp     @sin_archivo
+        beq     @err
+        jmp     @sin_archivo
 @archivo:       jsr     sd_iniciar
         bcs     @err
         lda     #B_B
@@ -561,7 +562,14 @@ cargar:
         lda     #B_B
         jsr     bloque_vale
         bcs     @vacia
-        ldx     #1
+        jsr     es_grande               ; los bancos 1-3: primero, todos al 6 (lo de la zona B va encima), para ver que se leen;
+        bne     :+                      ; al final, a su sitio
+        lda     #B_B + 1
+        jsr     leer_bancos
+        bcs     @err
+        lda     #B_B
+        sta     area
+:       ldx     #1
 @l:     stx     s_i
         jsr     sector_ptr
         jsr     sd_leer_sector
@@ -570,13 +578,8 @@ cargar:
         inx
         cpx     #SECTORES
         bne     @l
-        jsr     es_grande               ; los bancos 1-3: primero, todos al 4 (restaurar lo repone), para ver que se leen; luego, a su sitio
+        jsr     es_grande
         bne     @cargado
-        lda     r_banco8 + 1            ; (en una ROM grande, la 117, el 4 es el del residente (r_banco8 = 4) y va el 6: con 64 en
-        lsr                             ; r_reg+12 ese sitio de la zona B no se usa)
-        ora     #4
-        jsr     leer_bancos
-        bcs     @err
         lda     #0
         jsr     leer_bancos
         bcs     @err

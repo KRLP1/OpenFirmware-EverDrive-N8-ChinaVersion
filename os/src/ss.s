@@ -59,6 +59,8 @@
         .segment "EEPOVL"               ; (detrás de eeprom.s, que lleva la cabecera y la tabla de saltos)
         .export ss_preparar
         ss_grupo2                       ; ss_admitidos (los del overlay 4 y detrás los de aquí), los números internos y las tablas
+ss_4p:      .byte 78, 154, 137, 30, 77
+ss_4p_fin:
 ss_num:     .byte 0                     ; el mapper: l_mapper o, de 256 en adelante, su número interno
 
 ss_preparar:
@@ -93,17 +95,13 @@ ss_preparar:
         lda     l_cfg                   ; 4 pantallas: no (las nametables no están en la CIRAM)
         and     #$08
         beq     :+
-        lda     ss_num                  ; (en el 78 ese bit de la cabecera es el espejo de Holy Diver)
-        cmp     #78
+        lda     ss_num
+        ldx     #ss_4p_fin - ss_4p      ; (en el 78 ese bit es el espejo de Holy Diver; en el 154, la marca de «espejo del mapper» de
+@4p:    cmp     ss_4p - 1,x             ; Devil Man; en el 137, la de The Great Wall; en el 30 y el 77 las cuatro se guardan: ss_res.s, nt_extra)
         beq     :+
-        cmp     #154                    ; (y en el 154, la marca de «espejo del mapper» de Devil Man; en el 137, la de The Great Wall)
-        beq     :+
-        cmp     #137
-        beq     :+
-        cmp     #30                     ; (en el 30 y el 77 las cuatro se guardan: ss_res.s, nt_extra)
-        beq     :+
-        cmp     #77
-        bne     @no
+        dex
+        bne     @4p
+        rts
 :
                                         ; (con 512 KiB de CHR-ROM, lo más que carga lanzar.s, la fuente va en su CHR: ss_res.s, prestada)
         lda     ss_num
@@ -124,10 +122,12 @@ ss_preparar:
         rts
 :       cmp     #176                    ; el 176 (102 si es grande) y el 268 (62), con más de 8 KiB de CHR-RAM o sin declararla: no (el bloque guarda 8)
         beq     :+
-        cmp     #102
-        beq     :+
         cmp     #62
+        beq     :+
+        cmp     #102
         bne     @motor
+        lda     l_chr8                  ; (el 102 con CHR-ROM tiene además CHR-RAM, en otra página de la SRAM: no se guarda)
+        bne     @no
 :       lda     l_chr8
         bne     @motor
         lda     l_cram
@@ -469,23 +469,19 @@ archivo:
         dex
 @n:     stx     SS_REG+17
 @ok:    lda     SS_REG+9                ; con la RAM grande caben la mitad de las ranuras (con una sola, ninguna: sin archivo)
-        cmp     #5
+        ldx     #ss_ram32_fin - ss_ram32 ; (los de es_grande, ss_res.s)
+@32:    cmp     ss_ram32 - 1,x
         beq     :+
-        cmp     #30
-        beq     :+
-        cmp     #28
-        beq     :+
-        cmp     #96
-        beq     :+
-        cmp     #176
-        beq     :+
-        cmp     #254
-        bne     @si
+        dex
+        bne     @32
+        beq     @si
 :       lsr     SS_REG+17
         beq     @no
 @si:    lda     #1
         sta     SS_REG+4
 @no:    rts
+ss_ram32: .byte 5, 30, 28, 96, 176, 102, 254
+ss_ram32_fin:
 
 ; pt_corto y pt_nom con la extensión .sst en lugar de .srm (partida_nombre y corto_hash ponen «srm»).
 a_sst:  lda     #'S'
