@@ -134,6 +134,7 @@ n_vlo:  adc     #0                      ; la velocidad (la pone el reproductor)
 n_vhi:  adc     #0
         jmp     n_otra
 n_esp:  jsr     n_leer                  ; el mando, aquí y no en el vblank (`vivo` usa n_bot): con la doble lectura y la
+        ora     n_bot                   ; (lo pulsado en un fotograma sin `vivo` espera al siguiente: si no, B se perdía)
         sta     n_bot                   ; DMA del DMC, `vivo` no cabía en el vblank y escribía en la PPU dibujando
         lda     n_pausa                 ; en pausa no hay PLAY detrás: el vblank en curso también vale (con el hit
         bne     @pau                    ; del sprite 0 ya leído al salir de @s1, `vivo` no volvía a correr nunca:
@@ -289,9 +290,18 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
 @cumple: bne    vivo
         lda     #$01
         bne     @boton
+@dur:   lda     n_m                     ; (NSFe) la duración de la pista
+        eor     n_dm
+        bne     @cumple
+        lda     n_s
+        eor     n_ds
+        clc
+        bcc     @cumple
 @mando: lda     n_bot                   ; (leído por el núcleo antes del vblank)
         beq     @reloj
         tay
+        ldx     #0                      ; atendido
+        stx     n_bot
         and     #$40                    ; B: pausa
         beq     @no_b
         lda     n_pausa
@@ -303,13 +313,6 @@ vivo:   lda     n_cuadros               ; el reloj: los fotogramas tocados desde
         bcc     :+
         lda     #0
 :       sta     $4015
-@dur:   lda     n_m                     ; (NSFe) la duración de la pista
-        eor     n_dm
-        bne     @cumple
-        lda     n_s
-        eor     n_ds
-        clc
-        bcc     @cumple
 @no_b:  tya
         and     #$08                    ; arriba / abajo: el avance automático (0 = no, hasta 9 minutos)
         beq     @ab
