@@ -26,6 +26,8 @@ class Parada(Maquina):
         self.mapa_j = None                      # los registros del mapper durante una parada
         self.ncfg = self.info_p = 0
         self.paradas = []                       # (página pedida, por dónde seguía el juego)
+        self.c_rm = None                        # lanzador en la RAM: (dirección de vuelta, página que falta)
+        self.ult_w = self.ult_b = False         # el acceso anterior: escritura que no es de la pila; de un banco
         self.basura = []                        # lecturas de la ROM en una ventana sin su página
         super().__init__(*k, **kw)
         nmi = self.cpu.nmi
@@ -113,7 +115,7 @@ class Parada(Maquina):
     def al_os_parada(self, pagina, pc):
         self.paradas.append((pagina, pc))
         self.pedido, self.pc_ret, self.pend, self.vs = pagina, pc, 1, 0
-        self.info_p = self.info
+        self.info_p, self.c_rm = self.info, None
         self.mapa_j = self.mapa
         if self.rbf() == 112:
             self.mapa_j.reiniciar()                                  # (el 228 pierde sus registros: el OS repite la escritura)
@@ -128,7 +130,10 @@ class Parada(Maquina):
     def rd(self, a):
         if (r := self.ram_mmc5(a)) is not None:
             return self.prgram[r]
+        ult_w, ult_b, self.ult_w, self.ult_b = self.ult_w, self.ult_b, False, False
         if self.en_juego() and not self.ss_os:
+            if ult_b and a < 0x2000 and self.c_rm is None and self.ss_est == 0 and self.falta() is not None:
+                self.c_rm = a, self.falta()                          # c_rm_ini: el opcode siguiente está en la RAM; no para aún
             if self.x_on and 0x5FF8 <= a <= 0x5FFA:
                 return (0x6C, self.v_b, 0xFF)[a - 0x5FF8]
             if a >= 0x8000 and self.bios_off():
@@ -166,6 +171,12 @@ class Parada(Maquina):
                             return 0x80
                         else:
                             self.x_on = False
+                elif self.ss_est == 0 and self.c_rm:
+                    if ult_w or self.fisica(a) is None and a == self.cpu.pc:      # un opcode de la ROM: para y vuelve a la RAM
+                        (self.pc_ret, self.pedido), self.vs = self.c_rm, 1
+                        return 0x6C
+                    if self.fisica(a) is None:
+                        return 0x6C                                  # un dato: basura hasta que el lanzador se repita
                 elif self.ss_est == 0 and self.falta(a) is not None and not (self.mapa.cache == 5 and a >= 0xFFFA):   # (c_op: solo en un opcode)
                     self.pedido, self.pc_ret, self.vs = self.falta(a), a, 1
                     return 0x6C
@@ -194,7 +205,10 @@ class Parada(Maquina):
         if (r := self.ram_mmc5(a)) is not None:
             self.prgram[r] = v
             return
-        if self.mapper != 0xFF and 0x2000 <= a < 0x4000 and a & 7 < 2:
+        self.ult_w = not 0x100 <= a < 0x200
+        # (c_ram: solo los de páginas de 16 KiB; c_ram5: en el 115 y el 116, también $5000-$5FFF)
+        self.ult_b = self.en_juego() and not self.ss_os and self.mapa.cache == 16 and (a >= 0x8000 or a >> 12 == 5 and self.rbf() != 113)
+        if self.mapper != 0xFF and self.c_rm is None and 0x2000 <= a < 0x4000 and a & 7 < 2:
             if a & 7:
                 self.mask_j = v
             else:
@@ -228,7 +242,8 @@ class Parada(Maquina):
     def borrar_parada(self):
         self.pend = self.vs = self.refs = self.info_p = 0
         self.x_on = self.x_st = False
-        self.mapa_j = None
+        self.mapa_j = self.c_rm = None
+        self.ult_w = self.ult_b = False
 
     def reset_consola(self):
         self.borrar_parada()

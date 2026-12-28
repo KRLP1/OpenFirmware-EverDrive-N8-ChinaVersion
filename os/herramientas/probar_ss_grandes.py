@@ -64,7 +64,7 @@ def rom(mapper, n, banco, chr8=0, primero=2, n2=None):
         b[0x7FFA:] = bytes([nmi & 255, nmi >> 8, 0, 0xC0, 0, 0xC0])
         prg += b
     gfx = b''.join(bytes([k, k ^ 0xFF, 0x5A, k * 7 & 255]) * 2048 for k in range(chr8))
-    return (bytes([0x4E, 0x45, 0x53, 0x1A, n * 2 & 255, chr8, (mapper & 15) << 4 | 2, mapper & 0xF0 | (8 if n2 else 0)])
+    return (bytes([0x4E, 0x45, 0x53, 0x1A, n * 2 & 255, chr8 & 255, (mapper & 15) << 4 | 2, mapper & 0xF0 | (8 if n2 else 0)])
             + bytes(n2 or bytes(4)) + bytes(4) + prg + gfx)
 
 
@@ -111,6 +111,8 @@ CASOS = {
     '5': (117, 5, rom5, 32),
     '256': (118, 109, lambda: rom(256, 32, PHA + [0xA9, 4, 0x8D, 0x0B, 0x41] + PLA + SHL2 + [0x8D, 0x0A, 0x41], n2=[1, 0, 0, 0]), 32),
     '90': (119, 110, lambda: rom(90, 32, PHA + [0x4A] * 3 + [0x29, 6, 0x8D, 3, 0xD0, 0xA9, 4, 0x8D, 0, 0xD0] + PLA + [0x8D, 3, 0x80], 64), 32),
+    '90n': (119, 110, lambda: rom(90, 32, PHA + [0x4A] * 3 + [0x29, 6, 0x8D, 3, 0xD0, 0xA9, 4, 0x8D, 0, 0xD0] + PLA + [0x8D, 3, 0x80], 256,
+                                  n2=[0, 0x10, 0, 0]), 32),            # NES 2.0 con 2 MiB de CHR (el 45-in-1 JY-120A)
     '121': (121, 120, lambda: rom(45, 32, B45, 128), 32),
 }
 NMI = 3000
@@ -214,7 +216,7 @@ for mp, (rbf, interno, hacer, nb) in CASOS.items():
         print(f'(el {mp} está en espera: compilar y correr con N8_SS_TODOS=1)')
         continue
     ROM = hacer()
-    PRG = ROM[16:16 + len(ROM) - 16 - ROM[5] * 8192]
+    PRG = ROM[16:16 + len(ROM) - 16 - (ROM[5] | (ROM[9] >> 4 << 8 if ROM[7] & 12 == 8 else 0)) * 8192]
     GFX = ROM[16 + len(PRG):]
     m = arrancar(imagen({'GRANDE.NES': ROM}, [rbf]))
     comprobar(lanzar(m) and m.rbf() == rbf, f'{mp}: se lanza con el {rbf}.RBF')

@@ -631,7 +631,7 @@ lc_cab0:
         sta     l_mapper
         ; Byte 7 (nibble alto del mapper), según el formato de la cabecera (regla de nesdev.org):
         ;   bits 3-2 = 10: NES 2.0. Vale siempre, aunque los bytes 12-15 tengan datos (región, mando...). Los
-        ;     bits de tamaño (byte 9) tienen que ser 0 (no hay sitio para más). El byte 8 (mapper 11-8 y submapper)
+        ;     bits de tamaño (byte 9) tienen que ser 0, salvo la PRG de las ROM grandes y 2 MiB justos de CHR. El byte 8 (mapper 11-8 y submapper)
         ;     se guarda entero en l_n20: sin RBF para ese mapper, lanzar() da L_SINMAPPER.
         ;   bits 3-2 = 00 y bytes 12-15 a cero: iNES. Vale.
         ;   lo demás: cabecera antigua con basura en 7-15 («DiskDude!»): solo el nibble bajo.
@@ -642,9 +642,14 @@ lc_cab0:
         lda     sector+9            ; tamaños de más de 8 bits: solo la PRG (hasta 4095 bancos), y solo para el multijuego
         beq     @n20
         cmp     #$10
-        bcs     @tam2
-        sta     l_prg_hi
-        inc     l_grande
+        bcc     @phi
+        bne     @tam2
+        ldx     l_chr8                  ; $10 con CHR «0»: 256 bancos, 2 MiB de CHR (en iNES es 255: mj_validar)
+        bne     @tam2
+        dec     l_chr8
+        bne     @phi2                   ; (siempre)
+@phi:   sta     l_prg_hi
+@phi2:  inc     l_grande
 @n20:   lda     sector+8
         sta     l_n20
         and     #$0F                    ; un multijuego de los mappers 256 en adelante (COOLBOY 268: hasta 256 KiB de CHR-RAM
