@@ -22,6 +22,9 @@ module mapper_sv53 (
     output wire        chr_wr,
     output wire        ciram_en,
     output wire        ciram_a10,
+    // save states («ROM grandes», docs/save-states-diseno.md): con `repon`, $5000-$500F reponen los bytes de sst tal cual
+    input  wire        repon,
+    output wire [127:0] sst,
     input  wire        congelar,
     input  wire [7:0]  c_wa, c_wd,
     input  wire        c_wtog,
@@ -29,10 +32,13 @@ module mapper_sv53 (
     output wire [7:0]  c_req,
     output wire [7:0]  c_ref           // $5FE8-$5FEA (en vivo): falta, juego, 0
 );
+    wire rp = repon && romsel_n && !cpu_rw && (cpu_a[14:12] == 3'b101);      // save states: reponer
     reg [5:0] r0 = 6'd0;
     reg [2:0] r1 = 3'd0;
+    assign sst = {117'd0, r1, 2'd0, r0};
     always @(negedge m2)
         if (rst) begin r0 <= 6'd0; r1 <= 3'd0; end
+        else if (rp) begin if (cpu_a[3:0] == 4'd0) r0 <= cpu_d[5:0]; else if (cpu_a[3:0] == 4'd1) r1 <= cpu_d[2:0]; end
         else if (!cpu_rw && !congelar) begin
             if (!romsel_n) r1 <= cpu_d[2:0];
             else if (cpu_a[14:13] == 2'b11 && !r0[4]) r0 <= cpu_d[5:0];

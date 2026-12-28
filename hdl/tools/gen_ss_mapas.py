@@ -389,7 +389,7 @@ def main():
     out = ['// Generado por hdl/tools/gen_ss_mapas.py desde tools/bios/ss_mapas.py: no editar.']
     bloque = 0
     for m in sorted(ss_mapas.ADMITIDOS):
-        if m == 0:
+        if m == 0 or m in ss_mapas.SOLO_GRANDES:         # (los de las ROM grandes: sim/tb_ss_grandes.v)
             continue
         assert m in DIRS, 'faltan direcciones del mapper %d' % m
         configs = CONFIG.get(m, [(0x01, 0x00, 0)])

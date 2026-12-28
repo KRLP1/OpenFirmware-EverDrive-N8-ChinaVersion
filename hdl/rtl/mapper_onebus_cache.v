@@ -35,6 +35,9 @@ module mapper_onebus_cache (
     output wire        ciram_en,
     output wire        ciram_a10,
     output wire        irq,
+    // save states («ROM grandes», docs/save-states-diseno.md): con `repon`, $5000-$500F reponen los bytes de sst tal cual
+    input  wire        repon,
+    output wire [127:0] sst,
     input  wire        congelar,       // modo OS: los registros no cambian
     input  wire        c_lado,         // la tabla que escribe el OS: 0 PRG, 1 CHR
     input  wire [7:0]  c_wa, c_wd,
@@ -64,6 +67,8 @@ module mapper_onebus_cache (
         r2012 = 0; r2013 = 0; r2014 = 0; r2015 = 0; r2016 = 0; r2017 = 0; r201a = 0; r2018 = 0;
         espejo = 0; irq_latch = 0; irq_en = 0; reload_tgl = 0; ack_tgl = 0;
     end
+    wire rp = repon && romsel_n && !cpu_rw && (cpu_a[14:12] == 3'b101);      // save states: reponer
+    assign sst = {irq_latch, r201a, irq_en, espejo, 3'd0, r2018, r2017, r2016, r2015, r2014, r2013, r2012, r410b, r410a, r4109, r4108, r4107, r4105, r4100};
     wire wr   = !cpu_rw && !congelar;
     wire w41  = wr && romsel_n && (cpu_a[14:4] == 11'h410);          // $4100-$410F
     wire w20  = wr && romsel_n && (cpu_a[14:4] == 11'h201);          // $2010-$201F
@@ -72,6 +77,24 @@ module mapper_onebus_cache (
 
     always @(negedge m2) begin
         if (rst) cero;
+        else if (rp) case (cpu_a[3:0])
+            4'd0: r4100 <= cpu_d;
+            4'd1: r4105 <= cpu_d;
+            4'd2: r4107 <= cpu_d;
+            4'd3: r4108 <= cpu_d;
+            4'd4: r4109 <= cpu_d;
+            4'd5: r410a <= cpu_d;
+            4'd6: r410b <= cpu_d;
+            4'd7: r2012 <= cpu_d;
+            4'd8: r2013 <= cpu_d;
+            4'd9: r2014 <= cpu_d;
+            4'd10: r2015 <= cpu_d;
+            4'd11: r2016 <= cpu_d;
+            4'd12: r2017 <= cpu_d;
+            4'd13: {irq_en, espejo, r2018} <= {cpu_d[7:6], cpu_d[2:0]};
+            4'd14: r201a <= cpu_d;
+            default: begin irq_latch <= cpu_d; reload_tgl <= ~reload_tgl; ack_tgl <= ~ack_tgl; end
+        endcase
         else begin
             if (w41) case (cpu_a[3:0])
                 4'h0: r4100 <= d;
@@ -247,7 +270,7 @@ module mapper_onebus_cache (
         if (rst) begin cnt <= 0; reload <= 0; pend <= 0; end
         else begin
             if (rel_s[2] != rel_s[1]) begin cnt <= 0; reload <= 1'b1; end
-            else if (a12_clk) begin
+            else if (a12_clk && !congelar) begin
                 cnt    <= sig;
                 reload <= 1'b0;
                 if (sig == 8'd0 && en_s[1]) pend <= 1'b1;

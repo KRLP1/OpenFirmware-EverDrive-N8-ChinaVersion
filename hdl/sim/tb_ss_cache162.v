@@ -59,7 +59,7 @@ module tb_ss_cache162;
         cpu_write(16'h43F6, 8'h00);
 
         // cargar un estado del banco 16 ($5200 = 1): paginas 32 y 33, que no estan
-        cpu_write(16'h5000, 8'h00); cpu_write(16'h5100, 8'h22); cpu_write(16'h5200, 8'h01); cpu_write(16'h5300, 8'h07);
+        cpu_write(16'h5000, 8'h00); cpu_write(16'h5001, 8'h22); cpu_write(16'h5002, 8'h01); cpu_write(16'h5003, 8'h07);
         estado(8'h00, 8'h22, 8'h01, 8'h07, "repuesto");
         check(dut.os_mode == 0, "reponer no para");
         repeat (6) cpu_read(16'h43F0);

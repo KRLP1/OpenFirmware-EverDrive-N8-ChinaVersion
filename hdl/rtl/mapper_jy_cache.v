@@ -31,6 +31,12 @@ module mapper_jy_cache (
     output wire        irq,
     output reg  [7:0]  cpu_dout,
     output reg  [7:0]  cpu_doe,
+    // save states («ROM grandes», docs/save-states-diseno.md): con `repon`, $5000-$500F reponen los bytes de sst tal cual,
+    // y $5010-$5017, los bancos de CHR bajos (de la copia del espía: snd_we, snd_i)
+    input  wire        repon,
+    output wire [127:0] sst,
+    output wire        snd_we,
+    output wire [7:0]  snd_i,
     input  wire        congelar,       // modo OS: nada cambia
     input  wire        c_lado,         // la tabla que escribe el OS: 0 PRG, 1 CHR
     input  wire [7:0]  c_wa, c_wd,
@@ -61,9 +67,21 @@ module mapper_jy_cache (
         ch0 = 0; ch1 = 0; ch2 = 0; ch3 = 0; ch4 = 0; ch5 = 0; ch6 = 0; ch7 = 0;
         mode = 0; outer = 0; mul0 = 0; mul1 = 0; scratch = 0; mirror = 0;
     end
+    wire rp = repon && romsel_n && !cpu_rw && (cpu_a[14:12] == 3'b101);      // save states: reponer
     wire wr = !cpu_rw && !congelar;
+    assign snd_we = wr && !romsel_n && (cpu_a[14:12] == 3'd1);
+    assign snd_i  = {5'b01000, cpu_a[2:0]};
     always @(negedge m2) begin
         if (rst) cero;
+        else if (rp) case (cpu_a[4:0])
+            5'd0: pb0 <= cpu_d[6:0]; 5'd1: pb1 <= cpu_d[6:0]; 5'd2: pb2 <= cpu_d[6:0]; 5'd3: pb3 <= cpu_d[6:0];
+            5'd4: {ch7, ch6, ch5, ch4, ch3, ch2, ch1, ch0} <= cpu_d;
+            5'd5: mode <= cpu_d; 5'd6: outer <= cpu_d; 5'd7: mul0 <= cpu_d; 5'd8: mul1 <= cpu_d; 5'd9: scratch <= cpu_d;
+            5'd10: mirror <= cpu_d[1:0];                                 // (el bit 7, la IRQ activa: abajo, con 11-14)
+            5'd16: cl0 <= cpu_d; 5'd17: cl1 <= cpu_d; 5'd18: cl2 <= cpu_d; 5'd19: cl3 <= cpu_d;
+            5'd20: cl4 <= cpu_d; 5'd21: cl5 <= cpu_d; 5'd22: cl6 <= cpu_d; 5'd23: cl7 <= cpu_d;
+            default: ;
+        endcase
         else if (wr && !romsel_n) case (cpu_a[14:12])
             3'd0: case (cpu_a[1:0])
                 2'd0: pb0 <= cpu_d[6:0];
@@ -229,8 +247,8 @@ module mapper_jy_cache (
     // ---------------------------------------------------------------- la IRQ (como mapper_jy.v; parada en el modo OS)
     reg [14:0] wa_q;
     reg [7:0]  wd_q;
-    reg        ws_q, wr_q;
-    always @(negedge m2) begin wa_q <= cpu_a; wd_q <= cpu_d; ws_q <= romsel_n; wr_q <= !cpu_rw && !congelar; end
+    reg        ws_q, wr_q, rp_q;
+    always @(negedge m2) begin rp_q <= rp; wa_q <= cpu_a; wd_q <= cpu_d; ws_q <= romsel_n; wr_q <= !cpu_rw && !congelar; end
     reg [1:0] ms = 0, rs = 2'b11, as = 0;
     reg [7:0] imode = 0, pre = 0, count = 0, ixor = 0;
     reg       en = 0, pend = 0;
@@ -253,7 +271,15 @@ module mapper_jy_cache (
                     if (en && count == (sube ? 8'hFF : 8'h00)) pend <= 1'b1;
                 end
             end
-            if (fall_m && wr_q && !ws_q && wa_q[14:12] == 3'd4) case (wa_q[2:0])
+            if (fall_m && rp_q) case (wa_q[4:0])
+                5'd10: begin en <= wd_q[7]; pend <= 1'b0; end
+                5'd11: imode <= wd_q;
+                5'd12: pre <= wd_q;
+                5'd13: count <= wd_q;
+                5'd14: ixor <= wd_q;
+                default: ;
+            endcase
+            else if (fall_m && wr_q && !ws_q && wa_q[14:12] == 3'd4) case (wa_q[2:0])
                 3'd0: begin en <= wd_q[0]; if (!wd_q[0]) begin pend <= 0; pre <= 0; end end
                 3'd1: imode <= wd_q;
                 3'd2: begin en <= 0; pend <= 0; pre <= 0; end
@@ -266,4 +292,6 @@ module mapper_jy_cache (
         end
     end
     assign irq = pend;
+    assign sst = {8'd0, ixor, count, pre, imode, en, 5'd0, mirror, scratch, mul1, mul0, outer, mode,
+                  ch7, ch6, ch5, ch4, ch3, ch2, ch1, ch0, 1'b0, pb3, 1'b0, pb2, 1'b0, pb1, 1'b0, pb0};
 endmodule

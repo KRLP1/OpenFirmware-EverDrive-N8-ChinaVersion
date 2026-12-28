@@ -29,6 +29,9 @@ module mapper_varios_cache (
     output wire        ciram_en,
     output wire        ciram_a10,
     output wire        irq,
+    // save states («ROM grandes», docs/save-states-diseno.md): con `repon`, $5000-$500F reponen los bytes de sst tal cual
+    input  wire        repon,
+    output wire [127:0] sst,
     input  wire        congelar,
     input  wire        c_lado,
     input  wire [7:0]  c_wa, c_wd,
@@ -57,6 +60,8 @@ module mapper_varios_cache (
         e0 = 0; e1 = 0; e2 = 0; e3 = 0; k = 0; sel = 0; ip = 0; ic = 0; espejo = 0;
         r0 = 0; r1 = 2; r2 = 4; r3 = 5; r4 = 6; r5 = 7; r6 = 0; r7 = 1; irq_latch = 0; irq_en = 0; reload_tgl = 0; ack_tgl = 0;
     end
+    wire rp = repon && romsel_n && !cpu_rw && (cpu_a[14:12] == 3'b101);      // save states: reponer
+    assign sst = {8'd0, irq_latch, 6'd0, k, irq_en, espejo, ic, ip, 1'b0, sel, r7, r6, r5, r4, r3, r2, r1, r0, e3, e2, e1, e0};
     wire wr  = !cpu_rw && !congelar;
     wire w6  = wr && romsel_n && (cpu_a[14:13] == 2'b11);
     wire w5  = wr && romsel_n && (cpu_a[14:12] == 3'b101);
@@ -87,6 +92,16 @@ module mapper_varios_cache (
         if (rst) begin
             e0 <= 0; e1 <= 0; e2 <= 0; e3 <= 0; k <= 0; sel <= 0; ip <= 0; ic <= 0; espejo <= 0;
             r0 <= 0; r1 <= 2; r2 <= 4; r3 <= 5; r4 <= 6; r5 <= 7; r6 <= 0; r7 <= 1; irq_latch <= 0; irq_en <= 0;
+        end else if (rp) begin
+            case (cpu_a[3:0])
+                4'd0: e0 <= cpu_d; 4'd1: e1 <= cpu_d; 4'd2: e2 <= cpu_d; 4'd3: e3 <= cpu_d;
+                4'd4: r0 <= cpu_d; 4'd5: r1 <= cpu_d; 4'd6: r2 <= cpu_d; 4'd7: r3 <= cpu_d;
+                4'd8: r4 <= cpu_d; 4'd9: r5 <= cpu_d; 4'd10: r6 <= cpu_d; 4'd11: r7 <= cpu_d;
+                4'd12: {irq_en, espejo, ic, ip, sel} <= {cpu_d[7:4], cpu_d[2:0]};
+                4'd13: k <= cpu_d[1:0];
+                4'd14: begin irq_latch <= cpu_d; reload_tgl <= ~reload_tgl; ack_tgl <= ~ack_tgl; end
+                default: ;
+            endcase
         end else begin
             if (w6 && B45 && !e3[6]) begin
                 case (k) 2'd0: e0 <= cpu_d; 2'd1: e1 <= cpu_d; 2'd2: e2 <= cpu_d ^ 8'h0F; default: e3 <= cpu_d; endcase   // (al encender, 15)
@@ -269,7 +284,7 @@ module mapper_varios_cache (
         if (rst) begin cnt <= 0; reload <= 0; pend <= 0; end
         else begin
             if (rel_s[2] != rel_s[1]) begin cnt <= 0; reload <= 1'b1; end
-            else if (a12_clk) begin
+            else if (a12_clk && !congelar) begin
                 cnt    <= sig;
                 reload <= 1'b0;
                 if (sig == 8'd0 && en_s[1]) pend <= 1'b1;

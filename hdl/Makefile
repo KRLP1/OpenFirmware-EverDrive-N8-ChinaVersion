@@ -93,6 +93,24 @@ $(OUT)/tb_varios.vvp: sim/tb_varios.v sim/tb_bus.vh $(RTL)
 	@mkdir -p $(OUT)
 	iverilog -g2005 -Wall -DN8_RBF_121 -I sim -o $@ $< $(RTL)
 
+# Save states en los RBF con paradas: el mismo banco para cada mapper. SSG_<nombre> = RBF, mapper, submapper, bits que exporta y macros.
+SSG_63  := 113 63 0 7FFF
+SSG_53  := 113 256 0 073F
+SSG_162 := 116 162 0 FFFFFFFF
+SSG_228 := 112 228 0 3FEF03 -DLATCH
+SSG_268 := 111 268 0 FFFFFFFF0001FFFFFFFFFFFFFFFFFFFF
+SSG_45  := 114 45 0 00FF03F7FFFFFFFFFFFFFFFFFFFFFFFF
+SSG_176 := 115 176 0 000000000F00000000F8FEFFFFFFFF -DFK23C
+SSG_256 := 118 256 0 FFFFC7FFFFFFFFFFFFFFFFFFFFFFFFFF
+SSG_90  := 119 256 0 00FFFFFFFF83FFFFFFFFFFFF7F7F7F7F
+SSG_121 := 121 256 2 00FF03F7FFFFFFFFFFFFFFFFFFFFFFFF
+SSG     := 63 53 162 228 268 45 176 256 90 121
+TBS     += $(addprefix tb_ssg_,$(SSG))
+$(OUT)/tb_ssg_%.vvp: sim/tb_ss_grandes.v sim/tb_bus.vh $(RTL)
+	@mkdir -p $(OUT)
+	iverilog -g2005 -Wall -DN8_RBF_$(word 1,$(SSG_$*)) "-DMAPPER=12'd$(word 2,$(SSG_$*))" "-DSUB=4'd$(word 3,$(SSG_$*))" \
+	    "-DMASCARA=128'h$(word 4,$(SSG_$*))" $(word 5,$(SSG_$*)) -I sim -o $@ $< $(RTL)
+
 # El 122.RBF (Jim Power: el 268 de 2 MiB entre la SRAM PRG y la PRG-RAM).
 $(OUT)/tb_jimpower.vvp: sim/tb_jimpower.v sim/tb_bus.vh $(RTL)
 	@mkdir -p $(OUT)

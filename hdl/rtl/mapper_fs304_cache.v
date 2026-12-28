@@ -37,7 +37,9 @@ module mapper_fs304_cache (
     output wire        ciram_en,
     output wire        ciram_a10,
     output wire        irq,
-    output wire [31:0] sst,            // save states: r0-r3 (se reponen con escrituras normales)
+    // save states («ROM grandes», docs/save-states-diseno.md): con `repon`, $5000-$500F reponen los bytes de sst tal cual
+    input  wire        repon,
+    output wire [127:0] sst,
     // caché de bancos
     input  wire        congelar,
     input  wire [7:0]  c_wa, c_wd,
@@ -49,9 +51,14 @@ module mapper_fs304_cache (
     output wire [7:0]  c_ref
 );
     reg [7:0] r0 = 8'd0, r1 = 8'd0, r2 = 8'd0, r3 = 8'd0;
+    wire rp = repon && romsel_n && !cpu_rw && (cpu_a[14:12] == 3'b101);      // save states: reponer
     wire in5 = romsel_n && cpu_a[14:12] == 3'b101;                    // $5000-$5FFF
     always @(negedge m2) begin
         if (rst) begin r0 <= 8'd0; r1 <= 8'd0; r2 <= 8'd0; r3 <= 8'd0; end
+        else if (rp) case (cpu_a[3:0])
+            4'd0: r0 <= cpu_d; 4'd1: r1 <= cpu_d; 4'd2: r2 <= cpu_d; 4'd3: r3 <= cpu_d;
+            default: ;
+        endcase
         else if (in5 && !cpu_rw && !congelar) case (cpu_a[9:8])
             2'd0: r0 <= cpu_d;
             2'd1: r1 <= cpu_d;
@@ -60,7 +67,7 @@ module mapper_fs304_cache (
         endcase
     end
 
-    assign     sst = {r3, r2, r1, r0};
+    assign     sst = {96'd0, r3, r2, r1, r0};
 
     wire       a16 = r3[2] ? r0[1] : 1'b1;
     wire       a15 = r3[0] ? (r3[2] ? r0[0] : 1'b1) : r1[1];

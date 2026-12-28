@@ -42,6 +42,11 @@ module mapper_fk23c_cache (
     output wire        ciram_a10,
     output wire        irq,
     output wire        chr_raw,
+    // save states: como en mapper_fk23c.v, más el byte 10 (prgmsb), que repone $5006
+    input  wire        repon,
+    output wire [127:0] sst,
+    output wire        snd_we,
+    output wire [7:0]  snd_i,
     // caché de bancos
     input  wire        congelar,       // modo OS: los registros no cambian
     input  wire [7:0]  c_wa, c_wd,     // escritura de la tabla (modo OS)
@@ -100,7 +105,21 @@ module mapper_fk23c_cache (
 
     always @(negedge m2) begin
         if (rst) defaults;
-        else begin
+        else if (repon && romsel_n) begin
+            if (wr && in5) casez (cpu_a[4:0])
+                5'h00: {cnrom, extmode, mmc3chr, selchrram, outerchr, prgmode} <= d;
+                5'h01: prgbase[7:0] <= d;
+                5'h02: chrbase <= d;
+                5'h03: {prgbase[9:8], cnromreg, mirr, wrambank} <= d;
+                5'h04: {invchr, invprg, curreg, irq_en} <= d[7:1];
+                5'h05: begin {wramen, fkregs, wramcfg, allowss, raminchr} <= d[7:3]; wramwp <= d[6]; end
+                5'h06: prgmsb <= d[3:0];
+                5'h10: r0 <= d; 5'h11: r1 <= d; 5'h12: r2 <= d; 5'h13: r3 <= d; 5'h14: r4 <= d;  5'h15: r5 <= d;
+                5'h16: r6 <= d; 5'h17: r7 <= d; 5'h18: r8 <= d; 5'h19: r9 <= d; 5'h1A: r10 <= d; 5'h1B: r11 <= d;
+                5'h1E: begin irq_latch <= d; reload_tgl <= ~reload_tgl; ack_tgl <= ~ack_tgl; end
+                default: ;
+            endcase
+        end else begin
             if (cfgw && c_msb) prgmsb <= d[3:0];
             if (cfgw && !c_msb && !c_nop) case (cpu_a[1:0])
                 2'd0: begin
@@ -284,7 +303,7 @@ module mapper_fk23c_cache (
                 if (delay == 2'd1) pending <= 1'b1;
             end
             if (rel_s[2] != rel_s[1]) begin counter <= 0; reload <= 1'b1; end
-            else if (a12_clk) begin
+            else if (a12_clk && !congelar) begin
                 counter <= next;
                 reload  <= 1'b0;
                 if (next == 8'd0 && en_s[1]) delay <= 2'd2;
@@ -293,4 +312,10 @@ module mapper_fk23c_cache (
         end
     end
     assign irq = pending;
+
+    assign sst = {40'd0, 4'd0, prgmsb, ps3[7:0], ps2[7:0], ps1[7:0], ps0[7:0], wramen, fkregs, wramcfg, allowss, raminchr, 3'd0,
+                  invchr, invprg, curreg, irq_en, 1'b0, prgbase[9:8], cnromreg, mirr, wrambank, chrbase, prgbase[7:0],
+                  cnrom, extmode, mmc3chr, selchrram, outerchr, prgmode};
+    assign snd_we = romw && ({cpu_a[14:13], cpu_a[0]} == 3'b100 || ({cpu_a[14:13], cpu_a[0]} == 3'b001 && wreg < 4'd12));
+    assign snd_i  = cpu_a[14] ? 8'h4E : {4'h4, wreg};
 endmodule

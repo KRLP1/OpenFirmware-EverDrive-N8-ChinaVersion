@@ -38,6 +38,9 @@ module mapper_bmc63 (
     output wire        ciram_en,
     output wire        ciram_a10,
     output wire        irq,
+    // save states («ROM grandes», docs/save-states-diseno.md): con `repon`, $5000-$500F reponen los bytes de sst tal cual
+    input  wire        repon,
+    output wire [127:0] sst,
     // caché de bancos
     input  wire        congelar,       // modo OS: el latch no cambia
     input  wire [7:0]  c_wa, c_wd,     // escritura de la tabla (modo OS)
@@ -48,10 +51,13 @@ module mapper_bmc63 (
     output wire [7:0]  c_req,          // esa página (de 16 KiB)
     output wire [7:0]  c_ref           // bits de uso: byte cpu_a[1:0] (huecos 0-31)
 );
+    wire rp = repon && romsel_n && !cpu_rw && (cpu_a[14:12] == 3'b101);      // save states: reponer
     reg [14:0] la;
+    assign sst = {113'd0, la};
     initial la = 15'd0;
     always @(negedge m2) begin
         if (rst) la <= 15'd0;
+        else if (rp) begin if (cpu_a[3:0] == 4'd0) la[7:0] <= cpu_d; else if (cpu_a[3:0] == 4'd1) la[14:8] <= cpu_d[6:0]; end
         else if (!romsel_n && !cpu_rw && !congelar) la <= cpu_a;
     end
 

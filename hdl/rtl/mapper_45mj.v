@@ -40,6 +40,9 @@ module mapper_45mj (
     output wire        ciram_en,
     output wire        ciram_a10,
     output wire        irq,
+    // save states («ROM grandes», docs/save-states-diseno.md): con `repon`, $5000-$500F reponen los bytes de sst tal cual
+    input  wire        repon,
+    output wire [127:0] sst,
     input  wire        congelar,    // modo OS (ni escrituras ni IRQ)
     output wire [5:0]  prg_hi,      // trozo de 512 KiB de la lectura
     output wire [5:0]  prg_hi8000   // trozo de $8000
@@ -60,6 +63,8 @@ module mapper_45mj (
         x0 = 0; x1 = 0; x2 = 8'h0F; x3 = 0; xi = 0;
     end
 
+    wire rp = repon && romsel_n && !cpu_rw && (cpu_a[14:12] == 3'b101);      // save states: reponer
+    assign sst = {8'd0, irq_latch, 6'd0, xi, irq_en, mir_h, chr_inv, prg_mode, 1'b0, sel, r7, r6, r5, r4, r3, r2, r1, r0, x3, x2, x1, x0};
     wire rom_wr  = !romsel_n && !cpu_rw;
     wire w6000   = romsel_n && !cpu_rw && (cpu_a[14:13] == 2'b11);      // $6000-$7FFF
     wire [2:0] rs = {cpu_a[14:13], cpu_a[0]};
@@ -72,6 +77,16 @@ module mapper_45mj (
             r0 <= 0; r1 <= 2; r2 <= 4; r3 <= 5; r4 <= 6; r5 <= 7; r6 <= 0; r7 <= 1;
             irq_latch <= 0; irq_en <= 0;
             x0 <= 0; x1 <= 0; x2 <= 8'h0F; x3 <= 0; xi <= 0;
+        end else if (rp) begin
+            case (cpu_a[3:0])
+                4'd0: x0 <= cpu_d; 4'd1: x1 <= cpu_d; 4'd2: x2 <= cpu_d; 4'd3: x3 <= cpu_d;
+                4'd4: r0 <= cpu_d; 4'd5: r1 <= cpu_d; 4'd6: r2 <= cpu_d; 4'd7: r3 <= cpu_d;
+                4'd8: r4 <= cpu_d; 4'd9: r5 <= cpu_d; 4'd10: r6 <= cpu_d; 4'd11: r7 <= cpu_d;
+                4'd12: {irq_en, mir_h, chr_inv, prg_mode, sel} <= {cpu_d[7:4], cpu_d[2:0]};
+                4'd13: xi <= cpu_d[1:0];
+                4'd14: begin irq_latch <= cpu_d; reload_tgl <= ~reload_tgl; end
+                default: ;
+            endcase
         end else if (!congelar) begin
             if (w6000 && !bloq) begin
                 case (xi)
