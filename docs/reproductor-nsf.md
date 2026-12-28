@@ -178,7 +178,11 @@ declaran el VRC7 o el FDS junto a otro chip. La memoria es la del 107:
 - Barras: hasta 29. Con más de 15, un tile por barra y las dos letras del nombre una debajo de la otra; con más de dos
   chips, sus nombres van en la fila 12 y el nombre de la pista (NSFe) en la 10.
 
-`tools/ftm2nsf` convierte los `.ftm` en `.nsf`. **El 124.RBF todavía no está compilado ni probado en la consola.**
+`tools/ftm2nsf` convierte los `.ftm` en `.nsf`. 
+
+Compilado con Quartus II 13.0sp1 (2026-12-28): 4 399 elementos lógicos (95 % del EP2C5), 2 100 registros, 14 616 bits
+de M4K y 11 multiplicadores de 9 bits; holgura de setup de clk de 2,798 ns en el modelo lento y positiva en todos los
+relojes. **Todavía sin probar en la consola.**
 
 ## NSFe
 
