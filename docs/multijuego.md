@@ -126,6 +126,13 @@ en la página de la pila y entra en el banco con `JSR`: ninguna lectura de la RO
 tarde y el juego se colgaba. La FPGA sigue `JMP`, `JSR` y `RTS` por los datos de la RAM que ve en el bus, y su destino es otro
 opcode seguro. `tb_parada117`: los tres, con una NMI, el DMC y la falta de un tile en cada ciclo.
 
+**En la NES, por las direcciones (28-12-2026).** Eso solo valía en la Famicom: en el N8 de NES el transceptor no deja ver a la
+FPGA los datos que la CPU lee de su RAM (como los del mando), así que no reconocía ningún salto. Crossover se congelaba siempre al
+entrar en el nivel con Mario. Ahora `JSR`, `RTS` y `RTI` se reconocen por la
+secuencia de direcciones y de lecturas y escrituras, con el puntero de la pila seguido aparte (`r_sp`), igual en las dos
+consolas. El `JMP` no se distingue así de una lectura de datos y en la NES sigue sin verse. Lo comprueban `tb_parada117_nes` y
+`simular_c5.py` con `C5_NES=1` (`C5_NES=viejo`: como antes).
+
 **Listas, lo nuevo:** variables en la WRAM (`$6000-$7FFF`); `exclusiva` (la primera clave que da una lista es la única) y
 `fija` (la caché del principio no se guarda). `perfiles/smb-crossover.json`: `$771` = 0 (título y elección) y `$6002` (héroe).
 

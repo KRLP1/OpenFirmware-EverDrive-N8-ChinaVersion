@@ -20,8 +20,10 @@ module tb_parada117;
     reg [7:0] rom [0:32767];            // $8000-$FFFF, lo que ve la CPU con la página de $A000 = 1
     reg [7:0] tr [0:20];
     reg [7:0] tr2 [0:31];
+    reg [7:0] tr3 [0:15];
     reg [7:0] rom2 [0:8191];            // $A000 con la página 2
     reg [7:0] banco;                    // $5115
+    reg       pag2;                     // la página 2 ya está en su hueco (si no, basura: parar tarde es perderse)
     integer i;
 
     // ------------------------------------------------------------------ bus con NMI, DMC y la falta
@@ -36,8 +38,15 @@ module tb_parada117;
         begin @(negedge clk); dut.m005.cache.e_pag = 8'hEA; dut.m005.cache.e_falta = 1'b1; end
     endtask
 
+    // Lo que la FPGA ve al leer la CPU la RAM de la consola: en la Famicom, el dato; en la NES (el transceptor), bus abierto.
+    reg       nes;
+    reg [7:0] ext_d;
+    assign cpu_d = (ext_on && m2) ? ext_d : 8'hzz;
+
     task ciclo(input [15:0] a, input rw, input [7:0] d);
         begin
+            ext_d = nes ? 8'h40 : ram[a[10:0]];
+            ext_on = rw && (a < 16'h2000);
             if (nc == n_en) nmi_p = 1'b1;
             if (nc == d_en) dmc_p = 1'b1;
             if (nc == f_en)
@@ -47,6 +56,7 @@ module tb_parada117;
                 join
             else
                 cpu_cycle(a, rw, d);
+            ext_on = 1'b0;
             nc = nc + 1;
         end
     endtask
@@ -56,7 +66,7 @@ module tb_parada117;
             if (a < 16'h2000)       mem = ram[a[10:0]];
             else if (a < 16'h6000)  mem = 8'h40;
             else if (a < 16'h8000)  mem = wram[a[12:0]];
-            else if (a[15:13] == 3'b101 && banco == 8'h82) mem = rom2[a[12:0]];
+            else if (a[15:13] == 3'b101 && banco == 8'h82) mem = pag2 ? rom2[a[12:0]] : 8'h02;
             else                    mem = rom[a[14:0]];
         end
     endfunction
@@ -72,7 +82,7 @@ module tb_parada117;
                 check(last_cpu_d === 8'hzz || dut.os_mode, "DMC: su dato es el de la ROM");
                 ciclo(a, 1'b1, 8'h00);
             end
-            v = (last_cpu_d === 8'hzz) ? mem(a) : last_cpu_d;
+            v = (last_cpu_d === 8'hzz || a < 16'h2000) ? mem(a) : last_cpu_d;
         end
     endtask
     task wrm(input [15:0] a, input [7:0] d);
@@ -158,6 +168,7 @@ module tb_parada117;
             cpu_read(16'h5FF9); pide = last_cpu_d;
             cpu_read(16'h5FFD); vuelve[7:0] = last_cpu_d;
             cpu_read(16'h5FFE); vuelve[15:8] = last_cpu_d;
+            if (pide == 8'd2) pag2 = 1'b1;
             os_reg(8'd145, pide);
             os_reg(8'd146, 8'h80 | ((pide == 8'hEA) ? 8'd10 : 8'd22));
             os_reg(8'd144, 8'd0);
@@ -179,8 +190,10 @@ module tb_parada117;
             for (k = 0; k < 21; k = k + 1) ram[16'h15A + k] = tr[k];
             // $0300: LDA #$82, STA $5115, LDA #$20, JMP $A010;  $0310: LDA #$82, STA $5115, LDA #$A0, PHA, LDA #$1F, PHA, RTS
             for (k = 0; k < 32; k = k + 1) ram[16'h300 + k] = tr2[k];
+            // $0180: un bucle en la página de la pila, l: DEX, LDA $C3F0,X, STA $13, BNE l, y luego LDA #$66, BNE m, m: JMP $C380
+            for (k = 0; k < 16; k = k + 1) ram[16'h180 + k] = tr3[k];
             pc = inicio; A = 0; X = 0; S = 8'hF0; Z = 0; N = 0; C = 0; fin = 0; banco = 8'h81;
-            nc = 0; nmi_p = 0; dmc_p = 0; perdida = 0; paradas = 0; instr = 0;
+            nc = 0; nmi_p = 0; dmc_p = 0; perdida = 0; pag2 = 0; paradas = 0; instr = 0;
             dut.m005.cache.e_falta = 1'b0;
             os_reg(8'd145, 8'd2);   os_reg(8'd146, 8'h00);              // la página 2 (código en $A000): no está
             os_reg(8'd145, 8'hEA);  os_reg(8'd146, 8'h00);
@@ -225,6 +238,7 @@ module tb_parada117;
     integer q;
     task b(input [7:0] x); begin rom[q] = x; q = q + 1; end endtask
     integer total, casos;
+    integer parte, partes;              // +partes=N +parte=n: solo uno de cada N casos;  +nes: la RAM no se ve en el bus
 
     initial begin
         for (i = 0; i < 32768; i = i + 1) rom[i] = 8'h02;
@@ -276,6 +290,11 @@ module tb_parada117;
         {tr2[5], tr2[6], tr2[7], tr2[8], tr2[9]}          = {8'hA9, 8'h20, 8'h4C, 8'h10, 8'hA0};
         {tr2[16], tr2[17], tr2[18], tr2[19], tr2[20]}     = {8'hA9, 8'h82, 8'h8D, 8'h15, 8'h51};
         {tr2[21], tr2[22], tr2[23], tr2[24], tr2[25], tr2[26], tr2[27]} = {8'hA9, 8'hA0, 8'h48, 8'hA9, 8'h1F, 8'h48, 8'h60};
+        {tr3[0], tr3[1], tr3[2], tr3[3], tr3[4], tr3[5], tr3[6], tr3[7]} = {8'hCA, 8'hBD, 8'hF0, 8'hC3, 8'h85, 8'h13, 8'hD0, 8'hF8};
+        {tr3[8], tr3[9], tr3[10], tr3[11], tr3[12], tr3[13], tr3[14], tr3[15]} = {8'hA9, 8'h66, 8'hD0, 8'h01, 8'h02, 8'h4C, 8'h80, 8'hC3};
+        q = 16'h4360; b(8'hA2); b(8'h04); b(8'h20); b(8'h80); b(8'h01); b(8'h02);
+        q = 16'h4380; b(8'h85); b(8'h16); b(8'hA9); b(8'h01); b(8'h85); b(8'h15); b(8'hEE); b(8'h12); b(8'h00); b(8'hEE); b(8'h12); b(8'h00); b(8'h02);
+        q = 16'h43F0; b(8'h00); b(8'h21); b(8'h43); b(8'h65);
         q = 16'h4300; b(8'hA9); b(8'h33); b(8'h20); b(8'h5A); b(8'h01); b(8'h85); b(8'h13); b(8'h02);
         q = 16'h4320; b(8'h20); b(8'h00); b(8'h03); b(8'h85); b(8'h13); b(8'h02);
         q = 16'h4340; b(8'h20); b(8'h10); b(8'h03); b(8'h85); b(8'h13); b(8'h02);
@@ -283,6 +302,13 @@ module tb_parada117;
         rom2[16] = 8'hA9; rom2[17] = 8'h44; rom2[18] = 8'h85; rom2[19] = 8'h16; rom2[20] = 8'h60;
         rom2[32] = 8'hA9; rom2[33] = 8'h55; rom2[34] = 8'h85; rom2[35] = 8'h16; rom2[36] = 8'h60;
         inicio = 16'hC000;
+`ifdef TB_NES
+        nes = 1'b1;
+`else
+        nes = $test$plusargs("nes");
+`endif
+        if (!$value$plusargs("partes=%d", partes)) partes = 1;
+        if (!$value$plusargs("parte=%d", parte)) parte = 0;
 
         repeat (4) cpu_read(16'h0000);
         for (i = 0; i < 128; i = i + 1) begin os_reg(8'd145, i); os_reg(8'd146, 8'h80 | (i & 63)); end
@@ -306,48 +332,50 @@ module tb_parada117;
         // la falta en cada ciclo y en cuatro momentos de él
         for (i = 1; i < total - 12; i = i + 1)
             for (f_fase = 0; f_fase < 4; f_fase = f_fase + 1) begin
-                f_en = i; programa; resultado(casos, 2, "falta"); casos = casos + 1;
+                f_en = i; if (casos % partes == parte) begin programa; resultado(casos, 2, "falta"); end casos = casos + 1;
             end
         // con una NMI en cada ciclo de los 12 de alrededor
         for (i = 3; i < total - 20; i = i + 3)
             for (n_en = (i > 4) ? i - 4 : 1; n_en < i + 9; n_en = n_en + 1) begin
-                f_fase = i % 4; f_en = i; programa; resultado(casos, 2, "falta + NMI"); casos = casos + 1;
-                check(ram[23] === 8'd1, "la NMI entra una vez");
+                f_fase = i % 4; f_en = i; if (casos % partes == parte) begin programa; resultado(casos, 2, "falta + NMI"); end casos = casos + 1;
+                if ((casos - 1) % partes == parte) check(ram[23] === 8'd1, "la NMI entra una vez");
             end
         n_en = -1;
         // con el DMC en cada ciclo de los 12 de alrededor
         for (i = 3; i < total - 20; i = i + 3)
             for (d_en = (i > 4) ? i - 4 : 1; d_en < i + 9; d_en = d_en + 1) begin
-                f_fase = i % 4; f_en = i; programa; resultado(casos, 2, "falta + DMC"); casos = casos + 1;
+                f_fase = i % 4; f_en = i; if (casos % partes == parte) begin programa; resultado(casos, 2, "falta + DMC"); end casos = casos + 1;
             end
         d_en = -1;
         // la falta de la PRG con una NMI o un DMC en cada ciclo del programa
         f_en = -1;
-        for (n_en = 1; n_en < total - 8; n_en = n_en + 1) begin programa; resultado(casos, 1, "PRG + NMI"); casos = casos + 1; end
+        for (n_en = 1; n_en < total - 8; n_en = n_en + 1) begin if (casos % partes == parte) begin programa; resultado(casos, 1, "PRG + NMI"); end casos = casos + 1; end
         n_en = -1;
-        for (d_en = 1; d_en < total - 8; d_en = d_en + 1) begin programa; resultado(casos, 1, "PRG + DMC"); casos = casos + 1; end
+        for (d_en = 1; d_en < total - 8; d_en = d_en + 1) begin if (casos % partes == parte) begin programa; resultado(casos, 1, "PRG + DMC"); end casos = casos + 1; end
 
         d_en = -1;
 
         // los que saltan desde la RAM: la parada, en el destino del salto
-        for (i = 0; i < 3; i = i + 1) begin
+        // (i = 3: el bucle de la página de la pila, que no es un RTS; el JMP, solo si se ven los datos de la RAM)
+        for (i = 0; i < 4; i = i + 1) if (!(nes && i == 1)) begin
             inicio = 16'hC300 + 32 * i;
             f_en = -1; f_fase = 0; n_en = -1; d_en = -1;
             programa;
             total = nc;
             r0 = ram[16]; r1 = ram[17]; r2 = ram[18]; r3 = ram[19]; r4 = ram[20]; r5 = ram[21]; r6 = S; r7 = ram[22];
-            check(!perdida && paradas == 1 && r7 == ((i == 0) ? 8'h77 : (i == 1) ? 8'h44 : 8'h55) && r3 == r7 && r6 == 8'hF0,
+            if (i == 3) check(!perdida && paradas == 0 && r7 == 8'h66 && r3 == 8'h00, "bucle en la pagina de la pila: no para");
+            else check(!perdida && paradas == 1 && r7 == ((i == 0) ? 8'h77 : (i == 1) ? 8'h44 : 8'h55) && r3 == r7 && r6 == 8'hF0,
                   (i == 0) ? "JSR desde la RAM: para en el destino" : (i == 1) ? "JMP desde la RAM: para en el destino" : "RTS desde la RAM: para en el destino");
-            for (n_en = 1; n_en < total - 4; n_en = n_en + 1) begin programa; resultado(casos, 1, "RAM + NMI"); casos = casos + 1; end
+            for (n_en = 1; n_en < total - 4; n_en = n_en + 1) begin if (casos % partes == parte) begin programa; resultado(casos, (i == 3) ? 0 : 1, "RAM + NMI"); end casos = casos + 1; end
             n_en = -1;
-            for (d_en = 1; d_en < total - 4; d_en = d_en + 1) begin programa; resultado(casos, 1, "RAM + DMC"); casos = casos + 1; end
+            for (d_en = 1; d_en < total - 4; d_en = d_en + 1) begin if (casos % partes == parte) begin programa; resultado(casos, (i == 3) ? 0 : 1, "RAM + DMC"); end casos = casos + 1; end
             d_en = -1;
             for (f_en = 1; f_en < total - 12; f_en = f_en + 1)
-                for (f_fase = 0; f_fase < 4; f_fase = f_fase + 1) begin programa; resultado(casos, 2, "RAM + falta"); casos = casos + 1; end
+                for (f_fase = 0; f_fase < 4; f_fase = f_fase + 1) begin if (casos % partes == parte) begin programa; resultado(casos, (i == 3) ? 1 : 2, "RAM + falta"); end casos = casos + 1; end
             f_en = -1;
         end
 
-        $display("tb_parada117: %0d casos, programa de %0d ciclos", casos, total);
+        $display("tb_parada117: %0d casos (tanda %0d de %0d, %0s), programa de %0d ciclos", casos, parte + 1, partes, nes ? "NES" : "Famicom", total);
         if (errors == 0) $display("tb_parada117: TODO BIEN");
         else             $display("tb_parada117: %0d FALLOS", errors);
         $finish;

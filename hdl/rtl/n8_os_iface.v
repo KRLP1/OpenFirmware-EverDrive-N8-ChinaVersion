@@ -329,22 +329,30 @@ module n8_os_iface (
     // vuelve con RTS: ninguna lectura de la ROM seguía a una escritura, la parada llegaba tarde y el juego ejecutaba lo que
     // hubiera en el hueco. La FPGA ve los datos de la RAM en el bus: r_h1/r_h2 son los dos últimos bytes leídos de la RAM
     // (r_ad: seguidos); las lecturas repetidas de un DMA del DMC y la suya ($C000-$FFFF tras una repetida) no cuentan.
-    //   JMP: $4C, bajo, alto.   JSR: $20, bajo, [pila], dos escrituras en la pila, alto.
-    //   RTS: $60, relleno, [pila], [pila+1] = bajo, [pila+2] = alto, relleno en {alto, bajo}; el opcode, en el siguiente.
+    // En la NES el transceptor no deja ver esos datos (como los del mando): JSR, RTS y RTI se reconocen solo por las
+    // direcciones y el sentido, igual en las dos consolas (medido el 28-12-2026: Crossover se colgaba en la NES con Mario):
+    //   JSR en P: P, P+1, lectura de la pila en S, escrituras en S y S-1, P+2; la lectura siguiente es el opcode.
+    //   RTS: P, P+1, lecturas en S, S+1, S+2, relleno en X; el opcode, en X+1.   RTI: igual y S+3; la siguiente es el opcode.
+    // S tiene que ser el puntero de la pila (r_sp: lo fija cada escritura en la pila y lo suben las lecturas seguidas desde él): sin
+    // eso, un salto dentro del código de la página de la pila parecería un RTS. Tras un TXS no se sabe hasta la siguiente escritura.
+    // El JMP ($4C, bajo, alto) no se distingue así de una lectura absoluta de datos: sigue por los datos (solo Famicom).
     reg  [12:0] r_h1a, r_pa;
-    reg  [7:0]  r_h1, r_h2, r_lo;
+    reg  [7:0]  r_h1, r_h2;
     reg  [15:0] r_ua, r_dst;
-    reg         r_ad, r_h1v, r_go, r_rts, r_rep;
+    reg         r_ad, r_h1v, r_go, r_rts, r_rep, r_vio, r_cual, r_pl;
+    reg  [7:0]  r_sp;
     reg  [1:0]  r_st;
     initial begin
-        r_h1a = 13'd0; r_pa = 13'd0; r_h1 = 8'd0; r_h2 = 8'd0; r_lo = 8'd0; r_ua = 16'd0; r_dst = 16'd0;
+        r_h1a = 13'd0; r_pa = 13'd0; r_h1 = 8'd0; r_h2 = 8'd0; r_ua = 16'd0; r_dst = 16'd0;
         r_ad = 1'b0; r_h1v = 1'b0; r_go = 1'b0; r_rts = 1'b0; r_rep = 1'b0; r_st = 2'd0;
+        r_cual = 1'b0; r_sp = 8'd0; r_vio = 1'b0; r_pl = 1'b0;
     end
     wire r_ram = romsel_n && cpu_rw && (cpu_a[14:13] == 2'b00);
     wire r_pil = romsel_n && (cpu_a[14:8] == 7'h01);
     wire r_sig = r_h1v && (cpu_a[12:0] == r_h1a + 13'd1);            // con r_ram: la que sigue a la última
     wire r_dma = (cpu_rw && a16 == r_ua) || (r_rep && cpu_rw && a16[15:14] == 2'b11);   // repetida, o la del DMC
-    wire r_ope = r_go && (a16 == r_dst);
+    wire r_psp = r_pil && (cpu_a[7:0] == r_sp);                       // la pila, en el puntero
+    wire r_ope = r_go && (r_cual ? !r_dma : a16 == r_dst);
     wire k_zona = !romsel_n || (cpu_a[14:13] == 2'b11);
     wire k_seg  = c_op && mj_j && !os_mode && cpu_rw && k_zona && !(!romsel_n && vector) &&
                   (k_op || (k_rep && a16 == k_opa) || k_vta || r_ope);
@@ -442,13 +450,19 @@ module n8_os_iface (
         k_rep <= k_seg;
         // ¿el destino de un salto desde la RAM?
         if (!c_op || os_mode) begin
-            r_st <= 2'd0; r_go <= 1'b0; r_ad <= 1'b0; r_h1v <= 1'b0; r_rep <= 1'b0;
+            r_st <= 2'd0; r_go <= 1'b0; r_ad <= 1'b0; r_h1v <= 1'b0; r_rep <= 1'b0; r_vio <= 1'b0; r_pl <= 1'b0;
         end else if (!cpu_rw) begin
             r_rep <= 1'b0; r_go <= 1'b0; r_ua <= 16'h4000;                 // (una escritura: nada que repetir)
-            r_st  <= (!r_rts && r_pil && (r_st == 2'd1 || r_st == 2'd2)) ? r_st + 2'd1 : 2'd0;
-        end else if (r_dma)
-            r_rep <= 1'b1;
-        else begin
+            r_st  <= (r_psp && (r_st == 2'd1 || (r_st == 2'd2 && !r_rts))) ? r_st + 2'd1 : 2'd0;
+            r_rts <= 1'b0; r_vio <= 1'b0; r_pl <= 1'b0;
+            if (r_pil) r_sp <= cpu_a[7:0] - 8'd1;
+        end else if (r_dma) begin                                          // repetidas, la del DMC y una repetida más
+            r_vio <= (a16 != r_ua);
+            r_rep <= (a16 == r_ua) && !r_vio;
+        end else begin
+            r_vio <= 1'b0;
+            r_pl  <= r_psp || (r_pl && r_pil && r_sig);
+            if (r_pl && r_pil && r_sig) r_sp <= cpu_a[7:0];
             r_rep <= 1'b0; r_go <= 1'b0; r_ua <= a16;
             if (r_ram) begin
                 r_h1a <= cpu_a[12:0]; r_h1 <= cpu_d; r_h2 <= r_h1; r_ad <= r_sig; r_h1v <= 1'b1;
@@ -456,18 +470,20 @@ module n8_os_iface (
                 r_h1v <= 1'b0; r_ad <= 1'b0;
             end
             r_st <= 2'd0;
-            if (r_st == 2'd3 && !r_rts && r_ram && cpu_a[12:0] == r_pa) begin
-                r_go <= 1'b1; r_dst <= {cpu_d, r_lo};                     // JSR
-            end else if (r_st == 2'd1 && r_rts && r_ram && r_sig) begin
-                r_lo <= cpu_d; r_st <= 2'd2;
-            end else if (r_st == 2'd2 && r_rts && r_ram && r_sig) begin
-                r_dst <= {cpu_d, r_lo}; r_st <= 2'd3;
-            end else if (r_st == 2'd3 && r_rts && a16 == r_dst) begin
-                r_go <= 1'b1; r_dst <= r_dst + 16'd1;                     // RTS (tras el relleno)
+            r_cual <= 1'b0;
+            if (r_st == 2'd3 && !r_rts) begin
+                r_go <= r_ram && cpu_a[12:0] == r_pa; r_cual <= 1'b1;     // JSR
+            end else if (r_st == 2'd1 && r_ram && r_sig) begin
+                r_rts <= 1'b1; r_st <= 2'd2;
+            end else if (r_st == 2'd2 && r_rts && r_ram && r_sig)
+                r_st <= 2'd3;
+            else if (r_st == 2'd3) begin
+                r_go <= 1'b1; r_dst <= a16 + 16'd1;                       // RTS (tras el relleno)
+                r_cual <= r_ram && r_sig;                                 // RTI
             end else if (r_ram && r_sig && r_ad && r_h2 == 8'h4C) begin
                 r_go <= 1'b1; r_dst <= {cpu_d, r_h1};                     // JMP
-            end else if (r_ram && r_pil && r_ad && (r_h2 == 8'h20 || r_h2 == 8'h60)) begin
-                r_st <= 2'd1; r_rts <= r_h2[6]; r_lo <= r_h1; r_pa <= r_h1a + 13'd1;
+            end else if (r_ram && r_pil && r_ad && r_psp) begin
+                r_st <= 2'd1; r_rts <= 1'b0; r_pa <= r_h1a + 13'd1;
             end
         end
         if (k_seg) k_opa <= a16;

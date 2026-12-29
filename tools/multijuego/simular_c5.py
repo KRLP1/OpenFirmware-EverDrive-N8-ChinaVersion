@@ -43,7 +43,7 @@ p.add_argument('--cuadros', type=int, default=2400)
 p.add_argument('--cuadros2', type=int, default=900, help='cuadros de la segunda vez (con el perfil)')
 p.add_argument('--perfil', help='un perfil inicial (.sc5) en EDFC/CACHE antes de la primera vez')
 p.add_argument('--nombre', default='Super Mario Bros. - Crossover Unl.nes', help='nombre de la ROM en la tarjeta')
-p.add_argument('--guion', choices=('smbc', 'smbc1', 'mk4', 'mm7'), default='smbc', help='smbc1: el primer héroe, cuanto antes')
+p.add_argument('--guion', choices=('smbc', 'smbc1', 'smbc2', 'mk4', 'mm7', 'ssf3'), default='smbc', help='smbc1: el primer héroe, cuanto antes')
 a = p.parse_args()
 t = pathlib.Path(a.trabajo)
 t.mkdir(parents=True, exist_ok=True)
@@ -53,10 +53,13 @@ PRG16, CHR8 = rom[4], rom[5]
 PRG = rom[16:16 + PRG16 * 16384]
 CHR = rom[16 + len(PRG):16 + len(PRG) + CHR8 * 8192]
 PRG8 = PRG16 * 2
-assert PRG16 > 32, 'la PRG tiene que pasar de 512 KiB'
+assert PRG16 > 32 or CHR8 > 64, 'la ROM tiene que pasar de 512 KiB de PRG o de CHR'
 NOMBRE = a.nombre
 CORTO = NOMBRE[:11]                                      # lo que se ve en el menú del OS
-NMI = 9000
+NMI = int(os.environ.get('C5_NMI', 9000))
+# Los saltos que la FPGA sigue cuando corren en la RAM de la consola. En la Famicom ve sus datos; en la NES, no (el transceptor), y el
+# JMP ($4C) no se reconoce. C5_NES=1: como en la NES; C5_NES=viejo: la NES con el 117.RBF de antes del 28-12-2026 (ninguno).
+SALTOS_RAM = {'': (0x4C, 0x20, 0x60, 0x40), 'viejo': ()}.get(os.environ.get('C5_NES', ''), (0x20, 0x60, 0x40))
 # el mando por cuadros del juego: (cuadro, botones) — bit 7 A, 6 B, 5 Select, 4 Start, 3 Arriba, 2 Abajo, 1 Izq., 0 Der.
 GUION = [(300, 0x10), (306, 0)]
 for k in range(4):                                       # en la elección del héroe: derecha k veces y A
@@ -67,9 +70,12 @@ for k in range(400):                                     # a jugar: derecha y sa
     GUION += [(f, 0x01 | (0x80 if k % 2 else 0) | (0x40 if k % 3 == 0 else 0)), (f + 15, 0x01)]
 GUION2 = [(300, 0x10), (306, 0), (420, 0x01), (426, 0), (560, 0x80), (566, 0)] + \
          [(700 + 20 * k + d, b) for k in range(200) for d, b in ((0, 0x81), (15, 0x01))]
-if a.guion == 'smbc1':
-    GUION = [(150, 0x10), (156, 0), (240, 0x80), (246, 0)] + \
+if a.guion in ('smbc1', 'smbc2'):                        # smbc2: el segundo héroe
+    GUION = [(150, 0x10), (156, 0), (240, 0x80), (246, 0)] + ([(200, 0x01), (204, 0)] if a.guion == 'smbc2' else []) + \
             [(420 + 20 * k + d, b) for k in range(200) for d, b in ((0, 0x81), (15, 0x01))]
+if a.guion == 'ssf3':                                   # Street Fighter 3: Start hasta el combate, y pelear
+    GUION = [(f + q, 0x10 * (q == 0)) for f in range(200, 900, 70) for q in (0, 6)] + \
+            [(f + q, (0x01, 0x81, 0x41, 0)[q // 5]) for f in range(900, 4000, 40) for q in (0, 5, 10, 15)]
 if a.guion == 'mk4':
     import random
     def guion_mk4(semilla, n):
@@ -376,7 +382,41 @@ class N8(Maquina, MMC5):
             return                                       # CHR-ROM
         return super()._ppu_wr(a, v)
 
+    # Dónde puede parar el 117.RBF (n8_os_iface.v, c_op): solo en la lectura de un opcode que siga a una escritura que no es de la pila ni de
+    # $2004, a un vector, a un JMP/JSR/RTS que corre en la RAM o a la vuelta del OS. En otra lectura el juego sigue, con lo que haya en
+    # el hueco: se apunta en `tarde` (instrucción anterior, dirección). Con C5_LIBRE=1, como antes: para en cualquier lectura.
+    seg, op_leer, ult_e, ant = True, False, None, 0
+    tarde = ()
+
+    def segura(self, a):
+        if os.environ.get('C5_LIBRE') or self.op_1 and self.seg:
+            return True
+        if len(self.tarde) < 40:
+            self.tarde += ((self.ant, a, 'opcode' if self.op_1 else 'dato'),)
+        return False
+
+    op_1 = False
+
+    def paso_c5(self, paso):
+        pc, juego = self.cpu.pc, self.juego()
+        self.op_leer, self.ult_e = True, None
+        op = self.ram[pc & 0x7FF] if pc < 0x2000 else None
+        if juego and pc >= 0x2000:
+            self.ant = pc
+        elif juego:
+            self.ant = pc | op << 16
+        v = paso()
+        e = self.ult_e
+        self.seg = not juego or op in SALTOS_RAM or e is not None and e >> 8 != 1 and not (0x2000 <= e < 0x4000 and e & 7 == 4)
+        return v
+
     def rd(self, a):
+        self.op_1, self.op_leer = self.op_leer, False
+        if a >= 0xFFFA:
+            self.seg = True
+        return self.rd_c5(a)
+
+    def rd_c5(self, a):
         if self.juego():
             if a >= 0x8000:
                 if self.vs:
@@ -392,7 +432,7 @@ class N8(Maquina, MMC5):
                 if ram:
                     return self.ram_rd(b, a)
                 f = self.faltan()
-                if f and a < 0xFFFA:
+                if f and a < 0xFFFA and self.segura(a):
                     self.pc_ret = a
                     self.pedido = f[0][1]
                     self.vuelta, self.vs = 1, 2
@@ -421,6 +461,7 @@ class N8(Maquina, MMC5):
         return super().rd(a)
 
     def wr(self, a, v):
+        self.ult_e = a
         if 0x4000 <= a <= 0x4017 and a not in (0x4014, 0x4016) and (not self.juego() or 0x100 <= self.cpu.pc < 0x200):
             self.apu_os.append((a, v))
         if self.juego():
@@ -507,6 +548,7 @@ def comprobar(c, texto):
     print(('bien ' if c else 'FALLO') + '  ' + texto, flush=True)
 
 m = N8(bytes(0x4000), SD(img.read_bytes()))
+m.cpu.paso = lambda p=m.cpu.paso: m.paso_c5(p)
 if os.environ.get('C5_TRAZA'):                            # un anillo con los últimos PC (y la pila) para ver dónde se pierde el OS
     import collections
     TRAZA = collections.deque(maxlen=int(os.environ['C5_TRAZA']))
@@ -718,6 +760,7 @@ comprobar(dist is None, f'{a.cuadros} cuadros: el juego con la caché va igual q
           f'({dist or "nada distinto"}; {par1} paradas, {len(paginas)} páginas pedidas)')
 comprobar(not m.basura and not m.malas, f'ninguna lectura de la ROM sin su página ni con otro byte '
           f'({len(m.basura)} / {len(m.malas)} {m.malas[:3]})')
+print('       falta que la FPGA no puede parar todavía (instrucción anterior, lectura):', len(m.tarde), [(hex(x), hex(y), t) for x, y, t in m.tarde[:12]])
 pr1, ch1 = huecos()
 
 # ---- el perfil en la tarjeta
