@@ -26,6 +26,7 @@ class Parada(Maquina):
         self.mapa_j = None                      # los registros del mapper durante una parada
         self.ncfg = self.info_p = 0
         self.paradas = []                       # (página pedida, por dónde seguía el juego)
+        self.c_seg = None                       # la dirección que seguiría a la última lectura sin su página
         self.c_rm = None                        # lanzador en la RAM: (dirección de vuelta, página que falta)
         self.ult_w = self.ult_b = False         # el acceso anterior: escritura que no es de la pila; de un banco
         self.basura = []                        # lecturas de la ROM en una ventana sin su página
@@ -176,7 +177,10 @@ class Parada(Maquina):
                         (self.pc_ret, self.pedido), self.vs = self.c_rm, 1
                         return 0x6C
                     if self.fisica(a) is None:
-                        return 0x6C                                  # un dato: basura hasta que el lanzador se repita
+                        # un dato: basura hasta que el lanzador se repita. En dos lecturas seguidas (el JMP ($FFFC) de la RAM), $6C y $FC:
+                        # la CPU salta a $FC6C y la parada cae en ese opcode
+                        self.c_seg = None if a == self.c_seg else a + 1
+                        return 0x6C if self.c_seg else 0xFC
                 elif self.ss_est == 0 and self.falta(a) is not None and not (self.mapa.cache == 5 and a >= 0xFFFA):   # (c_op: solo en un opcode)
                     self.pedido, self.pc_ret, self.vs = self.falta(a), a, 1
                     return 0x6C
