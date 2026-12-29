@@ -123,10 +123,18 @@ class Parada(Maquina):
         self.mapper, self.ss_est, self.ss_os = 0xFF, 0, False
         self.fpga[142] = self.fpga[143] = 0xFF
 
-    def ram_mmc5(self, a):
-        """La ventana $6000 del juego en el MMC5: el banco de $5113 (mapper_mmc5.v, bank6). None en los demás."""
+    def ram_mmc5(self, a, w=False):
+        """La ventana $6000 del juego en el MMC5 (y el 176): el banco de $5113 (mapper_mmc5.v, bank6). None en los demás."""
         if 0x6000 <= a < 0x8000 and self.en_juego() and not self.ss_os and self.mapa.cache == 5:
             return (self.mapa.reg.get(0x5113, 0) & 7) << 13 | a & 0x1FFF
+        if 0x4200 <= a < 0x4400 and self.ss_est:                    # en el gancho, la M4K del motor (ss_m4k_w y cpu_drive)
+            return None
+        if 0x4020 <= a < 0x8000 and self.rbf() == 115 and self.en_juego() and not self.ss_os:      # el FK23C: los 32 KiB, por $A001
+            b = self.mapa.b
+            if a >= 0x6000:
+                return (b[3] & 3 if b[5] & 0x20 else 0) << 13 | a & 0x1FFF
+            if b[5] & 0x20 and not (w and a & 0x1000 and b[5] & 0x40):       # $4020-$5FFF: el banco siguiente
+                return (b[3] + 1 & 3) << 13 | a & 0x1FFF
 
     def rd(self, a):
         if (r := self.ram_mmc5(a)) is not None:
@@ -206,10 +214,10 @@ class Parada(Maquina):
         return super().rd(a)
 
     def wr(self, a, v):
-        if (r := self.ram_mmc5(a)) is not None:
+        self.ult_w = not 0x100 <= a < 0x200
+        if (r := self.ram_mmc5(a, True)) is not None:
             self.prgram[r] = v
             return
-        self.ult_w = not 0x100 <= a < 0x200
         # (c_ram: solo los de páginas de 16 KiB; c_ram5: en el 115 y el 116, también $5000-$5FFF)
         self.ult_b = self.en_juego() and not self.ss_os and self.mapa.cache == 16 and (a >= 0x8000 or a >> 12 == 5 and self.rbf() != 113)
         if self.mapper != 0xFF and self.c_rm is None and 0x2000 <= a < 0x4000 and a & 7 < 2:
