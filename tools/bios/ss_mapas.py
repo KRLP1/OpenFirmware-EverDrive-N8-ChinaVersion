@@ -2601,11 +2601,17 @@ class FK23C(Mapa):
         return self.b + self.ps
 
     @staticmethod
-    def tabla(mapper):
-        # primero, los bancos PRG puestos: con el modo extendido y la base a 0 son R6-R9; el modo guardado los deja o los rehace
+    def previa(mapper):
+        # Los bancos van aquí y no en la salida: eran 168 ciclos del VBlank del juego, y uno que lo llena (Koudai Jingling: 64
+        # bytes de letras) acababa de escribir en $2007 con la pantalla ya dibujándose (tiles rotos al cargar, NES, 2026-12-28).
+        # Primero, los bancos PRG puestos: con el modo extendido y la base a 0 son R6-R9; el modo guardado los deja o los rehace
         t = [('w', 0x5001, ('k', 0)), ('w', 0x5003, ('k', 0)), ('w', 0x5004, ('k', 0)), ('w', 0x5000, ('k', 0x40))]
         t += [('w', 0x5016 + i, ('b', 6 + i)) for i in range(4)] + [('w', 0x5000 + i, ('b', i)) for i in range(6)]
-        return t + [('w', 0x5010 + j, ('s', 0x40 + j)) for j in (*range(12), 14)]
+        return t + [('sec', 0x5010, 0x40, 12, 1)]
+
+    @staticmethod
+    def tabla(mapper):
+        return [('w', 0x5004, ('b', 4)), ('w', 0x501E, ('s', 0x4E))]     # la IRQ: si está activa, la recarga y su contador
 
 
 class Coolboy(Mapa):
@@ -3015,8 +3021,8 @@ class FK23Cc(FK23C):
         return self.b + [x & 0xFF for x in self.ps] + [self.msb]
 
     @staticmethod
-    def tabla(mapper):
-        return [('w', 0x5006, ('b', 10))] + FK23C.tabla(176)
+    def previa(mapper):
+        return [('w', 0x5006, ('b', 10))] + FK23C.previa(176)
 
 
 FAMILIAS = [UxROM, CNROM, AxROM, MMC1, MMC3,

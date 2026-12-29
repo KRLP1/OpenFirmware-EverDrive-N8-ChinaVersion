@@ -1580,8 +1580,14 @@ para el juego y el OS lo carga. Los save states tienen que convivir con esas par
 - El **176 grande** con CHR-RAM de más de 8 KiB o sin declarar (el Super Mario 160-in-1), o con CHR-ROM (lleva además CHR-RAM, en otra
   página de la SRAM). Los demás guardan sus 32 KiB de PRG-RAM, en ranuras de 96 sectores, como el 176 pequeño.
 - **CHR-RAM del 176 grande (28-12):** como en el 105.RBF, está en `0x40000` de la SRAM CHR; el modo SS del 115.RBF enseñaba `0x00000`
-  (la fuente del OS), y el estado guardaba y reponía eso: en la NES, el texto de Koudai Jingling salía roto al cargar. Los estados
-  del 115 guardados con el RBF anterior no valen. `tb_ss_grandes` comprueba ahora dónde se ve la CHR-RAM en el modo SS.
+  (la fuente del OS), y el estado guardaba y reponía eso. Los estados del 115 guardados con el RBF anterior no valen.
+  `tb_ss_grandes` comprueba ahora dónde se ve la CHR-RAM en el modo SS.
+- **La salida del 176, dentro del VBlank (28-12):** el texto de Koudai Jingling salía roto al cargar en la NES aun con lo anterior. El
+  programa de salida corre dentro de la primera NMI del juego, y el del 176 hacía 28 escrituras (168 ciclos). El juego llena el VBlank
+  (2273 ciclos en NTSC: su último `$2007` va a los 2178) y, tras cargar, acababa a los 2384, con la pantalla ya dibujándose. Los bancos
+  van ahora en los programas previos, con la pantalla apagada, y en la salida quedan dos escrituras (la IRQ): 2228 ciclos. Medido en el
+  modelo con el estado guardado en la NES. Otros mappers tienen salidas largas (69 y 18, 198 ciclos; 64 y 158, 168): el mismo riesgo si
+  un juego apura tanto el VBlank.
 - El **45** con más de 512 KiB de CHR en el 114.RBF, y el **MMC5 grande** con 64 KiB de PRG-RAM.
 - **Límite.** Un MMC5 grande que use los bancos 4-7 de la PRG-RAM sin declararlo pisaría el residente.
 
