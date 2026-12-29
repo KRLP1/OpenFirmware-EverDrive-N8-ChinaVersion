@@ -2,9 +2,15 @@
 // grandes»). Se compila una vez por mapper (hdl/Makefile, SSG): MAPPER, SUB, MASCARA (los bits que existen de los 16 bytes que
 // se exportan) y, para el 228 (una escritura en $8000-$FFFF) y el 176 (los bancos puestos no se escriben), LATCH y FK23C.
 //   - en el gancho, lo escrito en $5000-$500F sale igual por $43E8-$43EF y $43D8-$43DF, sin que se pare;
+//   - en el modo SS se ve la CHR-RAM donde la tiene el juego (el 176, en 0x40000);
 //   - en el modo SS no cambia nada; una parada normal lo conserva todo; RESET borra los save states.
 // GPL-3.0-or-later.
 `timescale 1ns/1ps
+`ifdef FK23C
+`define CHR_SS 19'h40000        // la CHR-RAM del 176, en la mitad alta de la SRAM CHR
+`else
+`define CHR_SS 19'h00000
+`endif
 module tb_ss_grandes;
 `include "tb_bus.vh"
     reg [7:0] mando_d = 8'h40;
@@ -63,6 +69,7 @@ module tb_ss_grandes;
             for (i = 0; i < 16; i = i + 1) cpu_write(16'h5000 + i[15:0], 8'hA5 ^ i[7:0]);
             for (i = 0; i < 8; i = i + 1) begin cpu_write(16'h8000 + i * 16'h1001, 8'h5A ^ i[7:0]); cpu_write(16'h6000 + i * 16'h401, 8'h3C ^ i[7:0]); end
             exporta(v, "modo SS: no cambian");
+            expect_chr(14'h1123, `CHR_SS + 19'h1123, "modo SS: la CHR del juego"); ppu_rd_n = 1;
             cpu_write(16'h43F6, 8'h00);
             exporta(v, "al salir, tampoco");
             check(dut.os_mode == 0, "ni para");

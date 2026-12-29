@@ -1415,9 +1415,11 @@ module n8_top (
                   || (mapper_id == 12'd165) || (mapper_id == 12'd192) || (mapper_id == 12'd194) || (mapper_id == 12'd195)
 `endif
                   ;
-    // La CHR-RAM del 176 está en la mitad alta de la SRAM CHR (mapper_fk23c.v): sus 8 KiB, en 0x40000.
+    // La CHR-RAM del 176 está en la mitad alta de la SRAM CHR (mapper_fk23c.v y mapper_fk23c_cache.v): sus 8 KiB, en 0x40000.
 `ifdef N8_RBF_105
     wire ss_fk = (mapper_id == 12'd176);
+`elsif N8_RBF_115
+    wire ss_fk = 1'b1;                      // solo lleva el 176 (el OS no le activa los save states con CHR-ROM)
 `else
     wire ss_fk = 1'b0;
 `endif
