@@ -1164,9 +1164,11 @@ class MMC5(Mapa):
                 v(0x5115, 2) + v(0x5116, 1) + v(0x5117, 1) if modo == 2 else [v(0x5114 + i, 1)[0] for i in range(4)])
 
     def paginas_chr(self):
-        assert not self.reg.get(0x5101, 0) & 3 and not self.spr16       # (solo el modo de 8 KiB)
-        i = 11 if self.last_bg else 7
-        return [128 | self.chr[i] & 0x7F]
+        """Las de los registros en uso, como `usado` en mapper_mmc5.v: A con sprites de 8x16 o si es el último escrito; B igual."""
+        modo = self.reg.get(0x5101, 0) & 3
+        usa = ((7,), (3, 7), (1, 3, 5, 7), range(8))[modo], ((11,), (11,), (9, 11), range(8, 12))[modo]
+        regs = [i for x, si in zip(usa, (self.spr16 or not self.last_bg, self.spr16 or self.last_bg)) if si for i in x]
+        return list(dict.fromkeys(128 | (self.hi[i] << 8 | self.chr[i]) >> modo & 0x7F for i in regs))
 
     def bytes(self):
         return [sum(self.hi[4 * j + k] << (2 * k) for k in range(4)) for j in range(3)] + [

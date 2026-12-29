@@ -225,6 +225,8 @@ class Parada(Maquina):
                 self.mask_j = v
             else:
                 self.ctrl_j = v
+                if hasattr(self.mapa, 'spr16'):
+                    self.mapa.spr16 = v >> 5 & 1                     # (el MMC5 usa los dos juegos de CHR con sprites de 8x16)
         if self.mapper != 0xFF and a >= 0x8000 and not self.ss_os:
             self.ult = (a, v)
         if self.mapper == 0xFF and a == 0x4401 and self.rbf() >= 111:

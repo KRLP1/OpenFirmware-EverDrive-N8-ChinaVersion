@@ -43,7 +43,7 @@ p.add_argument('--cuadros', type=int, default=2400)
 p.add_argument('--cuadros2', type=int, default=900, help='cuadros de la segunda vez (con el perfil)')
 p.add_argument('--perfil', help='un perfil inicial (.sc5) en EDFC/CACHE antes de la primera vez')
 p.add_argument('--nombre', default='Super Mario Bros. - Crossover Unl.nes', help='nombre de la ROM en la tarjeta')
-p.add_argument('--guion', choices=('smbc', 'mk4', 'mm7'), default='smbc')
+p.add_argument('--guion', choices=('smbc', 'smbc1', 'mk4', 'mm7'), default='smbc', help='smbc1: el primer héroe, cuanto antes')
 a = p.parse_args()
 t = pathlib.Path(a.trabajo)
 t.mkdir(parents=True, exist_ok=True)
@@ -67,6 +67,9 @@ for k in range(400):                                     # a jugar: derecha y sa
     GUION += [(f, 0x01 | (0x80 if k % 2 else 0) | (0x40 if k % 3 == 0 else 0)), (f + 15, 0x01)]
 GUION2 = [(300, 0x10), (306, 0), (420, 0x01), (426, 0), (560, 0x80), (566, 0)] + \
          [(700 + 20 * k + d, b) for k in range(200) for d, b in ((0, 0x81), (15, 0x01))]
+if a.guion == 'smbc1':
+    GUION = [(150, 0x10), (156, 0), (240, 0x80), (246, 0)] + \
+            [(420 + 20 * k + d, b) for k in range(200) for d, b in ((0, 0x81), (15, 0x01))]
 if a.guion == 'mk4':
     import random
     def guion_mk4(semilla, n):
@@ -408,6 +411,9 @@ class N8(Maquina, MMC5):
         if self.mapper == 0xFF and self.rbf117() and 0x5FE0 <= a <= 0x5FFF:
             if a < 0x5FF0:
                 return ((self.refs | self.uso()) >> (8 * (a & 15))) & 0xFF
+            if a < 0x5FF8:                                  # (ss_ven: desde los save states de los grandes, aquí PPUCTRL y PPUMASK)
+                return {0x5FF0: self.ppu_ctrl_j, 0x5FF1: self.ppu_mask_j, 0x5FF4: 0x80 if self.pend else 0,
+                        0x5FF5: self.pedido, 0x5FF7: self.fpga.get(149, 0) & 1}.get(a, 0)
             if a >= 0x5FF8:
                 pc = self.pc_ret
                 return [0x4D if self.pend else 0, self.pedido, self.ppu_ctrl_j, self.ppu_mask_j, 0,
