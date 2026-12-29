@@ -86,6 +86,7 @@ New in v1.1.0:
 | `SD/EDFC/MAPS/107.RBF` | **ES** El reproductor NSF: mapper 31 con los chips de sonido (VRC6, MMC5, Namco 163, Sunsoft 5B) y el nivel de cada canal. **EN** The NSF player: mapper 31 with the sound chips (VRC6, MMC5, Namco 163, Sunsoft 5B) and each channel's level. |
 | `SD/EDFC/MAPS/108.RBF` | **ES** El reproductor NSF con el chip VRC7 (Lagrange Point), para los NSF que solo declaran ese chip. **EN** The NSF player with the VRC7 chip (Lagrange Point), for NSFs that only declare that chip. |
 | `SD/EDFC/MAPS/109.RBF` | **ES** El reproductor NSF con el chip del FDS, para los NSF que declaran ese chip. **EN** The NSF player with the FDS chip, for NSFs that declare that chip. |
+| `SD/EDFC/MAPS/124.RBF` | **ES** El reproductor NSF con los seis chips a la vez, para los NSF que combinan varios. **EN** The NSF player with all six chips at once, for NSFs that combine several. |
 | `SD/EDFC/NSFPLAY.BIN` | **ES** El reproductor NSF que el menú usa al abrir un `.nsf`. **EN** The NSF player the menu uses when you open an `.nsf` file. |
 | `SD/EDFC/MAPS/254.RBF` | **ES** El Famicom Disk System (con tu BIOS FDS en `EDFC/DISKSYS.ROM`). **EN** The Famicom Disk System (with your FDS BIOS in `EDFC/DISKSYS.ROM`). |
 | `SD/EDFC/MAPROUT.BIN` | **ES** Qué RBF usa cada mapper. **EN** Which RBF each mapper uses. |

@@ -93,7 +93,7 @@ llega al 5B). Mezcla: cada chip con la ganancia base de su juego, sumados y reco
 |---|---|
 | `$5400-$57FF` | 1 KiB de RAM propia (página `0x2400` de la PRG-RAM): el núcleo del reproductor vive ahí (`$5400-$553F`) y su página de sprites (`$5700-$57FF`), así el NSF tiene para él toda la RAM de la consola, como manda el formato (en la RAM de la consola, el driver de Konami de *Akumajou Densetsu* lo pisaba) |
 | `$5800-$5802` | (lectura) canales de los chips encendidos y con volumen |
-| `$5804` | (escritura) D0 = 1: silencio de la pausa. La salida de los chips de expansión se queda en su nivel de reposo sin tocar su estado (el `$4015` solo calla la consola), así que al quitar la pausa la música sigue donde estaba. Va en los tres RBF (107, 108 y 109); se quita al cambiar de pista y con el reset |
+| `$5804` | (escritura) D0 = 1: silencio de la pausa. La salida de los chips de expansión se queda en su nivel de reposo sin tocar su estado (el `$4015` solo calla la consola), así que al quitar la pausa la música sigue donde estaba. Va en los cuatro RBF (107, 108, 109 y 124); se quita al cambiar de pista y con el reset |
 | `$5810-$5814` | (lectura) nivel 0-3 de la consola: pulso 1, pulso 2, triángulo, ruido, DMC |
 | `$5820-$5828` | VRC6 (pulso 1, pulso 2, sierra), MMC5 (pulsos y PCM), 5B (A, B, C) |
 | `$5830-$5837` | N163, canales 0-7 |
@@ -178,11 +178,11 @@ declaran el VRC7 o el FDS junto a otro chip. La memoria es la del 107:
 - Barras: hasta 29. Con más de 15, un tile por barra y las dos letras del nombre una debajo de la otra; con más de dos
   chips, sus nombres van en la fila 12 y el nombre de la pista (NSFe) en la 10.
 
-`tools/ftm2nsf` convierte los `.ftm` en `.nsf`. 
+`tools/ftm2nsf` convierte los `.ftm` en `.nsf`.
 
 Compilado con Quartus II 13.0sp1 (2026-12-28): 4 399 elementos lógicos (95 % del EP2C5), 2 100 registros, 14 616 bits
 de M4K y 11 multiplicadores de 9 bits; holgura de setup de clk de 2,798 ns en el modelo lento y positiva en todos los
-relojes. **Todavía sin probar en la consola.**
+relojes. Probado en una consola clónica (NES) y en una Famicom.
 
 ## NSFe
 
@@ -267,7 +267,7 @@ DMC para sus voces y su vector está en `$FFFE`, dentro de esa ventana.
   `$8000-$FFFF`; barras y pausa. `tb_vrc7_m` y `tb_fds_m`: los dos motores en RAM contra los originales.
 - 124 en EmuDrive, con el OS real: dos canciones que declaran cinco y seis chips.
 - NSFe: `probar_os.py` (trozos, nombres, duraciones) y EmuDrive con una de 17 pistas.
-- NSFe, el 124.RBF y el arreglo de la pausa, en una consola clónica (NES) y en una Famicom: bien (SCano92).
+- NSFe, el 124.RBF y el arreglo de la pausa, en una consola clónica (NES) y en una Famicom, con la compilación del fork de SCano92: bien.
 - `tb_nsf_niveles`: los 22 niveles de `$5810-$5837` en 400 muestras de una secuencia de escrituras (envolventes,
   duración, triángulo, DMC con y sin bucle, chips) contra un modelo de referencia independiente (el de EmuDrive N8).
 - En la consola y en EmuDrive: *Akumajou Densetsu* (VRC6), *Gimmick!* (5B), *Super Mario Bros. 3*, `db_mmc5`,
