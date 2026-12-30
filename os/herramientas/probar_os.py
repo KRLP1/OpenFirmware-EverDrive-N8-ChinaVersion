@@ -3874,6 +3874,8 @@ NSFE_1 = b'NSFE' + NSFE_I + bloque(b'BANK', bytes(range(8))) + bloque(b'zzzz', b
     + bloque(b'time', NSFE_T) + bloque(b'tlbl', NSFE_L) + bloque(b'DATA', NSFE_D) + bloque(b'NEND', b'')
 NSFE_2 = b'NSFE' + NSFE_I + bloque(b'DATA', NSFE_D[:512 - 26]) + bloque(b'tlbl', NSFE_L) + bloque(b'NEND', b'')
 NSFE_3 = b'NSFE' + NSFE_I + bloque(b'tlbl', NSFE_L) + bloque(b'NEND', b'')
+# Archivos que no son un NSF: el primero, con las letras 1 y 4 que engañaban a nsf_es (A xor B = N xor M); el segundo, no
+NO_NSF = (b'ABCB' + b'TEXTO CUALQUIERA ' * 40, b'ABCD' + b'TEXTO CUALQUIERA ' * 40)
 nsfplay = (pathlib.Path(RUTA_OS).parent / 'NSFPLAY.BIN').read_bytes()
 def imagen_nsf():
     img = t / 'nsf.img'
@@ -3881,7 +3883,7 @@ def imagen_nsf():
     dest = f'{img}@@{8192 * 512}'
     mapr = bytearray(maprout)
     mapr[31] = 107                                        # (el NSF se lanza como mapper 31)
-    for n, datos in (('EDFC/NSFPLAY.BIN', nsfplay), ('EDFC/MAPROUT.BIN', bytes(mapr)), ('EDFC/MAPS/107.RBF', rbf100), ('MUSICA.NSF', NSF_1), ('MUSICB.NSF', NSFE_1), ('MUSICC.NSF', NSFE_2), ('MUSICD.NSF', NSFE_3)):
+    for n, datos in (('EDFC/NSFPLAY.BIN', nsfplay), ('EDFC/MAPROUT.BIN', bytes(mapr)), ('EDFC/MAPS/107.RBF', rbf100), ('MUSICA.NSF', NSF_1), ('MUSICB.NSF', NSFE_1), ('MUSICC.NSF', NSFE_2), ('MUSICD.NSF', NSFE_3), ('TEXTOA.TXT', NO_NSF[0]), ('TEXTOB.TXT', NO_NSF[1])):
         f = t / 'tmp.bin'
         f.write_bytes(datos)
         subprocess.run(['mcopy', '-o', '-i', dest, str(f), f'::{n}'], check=True)
@@ -3917,6 +3919,14 @@ m, _ = arrancar(img_nsf, diag=False, idioma=1)
 m.correr(PASOS, nmi_cada=9000)
 ir_a_nombre(m, visto('MUSICD.NSF'))
 comprobar(not lanzar(m), 'NSFe sin DATA: no se lanza')
+filas_ = []
+for nombre_ in ('TEXTOB.TXT', 'TEXTOA.TXT'):
+    m, _ = arrancar(img_nsf, diag=False, idioma=1)
+    m.correr(PASOS, nmi_cada=9000)
+    ir_a_nombre(m, visto(nombre_))
+    m.correr(400_000, nmi_cada=9000)
+    filas_.append(fila_texto(m.pantalla(), FILA_INFO))
+comprobar(filas_[0] == filas_[1] != '' and 'CUALQUIERA' not in filas_[1], f'un texto cualquiera no se toma por un NSF ({filas_})')
 
 # ------------------------------------------------------------------ NES 2.0: mappers 256-767 y submapper (reg 141)
 # MAPROUT.BIN de 1 KiB: el sector 1 tiene los RBF de los mappers 256-767 (índice = mapper - 256). El de 512 bytes (el de

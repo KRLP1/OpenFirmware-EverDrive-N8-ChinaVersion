@@ -62,8 +62,8 @@ module snd_fds_m (
     wire [16:0] suma_m = {1'b0, m_acc} + {5'd0, m_frec};
     wire signed [16:0] desv = {mp[22], mp[21:6]} + {16'd0, mp[5]};      // (redondeo: w[5:0] >= 32)
     wire signed [16:0] f_total = $signed({5'd0, frec}) + $signed({desv[15], desv[15:0]});
-    wire [16:0] suma_o = {1'b0, o_acc} + {1'b0, f_reg[15:0]};
     reg  signed [16:0] f_reg = 0;
+    wire [16:0] suma_o = {1'b0, o_acc} + {1'b0, f_reg[15:0]};
     reg signed [6:0] paso;
     always @* case (tmod_q)
         3'd1: paso = 7'sd1;   3'd2: paso = 7'sd2;   3'd3: paso = 7'sd4;

@@ -7,7 +7,7 @@
 ; de un lanzamiento fallido principal.s vuelve a recorrer la carpeta, que lo rehace) y saltan a él.
 ;
 ;   nsf_es      con el primer sector del archivo en `sector`: acarreo = 0 si parece un NSF ("NESM") o un NSFe ("NSFE").
-;               Compara solo la primera letra con la cuarta (la ROM está llena); nsf_ovl.s comprueba la firma entera.
+;               Mira solo la primera letra y la cuarta (la ROM está llena); nsf_ovl.s comprueba la firma entera.
 ;   nsf_prep    (lanzar.s, con el archivo recién abierto) comprueba el NSF y deja listo el lanzamiento: l_mapper = 31,
 ;               l_cfg = los chips, l_nsf = el RBF (107, 108 o 109) y nsf_volv. Acarreo = 1 si no se puede: A = L_*.
 ;   nsf_carga   (lanzar.s, con el 107.RBF o el 108.RBF ya en el FPGA) el reproductor, la cabecera y los datos a la SRAM PRG.
@@ -35,10 +35,12 @@ ns_k:       .res 1              ; sectores que faltan
         .segment "CODE"
 
 nsf_es: lda     sector
-        eor     sector+3                ; 'N' con 'M' = $03 y con 'E' = $0B
+        eor     #'N'
+        bne     @f
+        lda     sector+3                ; 'M' o 'E'
         and     #$F7
-        eor     #$03
-        cmp     #1                      ; acarreo = 0 si es 0
+        eor     #'E'
+@f:     cmp     #1                      ; acarreo = 0 si es 0
         rts
 
 nsf_prep:
