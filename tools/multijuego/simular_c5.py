@@ -95,7 +95,8 @@ if a.guion == 'mk4':
                 b = 0x90
             g += [(f, b), (f + 6, 0)]
         return g
-    GUION, GUION2 = guion_mk4(1, 3000), guion_mk4(2, 3000)
+    s0 = int(os.environ.get('C5_SEMILLA', 1))            # (otra pelea)
+    GUION, GUION2 = guion_mk4(s0, 3000), guion_mk4(s0 + 1, 3000)
 if a.guion == 'mm7':                                    # Mega Man 7: Start, Start, abajo (Burst Man), Start y a la derecha
     def guion_mm7(abajo, n):
         g = [(300, 0x10), (306, 0), (500, 0x10), (506, 0)]
