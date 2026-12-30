@@ -3919,6 +3919,21 @@ m, _ = arrancar(img_nsf, diag=False, idioma=1)
 m.correr(PASOS, nmi_cada=9000)
 ir_a_nombre(m, visto('MUSICD.NSF'))
 comprobar(not lanzar(m), 'NSFe sin DATA: no se lanza')
+# Qué RBF carga según los chips: el 107 (VRC6, MMC5, N163, 5B), el 108 (VRC7), el 109 (FDS) y el 124 si el VRC7 o el FDS van con otros
+img_nsf4 = t / 'nsf4.img'
+subprocess.run(['cp', str(img_nsf), str(img_nsf4)], check=True)
+CHIPS_NSF = ((0x00, 107), (0x39, 107), (0x02, 108), (0x04, 109), (0x03, 124), (0x06, 124), (0x24, 124), (0x3F, 124))
+for n, datos in [(f'EDFC/MAPS/{r}.RBF', rbf100[:-1] + bytes([r])) for r in (107, 108, 109, 124)] + \
+        [(f'CHIP{c:02X}.NSF', NSF_1[:0x7B] + bytes([c]) + NSF_1[0x7C:]) for c, _ in CHIPS_NSF]:
+    (t / 'tmp.bin').write_bytes(datos)
+    subprocess.run(['mcopy', '-o', '-i', f'{img_nsf4}@@{8192 * 512}', str(t / 'tmp.bin'), f'::{n}'], check=True)
+for chips_, rbf_ in CHIPS_NSF:
+    m, _ = arrancar(img_nsf4, diag=False, idioma=1)
+    m.correr(PASOS, nmi_cada=9000)
+    ir_a_nombre(m, visto(f'CHIP{chips_:02X}.NSF'))
+    ok = lanzar(m)
+    comprobar(ok and m.fpga_cfgs[-1][:len(rbf100)][-1] == rbf_ and m.prgrom[0x7FF00] == chips_ and m.prgrom[0x7FEFB] == chips_,
+              f'NSF con los chips ${chips_:02X}: carga el {rbf_}.RBF y suenan todos ({ok}, {m.fpga_cfgs[-1][:len(rbf100)][-1]}, {m.prgrom[0x7FF00]:02X})')
 filas_ = []
 for nombre_ in ('TEXTOB.TXT', 'TEXTOA.TXT'):
     m, _ = arrancar(img_nsf, diag=False, idioma=1)
