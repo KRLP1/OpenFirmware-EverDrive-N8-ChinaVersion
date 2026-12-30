@@ -3053,11 +3053,11 @@ for _f in FAMILIAS:
 # el RBF (l_grande); 113 lleva dos. Los del 111, el 112 y el 117 son el 268, el 228 y el MMC5 de siempre: esperan por su RBF.
 GRANDES = {111: 268, 112: 228, 113: 63, 114: 100, 115: 102, 116: 162, 117: 5, 118: 109, 119: 110, 121: 120}
 SOLO_GRANDES = {63, 53, 100, 102, 162, 109, 110, 120}
-RBF_EN_ESPERA = {111, 112, 117}
+RBF_EN_ESPERA = {111}                              # (el 112, el 117 y los de SOLO_GRANDES: vistos en la NES el 28 y el 29-12-2026)
 
 # Programados y bien en el PC, pero sin comprobar en una consola: el OS que se publica los lanza sin save states, como hasta ahora.
 # Al comprobar uno se quita de aquí. Con N8_SS_TODOS=1 al compilar el OS (y al correr probar_ss.py) entran todos, para probarlos;
-# con N8_SS_TODOS=162,63,r112, solo esos (r112: el 112.RBF, RBF_EN_ESPERA; todos a la vez apenas caben en el overlay 2).
+# con N8_SS_TODOS=96,12,r111, solo esos (r111: el 111.RBF, RBF_EN_ESPERA; todos a la vez apenas caben en el overlay 2).
 EN_ESPERA = {
     96,                                             # Oeka Kids: solo lee la tableta y el menú no se abre
     319,                                            # sus multicarts salen en negro (también en Mesen2 con su propio mapper)
@@ -3065,7 +3065,6 @@ EN_ESPERA = {
     134,                                            # 7-in-1 se congela en la NES (sin averiguar si es por los save states)
     15, 38, 51, 61, 101, 149, 151, 171, 175, 200, 201, 202, 203, 213, 214, 221, 231, 243,   # fase 6a
     44, 49, 52, 182, 198, 199, 205, 220, 248,                                             # fase 6b
-    *SOLO_GRANDES,                                  # ROM grandes, con paradas
 }
 assert EN_ESPERA <= set(ADMITIDOS)
 

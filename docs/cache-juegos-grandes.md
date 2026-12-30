@@ -92,6 +92,7 @@ o más).
 ## Límites
 
 - **Las pausas no desaparecen del todo:** una página que no está en ninguna lista para el juego la primera vez.
-- **Sin save states** en los RBF 111 a 122.
+- **Save states** en los RBF 112 a 119 y 121 (vistos en la NES; en la Famicom, todavía no), con excepciones: ver
+  [save-states-diseno.md](save-states-diseno.md), «ROM grandes». Sin ellos: el 111 y el 122.
 - En cada pausa del 117 se escribe un sector en la microSD (salvo en los perfiles con `fija`): no hay que sacar la tarjeta mientras se juega.
 - Durante una pausa puede quedar sonando la última nota.

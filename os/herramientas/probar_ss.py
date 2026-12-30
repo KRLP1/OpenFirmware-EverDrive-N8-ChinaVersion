@@ -427,7 +427,8 @@ comprobar((0xC001, 0) in m.map_escrituras[-3:] or any(a_ == 0xC001 for a_, _ in 
 # ================================================================== 10b. fase 3: los mappers nuevos (tools/bios/ss_mapas.py)
 # Para cada uno: escrituras al azar en sus registros, guardar (el mapper no cambia), más escrituras y cargar: el programa de
 # salida (la tabla del OS) lo deja como al guardar. El 79 también en la NES (el dato de $4100 no llega: se repone en $5100).
-EN_OS = ss_mapas.en_el_os()                     # (con N8_SS_TODOS=1, como al compilar el OS, también los que esperan su prueba en consola)
+EN_OS = ss_mapas.en_el_os() - ss_mapas.SOLO_GRANDES   # (esos, en probar_ss_grandes.py)
+                                                                   # (con N8_SS_TODOS=1, como al compilar el OS, también los que esperan su prueba en consola)
 FASE3 = [n for n in sorted(EN_OS) if n not in (0, 1, 2, 3, 4, 7, 155)]
 def rom_sin_prgram(n):
     # el juego de prueba escribe $6000 y $6001 (PRG-RAM): con los mappers que tienen ahí sus registros (86, 87, 140, 184,
@@ -1002,7 +1003,7 @@ for n in [x for x in (23, 45, 187, 268, 176, 5) if x in EN_OS][k_::n_]:
     comprobar(lanzar(m, nom) and m.mapper == n & 0xFF and bytes(m.chr) == rom_512(n)[-0x80000:], f'{nom}.NES: lanzado otra vez, su CHR entera')
 
 # ================================================================== 10l. los que esperan su prueba en consola: se lanzan, sin save states
-ESPERA = sorted(set(ss_mapas.ADMITIDOS) - EN_OS)
+ESPERA = sorted(set(ss_mapas.ADMITIDOS) - EN_OS - ss_mapas.SOLO_GRANDES)
 for k in range(0, len(ESPERA), 8):
     imgL = imagen(f'ss10l{k}.img', {f'M{n}.NES': rom_sin_prgram(n) for n in ESPERA[k:k + 8]}, states=True)
     for n in ESPERA[k:k + 8]:

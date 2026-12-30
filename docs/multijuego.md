@@ -460,7 +460,7 @@ número 256 y dice la placa en el submapper (reg 141, bits 7-4):
 - El Super HIK [b1] es un volcado malo (los bloques de CHR desordenados): usar el [b2].
 - **TMNT Return to New York (117.RBF)** se quedaba en negro con la PRG-RAM a $FF: `c5_ram_cero` la pone a cero al lanzarlo, si
   toda ella está a $FF.
-- **Sin save states**, como los demás multijuegos con caché.
+- **Save states:** desde la v1.3.0-beta7 (ver [save-states-diseno.md](save-states-diseno.md), «ROM grandes»).
 - **Pruebas.** `tb_varios`; en EmuDrive con el OS de verdad y la microSD «real»: arrancan las diez, los 54 juegos del Yarou y
   una muestra de las otras; 0,4 a 4,6 s al lanzar y sin paradas jugando.
 - **En la consola** (dic. 2026): funcionan.

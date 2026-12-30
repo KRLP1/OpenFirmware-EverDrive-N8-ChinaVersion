@@ -1595,5 +1595,5 @@ para el juego y el OS lo carga. Los save states tienen que convivir con esas par
 - `tb_ssg_*` (un banco para los diez mappers), `tb_ss_cache162` y `tb_ss_cache117`.
 - `os/herramientas/probar_ss_grandes.py` con `tools/bios/parada.py` (el modelo de las paradas) y una ROM propia por mapper: guardar, pasar
   por los bancos, cargar con el banco fuera de la SRAM, RESET y volver a cargar; en cada paso, cada página de la SRAM es la del archivo.
-- **En espera** (`EN_ESPERA` y `RBF_EN_ESPERA`) hasta verlos en una consola. Para probarlos: `N8_SS_TODOS=162,63,53,100,102,109,110,120,r112,r117`
-  al compilar el OS (`r112` y `r117`: el 228 y el MMC5 grandes, que usan el número de su mapper pequeño).
+- **Activos desde la v1.3.0-beta7**, tras verlos en la NES el 28 y el 29-12-2026: guardar y cargar en partida con al menos un juego por RBF
+  (112-119 y 121); el 53, con una ROM propia. En la Famicom, todavía no. En espera solo queda el 268 grande (`RBF_EN_ESPERA`, 111.RBF).
