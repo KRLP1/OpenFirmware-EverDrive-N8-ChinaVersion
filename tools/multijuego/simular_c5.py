@@ -59,6 +59,8 @@ CORTO = NOMBRE[:11]                                      # lo que se ve en el me
 NMI = int(os.environ.get('C5_NMI', 9000))
 # Los saltos que la FPGA sigue cuando corren en la RAM de la consola. En la Famicom ve sus datos; en la NES, no (el transceptor), y el
 # JMP ($4C) no se reconoce. C5_NES=1: como en la NES; C5_NES=viejo: la NES con el 117.RBF de antes del 28-12-2026 (ninguno).
+# Ojo: aquí el salto se reconoce por su opcode, no con las reglas del RTL (el fallo de r_sp de la 1.3.0.113 no se veía): eso, en tb_parada117.
+# C5_LISTA=1 escribe cada parada (cuadro, página, vuelta, S, PPU, IRQ).
 SALTOS_RAM = {'': (0x4C, 0x20, 0x60, 0x40), 'viejo': ()}.get(os.environ.get('C5_NES', ''), (0x20, 0x60, 0x40))
 # el mando por cuadros del juego: (cuadro, botones) — bit 7 A, 6 B, 5 Select, 4 Start, 3 Arriba, 2 Abajo, 1 Izq., 0 Der.
 GUION = [(300, 0x10), (306, 0)]
@@ -674,6 +676,10 @@ def jugar(cuadros, guion):
             if not m.cpu.paso():
                 break
             while len(m.paradas) != n:
+                if os.environ.get('C5_LISTA'):
+                    pg, pc = m.paradas[-1]
+                    print(f'       parada {len(m.paradas)}: cuadro {cuadro}.{k}, pagina {pg:02X}, vuelve a ${pc:04X}, anterior {m.ant:X}, S {m.cpu.s:02X}, '
+                          f'NMI {m.ppu_ctrl_j >> 7}, PPUMASK {m.ppu_mask_j:02X}, ExRAM {m.ex_mode}, irq {m.irq_line}/{m.irq_en}, RAM $0100 {bytes(m.ram[0x100:0x1A0]).hex()}', flush=True)
                 if not os_hasta_volver():
                     mal += 1
                     break

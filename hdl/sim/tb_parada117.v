@@ -20,7 +20,7 @@ module tb_parada117;
     reg [7:0] rom [0:32767];            // $8000-$FFFF, lo que ve la CPU con la página de $A000 = 1
     reg [7:0] tr [0:20];
     reg [7:0] tr2 [0:31];
-    reg [7:0] tr3 [0:15];
+    reg [7:0] tr3 [0:15], tr4 [0:34];
     reg [7:0] rom2 [0:8191];            // $A000 con la página 2
     reg [7:0] banco;                    // $5115
     reg       pag2;                     // la página 2 ya está en su hueco (si no, basura: parar tarde es perderse)
@@ -192,6 +192,9 @@ module tb_parada117;
             for (k = 0; k < 32; k = k + 1) ram[16'h300 + k] = tr2[k];
             // $0180: un bucle en la página de la pila, l: DEX, LDA $C3F0,X, STA $13, BNE l, y luego LDA #$66, BNE m, m: JMP $C380
             for (k = 0; k < 16; k = k + 1) ram[16'h180 + k] = tr3[k];
+            // $0120 (Crossover con Mario): PHA, LDA #$82, STA $0145 (una variable en la página de la pila), STA $5115, LDA #$A2, JSR $A000,
+            // PLA, LDA #$77, RTS;  $0134: LDA #$82, STA $5115, LDA #$A0, PHA, LDA #$1F, PHA, STA $0145, RTS
+            for (k = 0; k < 35; k = k + 1) ram[16'h120 + k] = tr4[k];
             pc = inicio; A = 0; X = 0; S = 8'hF0; Z = 0; N = 0; C = 0; fin = 0; banco = 8'h81;
             nc = 0; nmi_p = 0; dmc_p = 0; perdida = 0; pag2 = 0; paradas = 0; instr = 0;
             dut.m005.cache.e_falta = 1'b0;
@@ -292,6 +295,13 @@ module tb_parada117;
         {tr2[21], tr2[22], tr2[23], tr2[24], tr2[25], tr2[26], tr2[27]} = {8'hA9, 8'hA0, 8'h48, 8'hA9, 8'h1F, 8'h48, 8'h60};
         {tr3[0], tr3[1], tr3[2], tr3[3], tr3[4], tr3[5], tr3[6], tr3[7]} = {8'hCA, 8'hBD, 8'hF0, 8'hC3, 8'h85, 8'h13, 8'hD0, 8'hF8};
         {tr3[8], tr3[9], tr3[10], tr3[11], tr3[12], tr3[13], tr3[14], tr3[15]} = {8'hA9, 8'h66, 8'hD0, 8'h01, 8'h02, 8'h4C, 8'h80, 8'hC3};
+        for (i = 0; i < 35; i = i + 1) tr4[i] = 8'h02;
+        {tr4[0], tr4[1], tr4[2], tr4[3], tr4[4], tr4[5], tr4[6], tr4[7], tr4[8]} = {8'h48, 8'hA9, 8'h82, 8'h8D, 8'h45, 8'h01, 8'h8D, 8'h15, 8'h51};
+        {tr4[9], tr4[10], tr4[11], tr4[12], tr4[13], tr4[14], tr4[15], tr4[16], tr4[17]} = {8'hA9, 8'hA2, 8'h20, 8'h00, 8'hA0, 8'h68, 8'hA9, 8'h77, 8'h60};
+        {tr4[20], tr4[21], tr4[22], tr4[23], tr4[24], tr4[25], tr4[26], tr4[27]} = {8'hA9, 8'h82, 8'h8D, 8'h15, 8'h51, 8'hA9, 8'hA0, 8'h48};
+        {tr4[28], tr4[29], tr4[30], tr4[31], tr4[32], tr4[33], tr4[34]} = {8'hA9, 8'h1F, 8'h48, 8'h8D, 8'h45, 8'h01, 8'h60};
+        q = 16'h43A0; b(8'h20); b(8'h20); b(8'h01); b(8'h85); b(8'h13); b(8'h02);
+        q = 16'h43B0; b(8'h20); b(8'h34); b(8'h01); b(8'h85); b(8'h13); b(8'h02);
         q = 16'h4360; b(8'hA2); b(8'h04); b(8'h20); b(8'h80); b(8'h01); b(8'h02);
         q = 16'h4380; b(8'h85); b(8'h16); b(8'hA9); b(8'h01); b(8'h85); b(8'h15); b(8'hEE); b(8'h12); b(8'h00); b(8'hEE); b(8'h12); b(8'h00); b(8'h02);
         q = 16'h43F0; b(8'h00); b(8'h21); b(8'h43); b(8'h65);
@@ -357,15 +367,16 @@ module tb_parada117;
 
         // los que saltan desde la RAM: la parada, en el destino del salto
         // (i = 3: el bucle de la página de la pila, que no es un RTS; el JMP, solo si se ven los datos de la RAM)
-        for (i = 0; i < 4; i = i + 1) if (!(nes && i == 1)) begin
-            inicio = 16'hC300 + 32 * i;
+        // (i = 4 y 5: JSR y RTS tras una escritura que no es de la pila en la página de la pila)
+        for (i = 0; i < 6; i = i + 1) if (!(nes && i == 1)) begin
+            inicio = (i < 4) ? 16'hC300 + 32 * i : 16'hC3A0 + 16 * (i - 4);
             f_en = -1; f_fase = 0; n_en = -1; d_en = -1;
             programa;
             total = nc;
             r0 = ram[16]; r1 = ram[17]; r2 = ram[18]; r3 = ram[19]; r4 = ram[20]; r5 = ram[21]; r6 = S; r7 = ram[22];
             if (i == 3) check(!perdida && paradas == 0 && r7 == 8'h66 && r3 == 8'h00, "bucle en la pagina de la pila: no para");
-            else check(!perdida && paradas == 1 && r7 == ((i == 0) ? 8'h77 : (i == 1) ? 8'h44 : 8'h55) && r3 == r7 && r6 == 8'hF0,
-                  (i == 0) ? "JSR desde la RAM: para en el destino" : (i == 1) ? "JMP desde la RAM: para en el destino" : "RTS desde la RAM: para en el destino");
+            else check(!perdida && paradas == 1 && r7 == ((i == 0 || i == 4) ? 8'h77 : (i == 1) ? 8'h44 : 8'h55) && r3 == r7 && r6 == 8'hF0,
+                  (i == 0) ? "JSR desde la RAM: para en el destino" : (i == 1) ? "JMP desde la RAM: para en el destino" : (i == 4) ? "JSR tras STA $0145: para en el destino" : (i == 5) ? "RTS tras STA $0145: para en el destino" : "RTS desde la RAM: para en el destino");
             for (n_en = 1; n_en < total - 4; n_en = n_en + 1) begin if (casos % partes == parte) begin programa; resultado(casos, (i == 3) ? 0 : 1, "RAM + NMI"); end casos = casos + 1; end
             n_en = -1;
             for (d_en = 1; d_en < total - 4; d_en = d_en + 1) begin if (casos % partes == parte) begin programa; resultado(casos, (i == 3) ? 0 : 1, "RAM + DMC"); end casos = casos + 1; end

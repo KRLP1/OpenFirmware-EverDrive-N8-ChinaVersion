@@ -133,6 +133,13 @@ secuencia de direcciones y de lecturas y escrituras, con el puntero de la pila s
 consolas. El `JMP` no se distingue así de una lectura de datos y en la NES sigue sin verse. Lo comprueban `tb_parada117_nes` y
 `simular_c5.py` con `C5_NES=1` (`C5_NES=viejo`: como antes).
 
+**El puntero de la pila (29-12-2026).** La 1.3.0.113 llevaba lo anterior y Crossover se congelaba igual en la NES. El registro del
+bus sacado de la consola confirmó que la FPGA no ve los datos de la RAM y enseñó el fallo que quedaba: la rutina hace `STA $0145`,
+una variable en la página de la pila, justo antes del `JSR $A01B`, y `r_sp` se iba a `$44`; el `JSR` no se reconocía y la CPU
+ejecutaba lo que hubiera en el hueco. Ahora el `JSR` se reconoce sin el puntero (lee en S y escribe en S y S-1) y a `r_sp` solo lo
+mueven las escrituras que son de la pila. El simulador no lo veía porque reconoce los saltos por su opcode, no con el RTL: los
+casos de `STA $0145` están en `tb_parada117`.
+
 **Listas, lo nuevo:** variables en la WRAM (`$6000-$7FFF`); `exclusiva` (la primera clave que da una lista es la única) y
 `fija` (la caché del principio no se guarda). `perfiles/smb-crossover.json`: `$771` = 0 (título y elección) y `$6002` (héroe).
 
