@@ -267,6 +267,8 @@ DMC para sus voces y su vector está en `$FFFE`, dentro de esa ventana.
   `$8000-$FFFF`; barras y pausa. `tb_vrc7_m` y `tb_fds_m`: los dos motores en RAM contra los originales.
 - 124 en EmuDrive, con el OS real: dos canciones que declaran cinco y seis chips.
 - NSFe: `probar_os.py` (trozos, nombres, duraciones) y EmuDrive con una de 17 pistas.
+- `tools/nsf-prueba-chips`: un la en cada uno de los seis chips, por turno, sueltos y a la vez (`.nsfe` y `.nsf`), para
+  oír el 124.RBF en la consola; en la simulación del 124 los seis dan entre 440 y 441 Hz.
 - NSFe, el 124.RBF y el arreglo de la pausa, en una consola clónica (NES) y en una Famicom, con la compilación del fork de SCano92: bien.
 - `tb_nsf_niveles`: los 22 niveles de `$5810-$5837` en 400 muestras de una secuencia de escrituras (envolventes,
   duración, triángulo, DMC con y sin bucle, chips) contra un modelo de referencia independiente (el de EmuDrive N8).
