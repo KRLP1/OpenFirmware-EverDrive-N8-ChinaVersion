@@ -80,12 +80,14 @@ New in v1.1.0:
 |---|---|
 | `SD/` | **ES** Lo que va en la raíz de la microSD: la carpeta `EDFC` completa. **EN** What goes in the root of the microSD card: the whole `EDFC` folder. |
 | `SD/EDFC/OS.BIN` | **ES** Nuestro OS (el menú). **EN** Our OS (the menu). |
+| `SD/EDFC/OSX.BIN` | **ES** El resto del menú: los juegos de más de 512 KiB y las ROM UNIF. Va con el `OS.BIN` de la misma versión: cópialos juntos. **EN** The rest of the menu: games over 512 KiB and UNIF ROMs. It belongs with the `OS.BIN` of the same version: copy them together. |
 | `SD/EDFC/LANG.BIN` | **ES** Los idiomas del menú (inglés, español, portugués de Brasil, alemán, francés, polaco y ruso). El menú sale en inglés de fábrica; se cambia en Select+Start, primera opción («Language / Idioma»). Sin este archivo el menú sigue en inglés y avisa. **EN** The menu languages (English, Spanish, Brazilian Portuguese, German, French, Polish and Russian). The menu starts in English; change it with Select+Start, first option ("Language / Idioma"). Without this file the menu stays in English and says so. |
 | `SD/EDFC/MAPS/255.RBF` | **ES** Nuestro RBF del modo OS: la BIOS lo carga al encender. **EN** Our OS-mode RBF: the BIOS loads it at power-on. |
 | `SD/EDFC/MAPS/100.RBF` … `106.RBF` | **ES** Los mappers (cada archivo lleva un grupo). **EN** The mappers (each file holds a group). |
 | `SD/EDFC/MAPS/107.RBF` | **ES** El reproductor NSF: mapper 31 con los chips de sonido (VRC6, MMC5, Namco 163, Sunsoft 5B) y el nivel de cada canal. **EN** The NSF player: mapper 31 with the sound chips (VRC6, MMC5, Namco 163, Sunsoft 5B) and each channel's level. |
 | `SD/EDFC/MAPS/108.RBF` | **ES** El reproductor NSF con el chip VRC7 (Lagrange Point), para los NSF que solo declaran ese chip. **EN** The NSF player with the VRC7 chip (Lagrange Point), for NSFs that only declare that chip. |
 | `SD/EDFC/MAPS/109.RBF` | **ES** El reproductor NSF con el chip del FDS, para los NSF que declaran ese chip. **EN** The NSF player with the FDS chip, for NSFs that declare that chip. |
+| `SD/EDFC/MAPS/111.RBF` … `122.RBF` | **ES** Los juegos y multijuegos de más de 512 KiB (no hay 120). **EN** Games and multicarts over 512 KiB (there is no 120). |
 | `SD/EDFC/MAPS/124.RBF` | **ES** El reproductor NSF con los seis chips a la vez, para los NSF que combinan varios. **EN** The NSF player with all six chips at once, for NSFs that combine several. |
 | `SD/EDFC/NSFPLAY.BIN` | **ES** El reproductor NSF que el menú usa al abrir un `.nsf`. **EN** The NSF player the menu uses when you open an `.nsf` file. |
 | `SD/EDFC/MAPS/254.RBF` | **ES** El Famicom Disk System (con tu BIOS FDS en `EDFC/DISKSYS.ROM`). **EN** The Famicom Disk System (with your FDS BIOS in `EDFC/DISKSYS.ROM`). |

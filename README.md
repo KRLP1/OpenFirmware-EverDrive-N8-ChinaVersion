@@ -13,10 +13,11 @@ here: **our own OS** (menu in English, Spanish, Portuguese, German, French, Poli
 **199 mappers** in Verilog. Clean-room implementation, validated against the Mesen2 emulator with synthetic-ROM
 fuzzing, simulation testbenches and real games on the console.
 
-> 🧪 **Latest version: v1.3.0-beta6 (27 Dec 2026).** **Save states for 143 mappers** (136 in beta 5), all checked on a real
-> console, and also in games with **512 KiB of CHR-ROM** such as Metal Slader Glory; the menu now also in **German, French,
-> Polish and Russian**; Options easier to read. The OS, `LANG.BIN`, `NSFPLAY.BIN` and the RBF files 100-106 and 254 change:
-> copy the whole `EDFC` folder again. Download it from
+> 🧪 **Latest version: v1.3.0-beta7 (30 Dec 2026).** **Games and multicarts over 512 KiB**, loaded from the microSD card while
+> you play and with save states (MMC5 up to 1 MiB + 1 MiB, multicarts up to 32 MiB); `.unif` ROMs; the **NSF player** opens
+> `.nsfe` files and plays **all six expansion chips** at once. Both contributed by SCano92. The OS, `NSFPLAY.BIN` and every RBF
+> file change, and `OSX.BIN` and the RBF files 111-119, 121, 122 and 124 are new: copy the whole `EDFC`
+> folder again. Tested on a NES; not on a Famicom yet. Download it from
 > [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); details in
 > [CHANGELOG.md](CHANGELOG.md).
 >
@@ -226,6 +227,7 @@ work: rename them to `.srm` and put them in `EDFC/SAVE/`.
 (microSD root)
 ├── EDFC/                  ← from the zip, copied first
 │   ├── OS.BIN             the menu
+│   ├── OSX.BIN            the rest of the menu (games over 512 KiB, UNIF)
 │   ├── LANG.BIN           Spanish, Portuguese, German, French, Polish and Russian
 │   ├── NSFPLAY.BIN        the NSF music player
 │   ├── MAPROUT.BIN        which RBF each mapper uses
@@ -235,6 +237,7 @@ work: rename them to `.srm` and put them in `EDFC/SAVE/`.
 │   │   ├── 107.RBF        the NSF music player
 │   │   ├── 108.RBF        the NSF music player with the VRC7
 │   │   ├── 109.RBF        the NSF music player with the FDS
+│   │   ├── 111.RBF … 122.RBF   games over 512 KiB (without 120)
 │   │   ├── 124.RBF        the NSF music player with all six chips at once
 │   │   ├── 254.RBF        Famicom Disk System
 │   │   └── 255.RBF        the menu's FPGA
@@ -380,6 +383,9 @@ ones; 8-letter codes patch every 8 KiB page where the compare byte matches. Deta
 - **199 mappers**: the 178 of the official 1.26 firmware (since v0.6.0 also the **Famicom Disk System**, 254) plus
   21 more (46, 59, 83, 114, 116, 121, 153, 155, 157, 159, 192, 194, 195, 208, 209, 210, 215, 253 and, with an NES 2.0
   header, 268, 286 and 319).
+- **ROMs over 512 KiB** of PRG or CHR (`111.RBF`–`119.RBF`, `121.RBF` and `122.RBF`): MMC5 up to 1 MiB + 1 MiB and multicarts up to
+  32 MiB (mappers 45, 46, 53, 63, 90, 104, 126, 162, 176, 215, 228, 256, 268 and 289), loaded from the microSD card while you play;
+  see [docs/cache-juegos-grandes.md](docs/cache-juegos-grandes.md).
 - Seven RBF files (`100.RBF`–`106.RBF`) that the OS loads according to `MAPROUT.BIN`; each one fits in
   the EP2C5 with room to spare and meets timing at 50 MHz.
 - Expansion audio: VRC6, Sunsoft 5B, Namco 163, MMC5 and **VRC7 (FM)**, our own synthesizer that
@@ -519,7 +525,9 @@ generate `MAPROUT.BIN` with `hdl/tools/gen_maprout.py` (or edit an existing one 
 
 **Code contributions**
 
-- [SCano92](https://github.com/SCano92): the NSF music player with expansion sound chips ([#10](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/10)).
+- [SCano92](https://github.com/SCano92): the NSF music player with expansion sound chips ([#10](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/10)), NSFe files and all six
+  chips at once ([#50](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/50)), and games and multicarts over 512 KiB
+  ([#48](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/48)).
 - [Cappuccin0PT](https://github.com/Cappuccin0PT): mapper 208, Gouder's Street Fighter IV ([#6](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/6)).
 
 **Reports of cartridges that work** (with photos, see [Tested cartridges](#tested-cartridges))
@@ -567,10 +575,11 @@ sus dos versiones: **Famicom y NES**. Todo lo que el cartucho lee de la microSD 
 Verilog. Implementación clean room, validada contra el emulador Mesen2 con fuzz de ROMs sintéticas, bancos de
 simulación y juegos reales en la consola.
 
-> 🧪 **Última versión: v1.3.0-beta6 (27-12-2026).** **Save states en 143 mappers** (136 en la beta 5), todos comprobados en
-> una consola real, y también en los juegos con **512 KiB de CHR-ROM**, como Metal Slader Glory; el menú, también en **alemán,
-> francés, polaco y ruso**; Opciones más fáciles de leer. Cambian el OS, `LANG.BIN`, `NSFPLAY.BIN` y los RBF 100-106 y 254:
-> copia de nuevo la carpeta `EDFC` entera. Descárgala en
+> 🧪 **Última versión: v1.3.0-beta7 (30-12-2026).** **Juegos y multijuegos de más de 512 KiB**, que se cargan de la microSD
+> mientras juegas y tienen save states (MMC5 de hasta 1 MiB + 1 MiB, multijuegos de hasta 32 MiB); ROM `.unif`; el
+> **reproductor NSF** abre archivos `.nsfe` y toca **los seis chips de expansión** a la vez. Las dos cosas, aporte de SCano92.
+> Cambian el OS, `NSFPLAY.BIN` y todos los RBF, y son nuevos `OSX.BIN` y los RBF 111-119, 121, 122 y 124: copia de
+> nuevo la carpeta `EDFC` entera. Probada en una NES; en una Famicom, todavía no. Descárgala en
 > [Releases](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/releases); el detalle en
 > [CHANGELOG.md](CHANGELOG.md).
 >
@@ -725,6 +734,7 @@ de los emuladores sirven: cámbiales la extensión a `.srm` y ponlas en `EDFC/SA
 (raíz de la microSD)
 ├── EDFC/                  ← del zip, copiada la primera
 │   ├── OS.BIN             el menú
+│   ├── OSX.BIN            el resto del menú (juegos de más de 512 KiB, UNIF)
 │   ├── LANG.BIN           español, portugués, alemán, francés, polaco y ruso
 │   ├── NSFPLAY.BIN        el reproductor de música NSF
 │   ├── MAPROUT.BIN        qué RBF usa cada mapper
@@ -734,6 +744,7 @@ de los emuladores sirven: cámbiales la extensión a `.srm` y ponlas en `EDFC/SA
 │   │   ├── 107.RBF        el reproductor de música NSF
 │   │   ├── 108.RBF        el reproductor de música NSF con el VRC7
 │   │   ├── 109.RBF        el reproductor de música NSF con el FDS
+│   │   ├── 111.RBF … 122.RBF   juegos de más de 512 KiB (sin el 120)
 │   │   ├── 124.RBF        el reproductor de música NSF con los seis chips a la vez
 │   │   ├── 254.RBF        Famicom Disk System
 │   │   └── 255.RBF        el FPGA del menú
@@ -878,6 +889,9 @@ o en `$C000-$FFFF` si es mayor; los de 8 letras parchean cada página de 8 KiB d
 
 - **199 mappers**: los 178 del firmware oficial 1.26 (desde la v0.6.0 también el **Famicom Disk System**, 254) y 21
   más (46, 59, 83, 114, 116, 121, 153, 155, 157, 159, 192, 194, 195, 208, 209, 210, 215, 253 y, con cabecera NES 2.0, el 268, el 286 y el 319).
+- **ROM de más de 512 KiB** de PRG o de CHR (`111.RBF`–`119.RBF`, `121.RBF` y `122.RBF`): MMC5 de hasta 1 MiB + 1 MiB y multijuegos de
+  hasta 32 MiB (mappers 45, 46, 53, 63, 90, 104, 126, 162, 176, 215, 228, 256, 268 y 289), que se cargan de la microSD mientras juegas;
+  ver [docs/cache-juegos-grandes.md](docs/cache-juegos-grandes.md).
 - Siete RBF (`100.RBF`–`106.RBF`) que el OS carga según `MAPROUT.BIN`; cada uno cabe con holgura en
   el EP2C5 y cumple tiempos a 50 MHz.
 - Sonido de expansión: VRC6, Sunsoft 5B, Namco 163, MMC5 y **VRC7 (FM)**, un sintetizador propio que
@@ -1016,7 +1030,9 @@ Para usar los RBF en el N8: copiar `hdl/out/1xx.RBF` a `EDFC/MAPS/` de la SD y g
 
 **Aportes de código**
 
-- [SCano92](https://github.com/SCano92): el reproductor de música NSF con los chips de sonido de expansión ([#10](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/10)).
+- [SCano92](https://github.com/SCano92): el reproductor de música NSF con los chips de sonido de expansión ([#10](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/10)), los archivos NSFe y los seis
+  chips a la vez ([#50](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/50)), y los juegos y multijuegos de más de
+  512 KiB ([#48](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/48)).
 - [Cappuccin0PT](https://github.com/Cappuccin0PT): el mapper 208, Street Fighter IV de Gouder ([#6](https://github.com/LuiskAycardi/OpenFirmware-EverDrive-N8-ChinaVersion/pull/6)).
 
 **Reportes de cartuchos que funcionan** (con fotos, ver [Cartuchos probados](#cartuchos-probados))
