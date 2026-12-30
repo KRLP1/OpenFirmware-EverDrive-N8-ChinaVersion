@@ -270,6 +270,10 @@ DMC para sus voces y su vector está en `$FFFE`, dentro de esa ventana.
 - `tools/nsf-prueba-chips`: un la en cada uno de los seis chips, por turno, sueltos y a la vez (`.nsfe` y `.nsf`), para
   oír el 124.RBF en la consola; en la simulación del 124 los seis dan entre 440 y 441 Hz.
 - NSFe, el 124.RBF y el arreglo de la pausa, en una consola clónica (NES) y en una Famicom, con la compilación del fork de SCano92: bien.
+- En una NES, con la compilación 1.3.0.123 (29-12-2026): `chips.nsfe` da la misma nota en los seis chips y a la vez; 83
+  pulsaciones de pausa sin perder ninguna y en silencio; dos NSF de una pista con cinco y con seis chips (este, de 452 KiB:
+  unos 14 s de carga, con la pantalla en negro), un NSFe de 25 pistas con sus nombres y duraciones, y los de siempre (VRC6,
+  VRC7, FDS, 5B, N163 y sin chips): bien.
 - `tb_nsf_niveles`: los 22 niveles de `$5810-$5837` en 400 muestras de una secuencia de escrituras (envolventes,
   duración, triángulo, DMC con y sin bucle, chips) contra un modelo de referencia independiente (el de EmuDrive N8).
 - En la consola y en EmuDrive: *Akumajou Densetsu* (VRC6), *Gimmick!* (5B), *Super Mario Bros. 3*, `db_mmc5`,
