@@ -43,7 +43,7 @@ p.add_argument('--cuadros', type=int, default=2400)
 p.add_argument('--cuadros2', type=int, default=900, help='cuadros de la segunda vez (con el perfil)')
 p.add_argument('--perfil', help='un perfil inicial (.sc5) en EDFC/CACHE antes de la primera vez')
 p.add_argument('--nombre', default='Super Mario Bros. - Crossover Unl.nes', help='nombre de la ROM en la tarjeta')
-p.add_argument('--guion', choices=('smbc', 'smbc1', 'smbc2', 'mk4', 'mm7', 'ssf3'), default='smbc', help='smbc1: el primer héroe, cuanto antes')
+p.add_argument('--guion', choices=('smbc', 'smbc1', 'smbc2', 'mk4', 'mm7', 'ssf3', 'smas'), default='smbc', help='smbc1: el primer héroe, cuanto antes')
 a = p.parse_args()
 t = pathlib.Path(a.trabajo)
 t.mkdir(parents=True, exist_ok=True)
@@ -60,8 +60,10 @@ NMI = int(os.environ.get('C5_NMI', 9000))
 # Los saltos que la FPGA sigue cuando corren en la RAM de la consola. En la Famicom ve sus datos; en la NES, no (el transceptor), y el
 # JMP ($4C) no se reconoce. C5_NES=1: como en la NES; C5_NES=viejo: la NES con el 117.RBF de antes del 28-12-2026 (ninguno).
 # Ojo: aquí el salto se reconoce por su opcode, no con las reglas del RTL (el fallo de r_sp de la 1.3.0.113 no se veía): eso, en tb_parada117.
+# C5_ZONA=6000: sin parar en el código de la ExRAM, como el 117.RBF hasta la 1.3.0.114 (Super Mario All-Stars, guion smas).
 # C5_LISTA=1 escribe cada parada (cuadro, página, vuelta, S, PPU, IRQ).
 SALTOS_RAM = {'': (0x4C, 0x20, 0x60, 0x40), 'viejo': ()}.get(os.environ.get('C5_NES', ''), (0x20, 0x60, 0x40))
+BAJO = int(os.environ.get('C5_ZONA', '5C00'), 16)
 # el mando por cuadros del juego: (cuadro, botones) — bit 7 A, 6 B, 5 Select, 4 Start, 3 Arriba, 2 Abajo, 1 Izq., 0 Der.
 GUION = [(300, 0x10), (306, 0)]
 for k in range(4):                                       # en la elección del héroe: derecha k veces y A
@@ -78,6 +80,9 @@ if a.guion in ('smbc1', 'smbc2'):                        # smbc2: el segundo hé
 if a.guion == 'ssf3':                                   # Street Fighter 3: Start hasta el combate, y pelear
     GUION = [(f + q, 0x10 * (q == 0)) for f in range(200, 900, 70) for q in (0, 6)] + \
             [(f + q, (0x01, 0x81, 0x41, 0)[q // 5]) for f in range(900, 4000, 40) for q in (0, 5, 10, 15)]
+if a.guion == 'smas':                                   # Super Mario All-Stars: Start hasta entrar en Super Mario Bros., y a la derecha
+    GUION = [(f + q, 0x10 * (q == 0)) for f in range(300, 1300, 100) for q in (0, 6)] + \
+            [(1300 + 20 * k + d, b) for k in range(200) for d, b in ((0, 0x81), (15, 0x01))]
 if a.guion == 'mk4':
     import random
     def guion_mk4(semilla, n):
@@ -399,6 +404,7 @@ class N8(Maquina, MMC5):
         return False
 
     op_1 = False
+    camino = __import__('collections').deque(maxlen=48)      # los últimos PC del juego fuera de la RAM
 
     def paso_c5(self, paso):
         pc, juego = self.cpu.pc, self.juego()
@@ -406,6 +412,8 @@ class N8(Maquina, MMC5):
         op = self.ram[pc & 0x7FF] if pc < 0x2000 else None
         if juego and pc >= 0x2000:
             self.ant = pc
+            if not self.camino or self.camino[-1] != pc:
+                self.camino.append(pc)
         elif juego:
             self.ant = pc | op << 16
         v = paso()
@@ -421,16 +429,23 @@ class N8(Maquina, MMC5):
 
     def rd_c5(self, a):
         if self.juego():
+            if self.vs and a >= BAJO:
+                v = 0xFC if self.vs == 2 else 0xFF
+                if self.vs == 3:
+                    self.vs = 0
+                    self.pend, self.vuelta = self.vuelta, 0
+                    self.al_os_mj()
+                else:
+                    self.vs = 3
+                return v
+            if BAJO <= a < 0x8000 and self.op_1 and self.seg:       # código en la WRAM o en la ExRAM: también es un opcode seguro
+                f = self.faltan()
+                if f:
+                    self.pc_ret, self.pedido = a, f[0][1]
+                    self.vuelta, self.vs = 1, 2
+                    self.paradas.append((self.pedido, a))
+                    return 0x6C
             if a >= 0x8000:
-                if self.vs:
-                    v = 0xFC if self.vs == 2 else 0xFF
-                    if self.vs == 3:
-                        self.vs = 0
-                        self.pend, self.vuelta = self.vuelta, 0
-                        self.al_os_mj()
-                    else:
-                        self.vs = 3
-                    return v
                 b, ram = self.ventanas()[(a >> 13) & 3]
                 if ram:
                     return self.ram_rd(b, a)
@@ -442,6 +457,9 @@ class N8(Maquina, MMC5):
                     self.paradas.append((self.pedido, a))
                     return 0x6C
                 if not self.tabla[b] & 0x80:
+                    if not self.basura:
+                        print('       primera lectura sin su página:', f'${a:04X}', 'ventanas', self.ventanas(), 'camino',
+                              ' '.join(f'{x:04X}' for x in self.camino), flush=True)
                     self.basura.append((self.cpu.pc, a))
                     return 0xFF
                 hueco = self.tabla[b] & 0x3F
@@ -460,7 +478,7 @@ class N8(Maquina, MMC5):
             if a >= 0x5FF8:
                 pc = self.pc_ret
                 return [0x4D if self.pend else 0, self.pedido, self.ppu_ctrl_j, self.ppu_mask_j, 0,
-                        pc & 0xFF, 0x80 | (pc >> 8) & 0x7F, 0][a - 0x5FF8]
+                        pc & 0xFF, pc >> 8, 0][a - 0x5FF8]
         return super().rd(a)
 
     def wr(self, a, v):

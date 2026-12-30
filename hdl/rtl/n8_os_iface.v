@@ -305,7 +305,8 @@ module n8_os_iface (
     wire [7:0] j_dout = j_plo ? 8'h00 : j_phi ? 8'h80 : 8'h6C;
     // 117.RBF (c_op, desde la 1.3.0.63): con la ExRAM en modo 1 la falta la da un tile del fondo, en cualquier ciclo de la
     // CPU, y un $6C en un operando o en un dato la pierde (Mega Man 7 se quedaba parado con la fuente del OS de fondo).
-    // La parada solo empieza en una lectura que es un opcode seguro (de la ROM o de la WRAM, $6000-$FFFF):
+    // La parada solo empieza en una lectura que es un opcode seguro (de la ROM o de la WRAM, $6000-$FFFF, o de la ExRAM,
+    // $5C00-$5FFF: Super Mario All-Stars cambia los bancos desde $5C00 al pasar de un juego a otro):
     //   - la que sigue a una escritura que no es de la pila (la escritura es el último ciclo de su instrucción; ni la de
     //     $2004, que puede ser del DMA de los sprites);
     //   - la que sigue a leer un vector ($FFFA/B, $FFFC/D, $FFFE/F): el primer opcode del manejador;
@@ -357,7 +358,7 @@ module n8_os_iface (
     wire r_psp = r_pil && (cpu_a[7:0] == r_sp);                       // la pila, en el puntero
     wire r_baj = r_pil && r_wv && (cpu_a[7:0] == r_wp);               // escritura justo debajo de la del ciclo anterior
     wire r_ope = r_go && (r_cual ? !r_dma : a16 == r_dst);
-    wire k_zona = !romsel_n || (cpu_a[14:13] == 2'b11);
+    wire k_zona = !romsel_n || (cpu_a[14:13] == 2'b11) || (cpu_a[14:10] == 5'b10111);
     wire k_seg  = c_op && mj_j && !os_mode && cpu_rw && k_zona && !(!romsel_n && vector) &&
                   (k_op || (k_rep && a16 == k_opa) || k_vta || r_ope);
     wire k_ini  = k_seg && c_dec && (k_n == 3'd0);

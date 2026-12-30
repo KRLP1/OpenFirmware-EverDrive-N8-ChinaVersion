@@ -140,6 +140,11 @@ ejecutaba lo que hubiera en el hueco. Ahora el `JSR` se reconoce sin el puntero 
 mueven las escrituras que son de la pila. El simulador no lo veía porque reconoce los saltos por su opcode, no con el RTL: los
 casos de `STA $0145` están en `tb_parada117`.
 
+**Código en la ExRAM (29-12-2026).** Super Mario All-Stars se quedaba en negro al empezar una partida, en la NES y en el simulador:
+pasa de un juego a otro con una rutina copiada a la ExRAM del MMC5 (`$5C00`), que cambia los bancos y salta. La parada solo miraba los
+opcodes de `$6000-$FFFF`, y la CPU saltaba a una página sin cargar. Ahora mira también `$5C00-$5FFF`
+(`simular_c5.py --guion smas`; `C5_ZONA=6000`: como antes).
+
 **Listas, lo nuevo:** variables en la WRAM (`$6000-$7FFF`); `exclusiva` (la primera clave que da una lista es la única) y
 `fija` (la caché del principio no se guarda). `perfiles/smb-crossover.json`: `$771` = 0 (título y elección) y `$6002` (héroe).
 
