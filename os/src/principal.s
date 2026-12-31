@@ -10,7 +10,9 @@
 ; entrada (una carpeta se recorre; un juego se lanza) y B vuelve a la carpeta de arriba. Mantener una dirección la
 ; repite. Con Select pulsado solo valen derecha e izquierda (saltan a la letra siguiente o anterior): Select y luego
 ; Select+A es el reset del kit Lava. La lista va en orden alfabético (orden.s), con las carpetas primero; con el
-; cursor quieto, la fila 26 muestra el mapper, los tamaños y si el juego tiene pila. La carpeta y el juego del último
+; cursor quieto, la fila 26 muestra el mapper, los tamaños y si el juego tiene pila. Los nombres de la carpeta
+; quedan además en la PRG-RAM (orden.s, bancos 9-11): las páginas ordenadas se rinden sin leer la tarjeta (leer_pagina).
+; La carpeta y el juego del último
 ; lanzamiento se guardan en la PRG-RAM con pila (banco 8): al encender, el menú vuelve a ellos. Select+Start abre la
 ; pantalla de opciones: el volumen del sonido de expansión (reg 137 del FPGA al lanzar), también en el banco 8.
 ;
@@ -45,7 +47,7 @@
         .import n_punto
         .import lanzar, l_error, nombre_rbf, ultimo_juego, ult_pagina, ult_fila
         .import partida_pendiente, pt_err, banco_marca, fds_pend, partida_nombre, gg_pantalla, gg_aviso
-        .import orden_ini, orden_clave, orden_fin, orden_k, orden_letra, ord_ok, orden_pos_ptr, orden_pos_traer
+        .import orden_ini, orden_clave, orden_fin, orden_k, orden_letra, ord_ok, orden_nombre, orden_nom_traer
         .import orden_puesto
         .importzp ord_src, ord_k, ord_n
         .import leer_cabecera, l_prg16, l_chr8, l_cfg, arch_abrir, arch_leer
@@ -846,17 +848,12 @@ buscar_sel:
         sta     sel_k
         stx     sel_k+1
 ; dir_ent = entrada k (A bajo, X alto) en el orden de la FAT: vuelve al principio de su bloque de 16 (pag_pos) y
-; avanza. Acarreo = 1 si falla.
+; avanza. Acarreo = 1 si falla. (La carpeta ordenada guardaba antes la posición exacta de cada entrada en los bancos
+; 9-11; ahora ahí están los nombres visibles y el bloque de 16 le basta: una lectura de más, al lanzar y en la fila de
+; información.)
 traer_k:
         sta     w16
         stx     w16+1
-        sta     ord_k
-        stx     ord_k+1
-        jsr     orden_pos_traer         ; carpeta ordenada: su posición exacta
-        bcs     @pagina
-        jsr     dir_restaurar
-        jmp     ent_sig
-@pagina:
         lda     w16+1                   ; bloque = k / 16
         asl
         asl
@@ -1190,14 +1187,7 @@ escanear:
         bcs     @fin
         jsr     pos_pagina
         jsr     dir_guardar
-@leer:  lda     entradas                ; posición antes de la entrada (para leerla luego directamente)
-        sta     ord_k
-        lda     entradas+1
-        sta     ord_k+1
-        jsr     orden_pos_ptr
-        bcs     :+
-        jsr     dir_guardar
-:       jsr     ent_sig
+@leer:  jsr     ent_sig
         bcs     @fin
         jsr     clave_ent
         inc     entradas
@@ -1222,19 +1212,16 @@ escanear:
         cmp     #1                      ; acarreo = 1 si hubo error
         rts
 
-; Clave del orden de la entrada dir_ent, que es la número `entradas` de la carpeta.
+; Clave del orden de la entrada dir_ent, que es la número `entradas` de la carpeta, y su nombre visible en la caché
+; (bancos 9-11: la página ordenada se rinde sin leer la tarjeta). El nombre entero, con la extensión; la clave,
+; sin «.nes» / «.fds» (lo que se ve en la lista lo lleva).
 clave_ent:
         lda     entradas
         sta     ord_k
         lda     entradas+1
         sta     ord_k+1
         jsr     nombre_src
-        ldy     #11
-        lda     (dir_ent),y
-        and     #$10
-        bne     :+
-        jsr     quitar_nes              ; el orden compara el nombre sin «.nes» / «.fds» (lo que se ve en la lista lo lleva)
-:       lda     src
+        lda     src
         sta     ord_src
         lda     src+1
         sta     ord_src+1
@@ -1242,9 +1229,14 @@ clave_ent:
         lda     (dir_ent),y
         and     #$10
         beq     @arch
+        lda     #$10
+        jsr     orden_nombre            ; carpeta: el nombre entero (la «/» la pone la fila al rendirlo)
         lda     #0
         jmp     orden_clave
-@arch:  lda     #1
+@arch:  lda     #0
+        jsr     orden_nombre            ; archivo: el nombre entero, con la extensión
+        jsr     quitar_nes              ; la clave compara el nombre sin «.nes» / «.fds»
+        lda     #1
         jmp     orden_clave
 
 ; dir_pos = pag_pos + 12 * A (A = bloque)
@@ -1299,9 +1291,16 @@ leer_pagina:
         bcs     @vac
 @dentro:
         jsr     orden_k
+        jsr     orden_nom_traer         ; la caché de nombres: la fila se rinde sin leer la tarjeta
+        bcs     @sd
+        jsr     @poner_nom
+        jmp     @ro_sig
+@sd:    lda     ord_k                   ; k >= NOM_MAX: se lee de la tarjeta, como antes
+        ldx     ord_k+1
         jsr     traer_k
         bcs     @vac
         jsr     @poner
+@ro_sig:
         ldx     cuenta
         inx
         cpx     #FILAS
@@ -1327,6 +1326,7 @@ leer_pagina:
         bcs     @vacias
 ; Texto y tipo de la fila `cuenta` con la entrada dir_ent.
 @poner:
+        jsr     nombre_src              ; (corto puede usar tmp2: antes de leer el tipo)
         ldx     cuenta
         inx
         jsr     fila_dst
@@ -1334,6 +1334,19 @@ leer_pagina:
         lda     (dir_ent),y
         and     #$10
         ldx     cuenta
+        sta     filas_dir,x
+        sta     tmp2
+        jsr     nombre_en_fila
+        inc     filas_pag
+        rts
+
+; Lo mismo con el nombre de la caché: orden_nom_traer dejó src = el nombre y tmp2 = el tipo.
+@poner_nom:
+        ldx     cuenta
+        inx
+        jsr     fila_dst
+        ldx     cuenta
+        lda     tmp2
         sta     filas_dir,x
         jsr     nombre_en_fila
         inc     filas_pag
@@ -1470,9 +1483,9 @@ dec_a:  sta     resto
         bpl     @d
         rts
 
-; Escribe en (dst) el nombre de la entrada dir_ent, ANCHO caracteres con relleno.
+; Escribe en (dst) el nombre de la entrada dir_ent (o el de la caché: src), ANCHO caracteres con relleno. El tipo
+; ($10 = carpeta) llega en tmp2: lo pone el llamador (de dir_ent o del record de la caché).
 nombre_en_fila:
-        jsr     nombre_src
         ldy     #0
 @c:     lda     (src),y
         beq     @fin_nom
@@ -1488,9 +1501,11 @@ nombre_en_fila:
         ldy     #ANCHO
 @fin_nom:
         sty     tmp
-        ldy     #11
-        lda     (dir_ent),y
-        and     #$10
+        lda     tmp2                    ; carpeta: «/» al final (en la última columna si no cabe)
+        lsr
+        lsr
+        lsr
+        lsr
         beq     @rell
         ldy     tmp                     ; carpeta: «/» al final (en la última columna si no cabe)
         cpy     #ANCHO
